@@ -24,3 +24,12 @@ import androidx.core.content.ContextCompat
 
 fun Context.hasPermission(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+fun String.wordCapitalize() : String {
+    val result = ArrayList<String>()
+
+    for (word in this.split(" "))
+        result.add(word.capitalize())
+
+    return result.joinToString(" ")
+}
