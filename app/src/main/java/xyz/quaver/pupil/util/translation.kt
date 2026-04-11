@@ -18,20 +18,19 @@
 
 package xyz.quaver.pupil.util
 
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 import xyz.quaver.pupil.client
-import java.io.IOException
-import java.util.*
+import java.util.Locale
 
-private val filesURL = "https://api.github.com/repos/tom5079/Pupil/git/trees/tags"
-private val contentURL = "https://raw.githubusercontent.com/tom5079/Pupil/tags/"
+private val filesURL = "https://codeberg.org/api/v1/repos/pupil/Pupil/git/trees/tags"
+private val contentURL = "https://codeberg.org/pupil/Pupil/raw/branch/tags/"
 
 var translations: Map<String, String> = run {
     updateTranslations()
@@ -39,26 +38,42 @@ var translations: Map<String, String> = run {
 }
     private set
 
-@Suppress("BlockingMethodInNonBlockingContext")
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
     translations = emptyMap()
     kotlin.runCatching {
-        translations = Json.decodeFromString<Map<String, String>>(client.newCall(
-            Request.Builder()
-                .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
-                .build()
-        ).execute().also { if (it.code() != 200) return@launch }.body()?.use { it.string() } ?: return@launch).filterValues { it.isNotEmpty() }
+        translations = Json.decodeFromString<Map<String, String>>(
+            client.newCall(
+                Request.Builder()
+                    .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
+                    .build()
+            ).execute().also { if (it.code() != 200) return@launch }.body()?.use { it.string() }
+                ?: return@launch).filterValues { it.isNotEmpty() }
     }
 }
 
 fun getAvailableLanguages(): List<String> {
     val languages = Locale.getISOLanguages()
 
-    val json = Json.parseToJsonElement(client.newCall(
+    Log.i("PUPILD", "INIT")
+
+    val response = client.newCall(
         Request.Builder()
             .url(filesURL)
             .build()
-    ).execute().also { if (it.code() != 200) throw IOException() }.body()?.use { it.string() } ?: return emptyList())
+    ).execute()
+
+    Log.i("PUPILD", "GOT RESPONSE")
+
+    if (response.code() != 200) {
+        Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code()}")
+        return emptyList()
+    }
+
+    val body = response.body()?.use { it.string() } ?: return emptyList()
+
+    val json = Json.parseToJsonElement(body)
+
+    Log.i("PUPILD", "GOT JSON")
 
     return listOf("en") + (json["tree"]?.jsonArray?.mapNotNull {
         val name = it["path"]?.jsonPrimitive?.content?.takeWhile { c -> c != '.' }
