@@ -1,9 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - '*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to tag and publish, e.g. 5.3.24"
+        required: true
+        type: string
 
 jobs:
   release:
@@ -21,14 +24,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Derive version from the pushed tag
+      - name: Resolve version and previous tag
         id: ver
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF#refs/tags/}"          # the tag that triggered this run
-          VERSION="${TAG#v}"                       # displayed version (strip an optional leading v)
-          BUILD="$(git rev-list --count HEAD)"     # monotonic versionCode
-          PREV="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo '')"  # previous release tag
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          TAG="${{ inputs.version }}"              # tag to create (from the manual run input)
+          VERSION="${TAG#v}"                        # displayed version (strip an optional leading v)
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists — pick a new version."; exit 1
+          fi
+          BUILD="$(git rev-list --count HEAD)"      # monotonic versionCode
+          PREV="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"  # latest existing tag = previous release
           echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
@@ -120,9 +127,9 @@ jobs:
           SERVER="${{ github.server_url }}"
           REPO="${{ github.repository }}"
 
-          # The tag already exists (it triggered this run); attach the release to it.
-          REL=$(jq -n --arg tag "$TAG" --arg name "Pupil v$V released" --rawfile body body.md \
-            '{tag_name:$tag, name:$name, body:$body}' \
+          # Create the tag at the built commit and publish the release for it.
+          REL=$(jq -n --arg tag "$TAG" --arg name "Pupil v$V released" --arg target "$GITHUB_SHA" --rawfile body body.md \
+            '{tag_name:$tag, name:$name, body:$body, target_commitish:$target}' \
             | curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases" \
                 -H "Authorization: token $TOKEN" \
                 -H "Content-Type: application/json" -d @-)
