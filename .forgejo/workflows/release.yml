@@ -134,3 +134,30 @@ jobs:
             -H "Authorization: token $TOKEN" \
             -F "attachment=@Pupil-v$V.apk;type=application/vnd.android.package-archive" >/dev/null
           echo "Published Pupil v$V"
+
+      - name: Update download link in README on master
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+          REPO="${{ github.repository }}"
+          HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
+
+          git config user.name "Pupil Release Bot"
+          git config user.email "noreply@codeberg.org"
+          git fetch origin master
+          git checkout -B master origin/master
+
+          # Rewrite the release-download URL to the new tag + apk name.
+          sed -i -E "s#releases/download/[^)]*#releases/download/${TAG}/Pupil-v${V}.apk#g" README.md
+
+          if git diff --quiet README.md; then
+            echo "README already up to date."
+          else
+            git add README.md
+            git commit -m "Update download link to v$V [skip ci]"
+            git push "https://${TOKEN}@${HOST}/${REPO}.git" master
+            echo "README download link updated to v$V"
+          fi
