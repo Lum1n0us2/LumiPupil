@@ -12,10 +12,10 @@ jobs:
   release:
     runs-on: docker
     container:
-      # Base toolchain only: JDK, sdkmanager, accepted licenses, and Node (for
-      # the checkout action). The actual build platform is installed from the
-      # project's compileSdk by the "Install Android SDK matching compileSdk"
-      # step below, so this tag does NOT cap which SDK you can build against.
+      # Base toolchain only: JDK, sdkmanager, accepted licenses, git. Has NO
+      # Node, so we clone manually instead of the JS `checkout` action. The
+      # build platform is installed from the project's compileSdk below, so
+      # this tag does NOT cap which SDK you can build against.
       image: ghcr.io/cirruslabs/android-sdk:35
     steps:
       - name: Install tooling
@@ -23,10 +23,15 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq jq curl >/dev/null
 
-      - name: Checkout (full history for version derivation)
-        uses: https://code.forgejo.org/actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout (manual — image has no Node for JS actions)
+        run: |
+          set -euo pipefail
+          HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git init -q
+          git remote add origin "https://${HOST}/${{ github.repository }}.git"
+          git fetch --tags --prune origin          # full history + tags
+          git checkout --detach "${{ github.sha }}"
 
       - name: Resolve version and previous tag
         id: ver
