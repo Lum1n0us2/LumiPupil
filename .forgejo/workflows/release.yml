@@ -62,13 +62,16 @@ jobs:
 
       - name: Install Android SDK matching compileSdk
         run: |
-          set -euo pipefail
+          set -eu   # NOT pipefail: `yes | sdkmanager` exits 141 (SIGPIPE) once
+                    # sdkmanager stops reading stdin, which pipefail treats as failure.
           SDK="$(sed -n 's/.*compileSdk[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' app/build.gradle.kts | head -1)"
           echo "Project compileSdk = $SDK"
-          # Install the exact platform (and matching build-tools if published) so
-          # bumping compileSdk in build.gradle.kts needs no workflow change.
-          yes | sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" >/dev/null \
-            || yes | sdkmanager "platforms;android-$SDK" >/dev/null
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true   # accept any new licenses
+          # Install the exact platform (+ matching build-tools if published) so
+          # bumping compileSdk in build.gradle.kts needs no workflow change. No
+          # `yes |` here — with licenses accepted, install doesn't prompt.
+          sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" \
+            || sdkmanager "platforms;android-$SDK"
 
       - name: Build release APK
         env:
