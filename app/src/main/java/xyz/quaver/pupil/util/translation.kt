@@ -45,6 +45,7 @@ fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
             client.newCall(
                 Request.Builder()
                     .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
+                    .header("User-Agent", "Pupil")
                     .build()
             ).execute().also { if (it.code() != 200) return@launch }.body()?.use { it.string() }
                 ?: return@launch).filterValues { it.isNotEmpty() }
@@ -59,6 +60,7 @@ fun getAvailableLanguages(): List<String> {
     val response = client.newCall(
         Request.Builder()
             .url(filesURL)
+            .header("User-Agent", "Pupil")
             .build()
     ).execute()
 
