@@ -141,10 +141,16 @@ class Pupil : Application() {
             .readTimeout(0, TimeUnit.SECONDS)
             .proxyInfo(proxyInfo)
             .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
-                    .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36")
+                val requestBuilder = chain.request().newBuilder()
                     .header("Referer", "https://hitomi.la/")
-                    .build()
+
+                // Only impose the browser User-Agent when the request hasn't set its own.
+                // Codeberg (tag translation) rejects browser-like UAs with 403, so those
+                // requests supply a non-browser UA of their own.
+                if (chain.request().header("User-Agent") == null)
+                    requestBuilder.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36")
+
+                val request = requestBuilder.build()
 
                 val tag = request.tag() ?: return@addInterceptor chain.proceed(request)
 
