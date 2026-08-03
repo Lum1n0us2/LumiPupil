@@ -51,6 +51,16 @@ jobs:
           echo "$KEYSTORE_BASE64"      | base64 -d > "$GITHUB_WORKSPACE/release.jks"
           echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
 
+      - name: Install Android SDK matching compileSdk
+        run: |
+          set -euo pipefail
+          SDK="$(sed -n 's/.*compileSdk[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' app/build.gradle.kts | head -1)"
+          echo "Project compileSdk = $SDK"
+          # Install the exact platform (and matching build-tools if published) so
+          # bumping compileSdk in build.gradle.kts needs no workflow change.
+          yes | sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" >/dev/null \
+            || yes | sdkmanager "platforms;android-$SDK" >/dev/null
+
       - name: Build release APK
         env:
           PUPIL_VERSION_CODE: ${{ steps.ver.outputs.build }}
