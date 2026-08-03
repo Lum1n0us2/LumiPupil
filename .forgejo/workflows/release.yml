@@ -122,8 +122,12 @@ jobs:
             -d "$REQ")
 
           # The response text block is a JSON string matching the schema.
-          echo "$RESP" | jq -r '.content[] | select(.type=="text") | .text' > notes.json
-          jq -e '.en and .ko and .ja' notes.json >/dev/null   # fail loudly if the LLM output is malformed
+          echo "$RESP" | jq -r '.content[]? | select(.type=="text") | .text' > notes.json
+          if ! jq -e '.en and .ko and .ja' notes.json >/dev/null 2>&1; then
+            echo "Claude did not return the expected JSON. Raw API response:"
+            echo "$RESP"
+            exit 1
+          fi
 
       - name: Assemble release body
         id: body
