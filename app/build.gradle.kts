@@ -18,14 +18,28 @@ android {
         applicationId = "xyz.quaver.pupil"
         minSdk = 21
         targetSdk = 35
-        versionCode = 70
-        versionName = "5.3.24"
+        // Derived from git in CI (no commit-back); falls back to these for local builds.
+        versionCode = (System.getenv("PUPIL_VERSION_CODE") ?: "70").toInt()
+        versionName = System.getenv("PUPIL_VERSION_NAME") ?: "5.3.24"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+    // Release signing is driven by CI secrets. When KEYSTORE_FILE is absent
+    // (local dev), the release build stays unsigned instead of failing.
+    val hasReleaseKeystore = System.getenv("KEYSTORE_FILE") != null
+    signingConfigs {
+        create("release") {
+            if (hasReleaseKeystore) {
+                storeFile = file(System.getenv("KEYSTORE_FILE"))
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
@@ -44,6 +58,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

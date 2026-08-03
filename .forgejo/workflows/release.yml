@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  release:
+    runs-on: docker
+    container:
+      image: ghcr.io/cirruslabs/android-sdk:35
+    steps:
+      - name: Install tooling
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq jq curl >/dev/null
+
+      - name: Checkout (full history for version derivation)
+        uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Derive version from git
+        id: ver
+        run: |
+          set -euo pipefail
+          BUILD="$(git rev-list --count HEAD)"                      # monotonic versionCode
+          BASE="$(git describe --tags --abbrev=0 2>/dev/null || echo 5.3.24)"
+          VERSION="${BASE}.${BUILD}"                                # e.g. 5.3.24.830 — unique per push
+          echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "last_tag=$BASE"   >> "$GITHUB_OUTPUT"
+          echo "Releasing version $VERSION (code $BUILD)"
+
+      - name: Restore secret files
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_BASE64"      | base64 -d > "$GITHUB_WORKSPACE/release.jks"
+          echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
+
+      - name: Build release APK
+        env:
+          PUPIL_VERSION_CODE: ${{ steps.ver.outputs.build }}
+          PUPIL_VERSION_NAME: ${{ steps.ver.outputs.version }}
+          KEYSTORE_FILE: ${{ github.workspace }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+          APK="$(find app/build/outputs/apk/release -name '*-release.apk' | head -1)"
+          cp "$APK" "Pupil-v${{ steps.ver.outputs.version }}.apk"
+
+      - name: Generate release notes with Claude
+        id: notes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Every commit since the last release, with full body, merges excluded.
+          RANGE="${{ steps.ver.outputs.last_tag }}..HEAD"
+          git rev-parse -q --verify "${{ steps.ver.outputs.last_tag }}" >/dev/null 2>&1 || RANGE="HEAD"
+          LOG="$(git log "$RANGE" --no-merges --pretty=format:'- %s%n%b')"
+          PROMPT=$(printf '%s\n\n%s\n%s' \
+            "You write release notes for Pupil, an open-source Android app (a Hitomi.la manga/doujin viewer)." \
+            "From the git commit log below, write concise, user-facing release notes in English, Korean, and Japanese. Cover only user-visible changes; group and simplify. Return markdown bullet points for each language, with no version header. Commit log:" \
+            "$LOG")
+
+          REQ=$(jq -n --arg p "$PROMPT" '{
+            model: "claude-opus-5",
+            max_tokens: 2000,
+            output_config: { format: { type: "json_schema", schema: {
+              type: "object",
+              properties: { en: {type:"string"}, ko: {type:"string"}, ja: {type:"string"} },
+              required: ["en","ko","ja"],
+              additionalProperties: false
+            }}},
+            messages: [ { role: "user", content: $p } ]
+          }')
+
+          RESP=$(curl -sS https://api.anthropic.com/v1/messages \
+            -H "content-type: application/json" \
+            -H "x-api-key: $ANTHROPIC_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -d "$REQ")
+
+          # The response text block is a JSON string matching the schema.
+          echo "$RESP" | jq -r '.content[] | select(.type=="text") | .text' > notes.json
+          jq -e '.en and .ko and .ja' notes.json >/dev/null   # fail loudly if the LLM output is malformed
+
+      - name: Assemble release body
+        id: body
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          {
+            printf '# Pupil\n'
+            printf 'Hitomi.la viewer for Android, Pupil\n\n'
+            printf '# Release Note(v%s)\n' "$V"
+            printf '## English\n%s\n\n' "$(jq -r '.en' notes.json)"
+            printf '## 한국어\n%s\n\n'   "$(jq -r '.ko' notes.json)"
+            printf '## 日本語\n%s\n'      "$(jq -r '.ja' notes.json)"
+          } > body.md
+
+      - name: Publish Codeberg release
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          SERVER="${{ github.server_url }}"
+          REPO="${{ github.repository }}"
+
+          REL=$(jq -n --arg tag "$V" --arg name "Pupil v$V released" --rawfile body body.md \
+            '{tag_name:$tag, name:$name, body:$body, target_commitish:"master"}' \
+            | curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases" \
+                -H "Authorization: token $TOKEN" \
+                -H "Content-Type: application/json" -d @-)
+
+          ID=$(echo "$REL" | jq -r '.id')
+          if [ "$ID" = "null" ] || [ -z "$ID" ]; then echo "Release creation failed:"; echo "$REL"; exit 1; fi
+
+          curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases/$ID/assets?name=Pupil-v$V.apk" \
+            -H "Authorization: token $TOKEN" \
+            -F "attachment=@Pupil-v$V.apk;type=application/vnd.android.package-archive" >/dev/null
+          echo "Published Pupil v$V"
