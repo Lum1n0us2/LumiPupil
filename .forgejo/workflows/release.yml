@@ -12,6 +12,10 @@ jobs:
   release:
     runs-on: docker
     container:
+      # Base toolchain only: JDK, sdkmanager, accepted licenses, and Node (for
+      # the checkout action). The actual build platform is installed from the
+      # project's compileSdk by the "Install Android SDK matching compileSdk"
+      # step below, so this tag does NOT cap which SDK you can build against.
       image: ghcr.io/cirruslabs/android-sdk:35
     steps:
       - name: Install tooling
