@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +39,9 @@ import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
+import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
+import xyz.quaver.pupil.favoriteTags
+import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import kotlin.math.ceil
@@ -54,8 +58,25 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     val searchResults = mutableStateListOf<GalleryBlock>()
 
-    var query by mutableStateOf("")
+    /** Query as a tag list, e.g. `["female:loli", "language:korean"]`. */
+    val tags = mutableStateListOf<String>()
+
+    /** Tags pinned via the search bar, persisted in the `default_query` preference. */
+    val defaultTags = mutableStateListOf<String>()
+
+    /** Mirror of the global [favoriteTags] set, so Compose can observe it. */
+    val favoriteTagSet = mutableStateListOf<String>()
+
     var sortMode by mutableStateOf(SortMode.DATE_ADDED)
+
+    /** Text currently typed into the expanded search bar. */
+    var searchText by mutableStateOf("")
+        private set
+
+    val suggestions = mutableStateListOf<String>()
+
+    /** Driven by the result list's nested scroll to slide the search bar away. */
+    var searchBarOffset by mutableIntStateOf(0)
 
     var currentPage by mutableIntStateOf(1)
         private set
@@ -88,9 +109,65 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         search()
     }
 
-    /** Drops the cached IDs so the next [search] re-queries. */
-    fun onQueryChange(newQuery: String) {
-        query = newQuery
+    init {
+        defaultTags.addAll(Preferences["default_query", ""].splitTags())
+        favoriteTagSet.addAll(favoriteTags.map { it.toString() })
+    }
+
+    fun onTagsChange(newTags: List<String>) {
+        val distinct = newTags.map { it.lowercase() }.distinct().filter { it !in defaultTags }
+        tags.clear()
+        tags.addAll(distinct)
+    }
+
+    fun onDefaultTagsChange(newDefaultTags: List<String>) {
+        val distinct = newDefaultTags.map { it.lowercase() }.distinct()
+
+        defaultTags.clear()
+        defaultTags.addAll(distinct)
+        onTagsChange(tags.filter { it !in distinct })
+
+        Preferences["default_query"] = distinct.joinTags()
+    }
+
+    fun onFavoriteToggle(tag: String) {
+        val parsed = Tag.parse(tag)
+
+        if (tag in favoriteTagSet) {
+            favoriteTags.remove(parsed)
+            favoriteTagSet.remove(tag)
+        } else {
+            favoriteTags.add(parsed)
+            favoriteTagSet.add(tag)
+        }
+    }
+
+    private var suggestionJob: Job? = null
+
+    fun onSearchTextChange(text: String) {
+        searchText = text
+
+        suggestionJob?.cancel()
+        suggestionJob = viewModelScope.launch {
+            // Favourites match locally and instantly; the remote lookup tops it up.
+            val local = favoriteTagSet.filter { it.contains(text, ignoreCase = true) }
+
+            suggestions.clear()
+            suggestions.addAll(local)
+
+            if (text.isBlank()) return@launch
+
+            delay(200) // debounce keystrokes
+
+            val remote = withContext(Dispatchers.IO) {
+                runCatching {
+                    getSuggestionsForQuery(text).map { "${it.n}:${it.s}" }
+                }.getOrDefault(emptyList())
+            }
+
+            suggestions.clear()
+            suggestions.addAll((local + remote).distinct())
+        }
     }
 
     fun onSortModeChange(newSortMode: SortMode) {
@@ -118,14 +195,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             // back to Main.
             searchJob = launch(Dispatchers.IO) {
                 runCatching {
-                    val effectiveQuery = buildString {
-                        val defaultQuery = Preferences["default_query", ""]
-                        if (defaultQuery.isNotEmpty()) append(defaultQuery)
-                        if (query.isNotBlank()) {
-                            if (isNotEmpty()) append(' ')
-                            append(query.trim())
-                        }
-                    }
+                    val effectiveQuery = (defaultTags + tags).joinTags()
 
                     if (cachedIDs == null || cachedQuery != effectiveQuery || cachedSortMode != sortMode) {
                         yield()
@@ -173,3 +243,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 }
+
+/** `"female:big breasts"` <-> the space-separated, underscore-escaped query form. */
+internal fun String.splitTags(): List<String> =
+    split(' ').map { it.replace('_', ' ') }.filter { it.isNotEmpty() }
+
+internal fun List<String>.joinTags(): String =
+    joinToString(" ") { it.replace(' ', '_') }

@@ -20,6 +20,9 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,9 +66,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -74,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
@@ -100,106 +110,115 @@ fun SearchScreen(
         if (viewModel.searchResults.isEmpty() && viewModel.exception == null) viewModel.search()
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        SearchBar(
-            query = viewModel.query,
-            onQueryChange = viewModel::onQueryChange,
-            onSubmit = viewModel::submitQuery,
-            sortMode = viewModel.sortMode,
-            onSortModeChange = viewModel::onSortModeChange,
-        )
+    val density = LocalDensity.current
+    // Matches the reference: the bar is 64dp tall and sits below the status bar,
+    // so the list has to start below that and may slide up by the same amount.
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val searchBarSpace = statusBarPadding + 64.dp
+    val searchBarHeightPx = with(density) { searchBarSpace.roundToPx() }
 
-        Box(modifier = Modifier.weight(1f)) {
-            val exception = viewModel.exception
+    // Slides the search bar away as the list scrolls down, mirroring the
+    // reference implementation's SearchLayout.
+    val nestedScroll = remember(searchBarHeightPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                viewModel.searchBarOffset =
+                    (viewModel.searchBarOffset + available.y.roundToInt())
+                        .coerceIn(-searchBarHeightPx, 0)
+                return Offset.Zero
+            }
+        }
+    }
 
-            when {
-                exception != null -> ErrorState(
-                    modifier = Modifier.align(Alignment.Center),
-                    throwable = exception,
-                    onRetry = viewModel::search,
-                )
+    var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
-                viewModel.loading && viewModel.searchResults.isEmpty() ->
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+    HitomiSearchBar(
+        tags = viewModel.tags,
+        onTagsChange = viewModel::onTagsChange,
+        defaultTags = viewModel.defaultTags,
+        onDefaultTagsChange = viewModel::onDefaultTagsChange,
+        favoriteTags = viewModel.favoriteTagSet.toSet(),
+        onFavoriteToggle = viewModel::onFavoriteToggle,
+        text = viewModel.searchText,
+        onTextChange = viewModel::onSearchTextChange,
+        suggestions = viewModel.suggestions,
+        topOffset = viewModel.searchBarOffset,
+        onTopOffsetChange = { viewModel.searchBarOffset = it },
+        state = searchBarState,
+        onStateChange = { newState ->
+            val wasSearching = searchBarState == HitomiSearchBarState.SEARCH
+            searchBarState = newState
 
-                viewModel.searchResults.isEmpty() -> ErrorMessage(
-                    modifier = Modifier.align(Alignment.Center),
-                    kaomoji = "(ﾟoﾟ;;",
-                ) {
-                    Text("No result")
-                }
+            // Collapsing commits the edited query, as the reference does.
+            if (wasSearching && newState == HitomiSearchBarState.NORMAL) viewModel.submitQuery()
+        },
+        actions = {
+            SortModeMenu(
+                sortMode = viewModel.sortMode,
+                onSortModeChange = viewModel::onSortModeChange,
+            )
+        },
+    ) {
+        Column(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f)) {
+                val exception = viewModel.exception
 
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(viewModel.searchResults, key = { it.id }) { galleryBlock ->
-                        GalleryBlockCard(
-                            galleryBlock = galleryBlock,
-                            onClick = { onGalleryClick(galleryBlock.id) },
-                        )
+                when {
+                    exception != null -> ErrorState(
+                        modifier = Modifier.align(Alignment.Center),
+                        throwable = exception,
+                        onRetry = viewModel::search,
+                    )
+
+                    viewModel.loading && viewModel.searchResults.isEmpty() ->
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+
+                    viewModel.searchResults.isEmpty() -> ErrorMessage(
+                        modifier = Modifier.align(Alignment.Center),
+                        kaomoji = "(ﾟoﾟ;;",
+                    ) {
+                        Text("No result")
+                    }
+
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(nestedScroll),
+                        // Leave room for the floating search bar.
+                        contentPadding = PaddingValues(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = searchBarSpace + 8.dp,
+                            bottom = 8.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(viewModel.searchResults, key = { it.id }) { galleryBlock ->
+                            GalleryBlockCard(
+                                galleryBlock = galleryBlock,
+                                onClick = { onGalleryClick(galleryBlock.id) },
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (viewModel.maxPage > 1) {
-            PageControls(
-                currentPage = viewModel.currentPage,
-                maxPage = viewModel.maxPage,
-                totalItems = viewModel.totalItems,
-                prevAvailable = viewModel.prevPageAvailable,
-                nextAvailable = viewModel.nextPageAvailable,
-                onPageChange = viewModel::goToPage,
-            )
+            if (viewModel.maxPage > 1) {
+                PageControls(
+                    currentPage = viewModel.currentPage,
+                    maxPage = viewModel.maxPage,
+                    totalItems = viewModel.totalItems,
+                    prevAvailable = viewModel.prevPageAvailable,
+                    nextAvailable = viewModel.nextPageAvailable,
+                    onPageChange = viewModel::goToPage,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-    sortMode: SortMode,
-    onSortModeChange: (SortMode) -> Unit,
-) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            modifier = Modifier.weight(1f),
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            placeholder = { Text("Search galleries") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear query")
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboardController?.hide()
-                onSubmit()
-            }),
-        )
-
-        SortModeMenu(sortMode = sortMode, onSortModeChange = onSortModeChange)
-    }
-}
-
-@Composable
-private fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
+fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
 
     Box {
