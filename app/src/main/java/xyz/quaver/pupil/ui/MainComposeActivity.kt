@@ -18,27 +18,20 @@
 
 package xyz.quaver.pupil.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import xyz.quaver.pupil.ui.compose.PupilApp
+import xyz.quaver.pupil.ui.compose.PupilTheme
 
 /**
  * Compose entry point for the app.
  *
- * Currently a blank scaffold: the launcher intent filter points here, while the
- * existing View-based [MainActivity] stays declared and reachable so nothing
- * that navigates to it breaks while screens move over one at a time.
+ * Hosts search and the navigation shell. Destinations that have not been ported
+ * yet render a placeholder, and opening a gallery still hands off to the
+ * View-based [ReaderActivity].
  */
 class MainComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,38 +40,15 @@ class MainComposeActivity : ComponentActivity() {
 
         setContent {
             PupilTheme {
-                MainScreen()
+                PupilApp(
+                    onGalleryClick = { galleryID ->
+                        startActivity(
+                            Intent(this, ReaderActivity::class.java)
+                                .putExtra("galleryID", galleryID)
+                        )
+                    }
+                )
             }
         }
-    }
-}
-
-@Composable
-fun PupilTheme(content: @Composable () -> Unit) {
-    MaterialTheme(content = content)
-}
-
-@Composable
-fun MainScreen(modifier: Modifier = Modifier) {
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Pupil",
-                style = MaterialTheme.typography.headlineMedium
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun MainScreenPreview() {
-    PupilTheme {
-        MainScreen()
     }
 }
