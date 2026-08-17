@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -93,6 +94,7 @@ import androidx.compose.ui.unit.min
 import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import xyz.quaver.pupil.hitomi.SearchQuery
 
 enum class HitomiSearchBarState {
     NORMAL,
@@ -111,12 +113,14 @@ private val iconMap: Map<String, ImageVector> = mapOf(
     "tag" to Icons.AutoMirrored.Filled.Label,
 )
 
-private val Pink600 = Color(0xFFD81B60)
-private val Blue700 = Color(0xFF1976D2)
-private val Orange500 = Color(0xFFFF9800)
+object TagColors {
+    val Female = Color(0xFFD81B60)
+    val Male = Color(0xFF1976D2)
+    val Favorite = Color(0xFFFF9800)
+}
 
 @Composable
-private fun TagChipIcon(area: String) {
+fun TagChipIcon(area: String) {
     val icon = iconMap[area]
 
     if (icon != null)
@@ -149,9 +153,9 @@ fun TagChip(
         if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
     }
 
-    val surfaceColor = if (isFavorite) Orange500 else when (area) {
-        "male" -> Blue700
-        "female" -> Pink600
+    val surfaceColor = if (isFavorite) TagColors.Favorite else when (area) {
+        "male" -> TagColors.Male
+        "female" -> TagColors.Female
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
 
@@ -209,7 +213,7 @@ private fun TagGroup(modifier: Modifier = Modifier, content: @Composable () -> U
 
 /** Collapsed state: the active query as a horizontally scrolling chip row. */
 @Composable
-private fun Normal(query: List<String>, actions: @Composable RowScope.() -> Unit) {
+private fun Normal(query: SearchQuery?, actions: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,158 +226,54 @@ private fun Normal(query: List<String>, actions: @Composable RowScope.() -> Unit
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(8.dp))
-
-            if (query.isEmpty())
-                Text("Search...", style = MaterialTheme.typography.titleMedium)
-
-            query.forEach { tag ->
-                TagChip(tag.replace('_', ' '), enabled = false)
-            }
+            QueryView(query)
+            Spacer(Modifier.width(8.dp))
         }
 
         Row(content = actions)
     }
 }
 
-/** Expanded state: edit the query, pin defaults, pick from suggestions. */
+/** Read-only render of the query tree, used by the collapsed bar. */
 @Composable
-private fun SearchContent(
-    tags: List<String>,
-    onTagsChange: (List<String>) -> Unit,
-    defaultTags: List<String>,
-    onDefaultTagsChange: (List<String>) -> Unit,
-    favoriteTags: Set<String>,
-    onFavoriteToggle: (String) -> Unit,
-    text: String,
-    onTextChange: (String) -> Unit,
-    suggestions: List<String>,
-    focusRequester: FocusRequester,
-) {
-    Column(verticalArrangement = Arrangement.SpaceBetween) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
+    val borderModifier = if (topLevel) Modifier else Modifier.border(
+        width = 0.5.dp,
+        color = LocalContentColor.current,
+        shape = RoundedCornerShape(8.dp),
+    )
+
+    when (query) {
+        null -> Text("Search...", style = MaterialTheme.typography.titleMedium)
+
+        is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
+
+        is SearchQuery.And -> Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Query")
-                TextButton(onClick = { onTagsChange(emptyList()) }) { Text("Clear") }
-            }
+            query.queries.forEach { QueryView(it, topLevel = false) }
+        }
 
-            if (tags.isNotEmpty() || defaultTags.isNotEmpty()) {
-                TagGroup {
-                    tags.forEach { tag ->
-                        TagChip(
-                            tag,
-                            rightIcon = { _, _ ->
-                                Row(
-                                    modifier = Modifier.padding(8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.Cancel,
-                                        contentDescription = "Remove tag",
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .clickable { onTagsChange(tags.filterNot { it == tag }) },
-                                    )
-                                    Icon(
-                                        Icons.Default.PushPin,
-                                        contentDescription = "Pin as default",
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .clickable {
-                                                onTagsChange(tags.filterNot { it == tag })
-                                                onDefaultTagsChange(defaultTags + tag)
-                                            },
-                                    )
-                                }
-                            },
-                        )
-                    }
-
-                    defaultTags.forEach { tag ->
-                        TagChip(
-                            tag,
-                            rightIcon = { _, _ ->
-                                Icon(
-                                    Icons.Default.Cancel,
-                                    contentDescription = "Remove default tag",
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            onDefaultTagsChange(defaultTags.filterNot { it == tag })
-                                        },
-                                )
-                            },
-                        )
-                    }
-                }
-            } else {
-                ErrorMessage(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    kaomoji = "(＊´д｀)??",
-                ) {
-                    Text("Empty Search")
-                }
-            }
-
-            if (suggestions.isNotEmpty()) {
-                HorizontalDivider()
-                Text("Suggestions")
-                TagGroup {
-                    suggestions.forEach { suggestion ->
-                        val isFavorite = suggestion in favoriteTags
-
-                        TagChip(
-                            suggestion,
-                            isFavorite = isFavorite,
-                            rightIcon = { _, _ ->
-                                Icon(
-                                    if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
-                                    contentDescription = "Toggle favorite",
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onFavoriteToggle(suggestion) },
-                                )
-                            },
-                            onClick = {
-                                onTextChange("")
-                                onTagsChange(tags + it)
-                            },
-                        )
-                    }
-                }
+        is SearchQuery.Or -> Row(
+            modifier = borderModifier.padding(vertical = 2.dp, horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            query.queries.forEachIndexed { index, subQuery ->
+                if (index != 0) Text("+")
+                QueryView(subQuery, topLevel = false)
             }
         }
 
-        TextField(
-            value = text,
-            onValueChange = onTextChange,
-            modifier = Modifier
-                .focusRequester(focusRequester)
-                .fillMaxWidth(),
-            placeholder = { Text("Search...") },
-            singleLine = true,
-            trailingIcon = {
-                IconButton(onClick = { onTextChange("") }) {
-                    Icon(Icons.Default.Cancel, contentDescription = "Clear text")
-                }
-            },
-        )
+        is SearchQuery.Not -> Row(
+            modifier = borderModifier.padding(vertical = 2.dp, horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("-")
+            QueryView(query.query, topLevel = false)
+        }
     }
 }
 
@@ -404,15 +304,8 @@ private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
  */
 @Composable
 fun HitomiSearchBar(
-    tags: List<String>,
-    onTagsChange: (List<String>) -> Unit,
-    defaultTags: List<String>,
-    onDefaultTagsChange: (List<String>) -> Unit,
-    favoriteTags: Set<String>,
-    onFavoriteToggle: (String) -> Unit,
-    text: String,
-    onTextChange: (String) -> Unit,
-    suggestions: List<String>,
+    query: SearchQuery?,
+    onQueryChange: (SearchQuery?) -> Unit,
     topOffset: Int,
     onTopOffsetChange: (Int) -> Unit,
     state: HitomiSearchBarState,
@@ -421,7 +314,7 @@ fun HitomiSearchBar(
     content: @Composable () -> Unit,
 ) {
     val isFocused = state != HitomiSearchBarState.NORMAL
-    val focusRequester = remember { FocusRequester() }
+    val editorState = remember(query) { query.toEditableState() }
 
     LaunchedEffect(state) {
         if (isFocused && topOffset != 0) {
@@ -430,13 +323,8 @@ fun HitomiSearchBar(
             }
         }
 
-        if (state == HitomiSearchBarState.SEARCH) {
-            // The field isn't attached on the first frame after expanding.
-            repeat(20) {
-                runCatching { focusRequester.requestFocus() }.onSuccess { return@LaunchedEffect }
-                delay(50)
-            }
-        }
+        // Collapsing commits whatever the editor currently holds.
+        if (state == HitomiSearchBarState.NORMAL) onQueryChange(editorState.toSearchQuery())
     }
 
     BackHandler(isFocused) { onStateChange(HitomiSearchBarState.NORMAL) }
@@ -483,18 +371,10 @@ fun HitomiSearchBar(
             elevation = CardDefaults.cardElevation(if (isFocused) 16.dp else 8.dp),
         ) {
             when (state) {
-                HitomiSearchBarState.NORMAL -> Normal(tags, actions)
-                HitomiSearchBarState.SEARCH -> SearchContent(
-                    tags = tags,
-                    onTagsChange = onTagsChange,
-                    defaultTags = defaultTags,
-                    onDefaultTagsChange = onDefaultTagsChange,
-                    favoriteTags = favoriteTags,
-                    onFavoriteToggle = onFavoriteToggle,
-                    text = text,
-                    onTextChange = onTextChange,
-                    suggestions = suggestions,
-                    focusRequester = focusRequester,
+                HitomiSearchBarState.NORMAL -> Normal(query, actions)
+                HitomiSearchBarState.SEARCH -> QueryEditor(
+                    state = editorState,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

@@ -133,25 +133,12 @@ fun SearchScreen(
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
     HitomiSearchBar(
-        tags = viewModel.tags,
-        onTagsChange = viewModel::onTagsChange,
-        defaultTags = viewModel.defaultTags,
-        onDefaultTagsChange = viewModel::onDefaultTagsChange,
-        favoriteTags = viewModel.favoriteTagSet.toSet(),
-        onFavoriteToggle = viewModel::onFavoriteToggle,
-        text = viewModel.searchText,
-        onTextChange = viewModel::onSearchTextChange,
-        suggestions = viewModel.suggestions,
+        query = viewModel.query,
+        onQueryChange = viewModel::onQueryChange,
         topOffset = viewModel.searchBarOffset,
         onTopOffsetChange = { viewModel.searchBarOffset = it },
         state = searchBarState,
-        onStateChange = { newState ->
-            val wasSearching = searchBarState == HitomiSearchBarState.SEARCH
-            searchBarState = newState
-
-            // Collapsing commits the edited query, as the reference does.
-            if (wasSearching && newState == HitomiSearchBarState.NORMAL) viewModel.submitQuery()
-        },
+        onStateChange = { searchBarState = it },
         actions = {
             SortModeMenu(
                 sortMode = viewModel.sortMode,
