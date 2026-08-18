@@ -24,24 +24,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -63,11 +61,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -75,9 +73,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
@@ -131,6 +129,12 @@ fun SearchScreen(
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
+    // A page turn replaces the whole list, so start it back at the top the way
+    // rebinding the RecyclerView did.
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(viewModel.currentPage) { listState.scrollToItem(0) }
+
     HitomiSearchBar(
         query = viewModel.query,
         onQueryChange = viewModel::onQueryChange,
@@ -145,8 +149,15 @@ fun SearchScreen(
             )
         },
     ) {
-        Column(modifier = modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) {
+        PageTurnBox(
+            currentPage = viewModel.currentPage,
+            // Turning while a page is still loading would race the fetch.
+            canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading,
+            canTurnNext = viewModel.nextPageAvailable && !viewModel.loading,
+            onPageTurn = viewModel::goToPage,
+            modifier = modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 val exception = viewModel.exception
 
                 when {
@@ -167,6 +178,7 @@ fun SearchScreen(
                     }
 
                     else -> LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(nestedScroll),
@@ -187,17 +199,6 @@ fun SearchScreen(
                         }
                     }
                 }
-            }
-
-            if (viewModel.maxPage > 1) {
-                PageControls(
-                    currentPage = viewModel.currentPage,
-                    maxPage = viewModel.maxPage,
-                    totalItems = viewModel.totalItems,
-                    prevAvailable = viewModel.prevPageAvailable,
-                    nextAvailable = viewModel.nextPageAvailable,
-                    onPageChange = viewModel::goToPage,
-                )
             }
         }
     }
@@ -417,44 +418,6 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
                         isFavorite = !isFavorite
                     },
             )
-        }
-    }
-}
-
-@Composable
-private fun PageControls(
-    currentPage: Int,
-    maxPage: Int,
-    totalItems: Int,
-    prevAvailable: Boolean,
-    nextAvailable: Boolean,
-    onPageChange: (Int) -> Unit,
-) {
-    HorizontalDivider()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        IconButton(
-            onClick = { onPageChange(currentPage - 1) },
-            enabled = prevAvailable,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
-        }
-
-        Text(
-            text = "$currentPage / $maxPage  ($totalItems)",
-            style = MaterialTheme.typography.labelLarge,
-        )
-
-        IconButton(
-            onClick = { onPageChange(currentPage + 1) },
-            enabled = nextAvailable,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page")
         }
     }
 }
