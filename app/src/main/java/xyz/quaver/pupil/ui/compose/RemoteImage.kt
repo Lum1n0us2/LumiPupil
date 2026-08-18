@@ -104,6 +104,7 @@ fun RemoteImage(
     url: String?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     if (url.isNullOrEmpty()) {
         ImagePlaceholder(modifier)
@@ -120,7 +121,7 @@ fun RemoteImage(
             bitmap = current.bitmap,
             contentDescription = contentDescription,
             modifier = modifier,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
         )
 
         ImageState.Loading -> Box(

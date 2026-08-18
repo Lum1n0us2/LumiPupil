@@ -24,28 +24,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -54,7 +50,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,29 +57,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.favoriteTags
+import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
+import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
+import xyz.quaver.pupil.util.translations
+import xyz.quaver.pupil.util.wordCapitalize
 
 private val sortModeLabels = listOf(
     SortMode.DATE_ADDED to "Date Added",
@@ -233,77 +236,187 @@ fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
     }
 }
 
+/** Master caps the chip group and hides the rest behind a "..." chip. */
+private const val MAX_CHIPS = 10
+
+/** Language code -> display name, straight from the `languages` string-array. */
+@Composable
+private fun rememberLanguageNames(): Map<String, String> {
+    val languages = stringArrayResource(R.array.languages)
+
+    return remember(languages) {
+        languages.mapNotNull {
+            it.split('|', limit = 2).takeIf { split -> split.size == 2 }
+        }.associate { (code, name) -> code to name }
+    }
+}
+
+/**
+ * Ported from `galleryblock_item.xml` / [xyz.quaver.pupil.adapters.GalleryBlockAdapter]:
+ * a 150dp thumbnail stretched to the height of the detail column, then a divider
+ * and a footer holding the gallery ID, page count and favourite toggle.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
-    Card(modifier = Modifier
-        .fillMaxWidth()
-        .clickable(onClick = onClick)) {
-        Row(modifier = Modifier.padding(8.dp)) {
+    val languageNames = rememberLanguageNames()
+
+    var isFavorite by remember(galleryBlock.id) {
+        mutableStateOf(favorites.contains(galleryBlock.id))
+    }
+
+    // Not part of GalleryBlock, so master shows "-" until the info request lands.
+    val pageCount by produceState<Int?>(null, galleryBlock.id) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(4.dp),
+    ) {
+        Row {
+            // Keeps its own aspect ratio and sits centred beside the details,
+            // the way adjustViewBounds leaves it in the ConstraintLayout.
             RemoteImage(
                 url = galleryBlock.thumbnails.firstOrNull(),
                 modifier = Modifier
-                    .width(100.dp)
-                    .aspectRatio(0.7f)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .align(Alignment.CenterVertically)
+                    .width(150.dp)
+                    .heightIn(min = 200.dp),
+                contentScale = ContentScale.Fit,
             )
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
             ) {
                 Text(
                     text = galleryBlock.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.headlineSmall,
                 )
 
                 if (galleryBlock.artists.isNotEmpty()) {
+                    val artists = galleryBlock.artists.joinToString { it.wordCapitalize() }
+
                     Text(
-                        text = galleryBlock.artists.joinToString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = if (galleryBlock.groups.isEmpty())
+                            artists
+                        else
+                            stringResource(
+                                R.string.galleryblock_artist_with_group,
+                                artists,
+                                galleryBlock.groups.joinToString { it.wordCapitalize() },
+                            ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+
+                if (galleryBlock.series.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.galleryblock_series,
+                            galleryBlock.series.joinToString { it.wordCapitalize() },
+                        )
                     )
                 }
 
                 Text(
-                    text = buildString {
-                        append(galleryBlock.type)
-                        if (galleryBlock.language.isNotEmpty()) {
-                            append(" · ")
-                            append(galleryBlock.language)
-                        }
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
                 )
 
-                if (galleryBlock.relatedTags.isNotEmpty()) {
+                if (galleryBlock.language.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.galleryblock_language,
+                            languageNames[galleryBlock.language] ?: galleryBlock.language,
+                        )
+                    )
+                }
+
+                if (galleryBlock.relatedTags.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    // Favourites first, then female / male / everything else.
+                    val tags = remember(galleryBlock.id) {
+                        galleryBlock.relatedTags.sortedBy { tag ->
+                            val parsed = Tag.parse(tag)
+
+                            when {
+                                favoriteTags.contains(parsed) -> -1
+                                parsed.area == "female" -> 0
+                                parsed.area == "male" -> 1
+                                else -> 2
+                            }
+                        }
+                    }
+
+                    var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
                     FlowRow(
+                        modifier = Modifier.padding(vertical = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        galleryBlock.relatedTags.take(5).forEach { tag ->
-                            AssistChip(
-                                onClick = { },
-                                label = {
-                                    Text(
-                                        text = tag.substringAfter(':'),
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
+                        val shown = if (expanded) tags else tags.take(MAX_CHIPS)
+
+                        shown.forEach { tag ->
+                            // Disabled so the tap falls through to the card.
+                            TagChip(
+                                tag = tag,
+                                isFavorite = favoriteTags.contains(Tag.parse(tag)),
+                                enabled = false,
+                                content = { _, label ->
+                                    Text((translations[label] ?: label).wordCapitalize())
                                 },
-                                colors = AssistChipDefaults.assistChipColors(),
-                                modifier = Modifier.height(28.dp),
                             )
                         }
+
+                        if (shown.size != tags.size)
+                            TagChip(tag = "\u2026", onClick = { expanded = true })
                     }
                 }
             }
+        }
+
+        HorizontalDivider(Modifier.padding(8.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = galleryBlock.id.toString(),
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+
+            Text(
+                text = pageCount
+                    ?.let { stringResource(R.string.galleryblock_pagecount, it) }
+                    ?: "-",
+            )
+
+            Icon(
+                painter = painterResource(
+                    if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
+                ),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(32.dp)
+                    .clickable {
+                        if (isFavorite) favorites.remove(galleryBlock.id)
+                        else favorites.add(galleryBlock.id)
+
+                        isFavorite = !isFavorite
+                    },
+            )
         }
     }
 }
