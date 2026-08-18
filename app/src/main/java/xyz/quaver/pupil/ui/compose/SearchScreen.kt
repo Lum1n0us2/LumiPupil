@@ -20,9 +20,6 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -111,10 +108,9 @@ fun SearchScreen(
     }
 
     val density = LocalDensity.current
-    // Matches the reference: the bar is 64dp tall and sits below the status bar,
-    // so the list has to start below that and may slide up by the same amount.
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val searchBarSpace = statusBarPadding + 64.dp
+    // The bar is 64dp tall including its margin. The status bar inset is already
+    // applied (and consumed) by the Scaffold, so it must not be added again here.
+    val searchBarSpace = 64.dp
     val searchBarHeightPx = with(density) { searchBarSpace.roundToPx() }
 
     // Slides the search bar away as the list scrolls down, mirroring the
