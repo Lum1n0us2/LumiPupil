@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
@@ -84,6 +86,7 @@ import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
+import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
@@ -106,6 +109,12 @@ fun SearchScreen(
     // Kick off the first page once, rather than on every recomposition.
     LaunchedEffect(Unit) {
         if (viewModel.searchResults.isEmpty() && viewModel.exception == null) viewModel.search()
+    }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { DefaultQuery.signature }
+            .drop(1)
+            .collect { viewModel.onDefaultQueryChange() }
     }
 
     val density = LocalDensity.current
@@ -243,13 +252,9 @@ private const val MAX_CHIPS = 10
 /** Language code -> display name, straight from the `languages` string-array. */
 @Composable
 private fun rememberLanguageNames(): Map<String, String> {
-    val languages = stringArrayResource(R.array.languages)
+    val options = rememberLanguageOptions()
 
-    return remember(languages) {
-        languages.mapNotNull {
-            it.split('|', limit = 2).takeIf { split -> split.size == 2 }
-        }.associate { (code, name) -> code to name }
-    }
+    return remember(options) { options.toMap() }
 }
 
 /**

@@ -125,6 +125,8 @@ class Pupil : Application() {
 
         preferences = PreferenceManager.getDefaultSharedPreferences(this)
 
+        DefaultQuery.init()
+
         val userID = Preferences["user_id", ""].let {  userID ->
             if (userID.isEmpty()) UUID.randomUUID().toString().also { Preferences["user_id"] = it }
             else userID
