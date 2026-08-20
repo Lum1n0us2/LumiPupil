@@ -1,0 +1,382 @@
+/*
+ *     Pupil, Hitomi.la viewer for Android
+ *     Copyright (C) 2019  tom5079
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package xyz.quaver.pupil.ui.compose
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Female
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Male
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import kotlinx.coroutines.delay
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import xyz.quaver.pupil.hitomi.SearchQuery
+
+enum class HitomiSearchBarState {
+    NORMAL,
+    SEARCH,
+}
+
+private val iconMap: Map<String, ImageVector> = mapOf(
+    "female" to Icons.Default.Female,
+    "male" to Icons.Default.Male,
+    "artist" to Icons.Default.Brush,
+    "group" to Icons.Default.Group,
+    "character" to Icons.Default.Face,
+    "series" to Icons.Default.Book,
+    "type" to Icons.Default.Folder,
+    "language" to Icons.Default.Translate,
+    "tag" to Icons.AutoMirrored.Filled.Label,
+)
+
+object TagColors {
+    val Female = Color(0xFFD81B60)
+    val Male = Color(0xFF1976D2)
+    val Favorite = Color(0xFFFF9800)
+}
+
+@Composable
+fun TagChipIcon(area: String) {
+    val icon = iconMap[area]
+
+    if (icon != null)
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(4.dp)
+                .size(24.dp),
+        )
+    else
+        Spacer(Modifier.width(16.dp))
+}
+
+/**
+ * Namespace-coloured chip: male is blue, female is pink, a favourited tag is
+ * orange, everything else takes the surface colour.
+ */
+@Composable
+fun TagChip(
+    tag: String,
+    isFavorite: Boolean = false,
+    enabled: Boolean = true,
+    onClick: (String) -> Unit = { },
+    leftIcon: @Composable (String, String) -> Unit = { area, _ -> TagChipIcon(area) },
+    rightIcon: @Composable (String, String) -> Unit = { _, _ -> Spacer(Modifier.width(16.dp)) },
+    content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
+) {
+    val (area, tagPart) = tag.split(':', limit = 2).let {
+        if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
+    }
+
+    val surfaceColor = if (isFavorite) TagColors.Favorite else when (area) {
+        "male" -> TagColors.Male
+        "female" -> TagColors.Female
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+
+    val contentColor =
+        if (surfaceColor == MaterialTheme.colorScheme.surfaceVariant)
+            MaterialTheme.colorScheme.onSurfaceVariant
+        else
+            Color.White
+
+    val inner = @Composable {
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                leftIcon(area, tagPart)
+                content(area, tagPart)
+                rightIcon(area, tagPart)
+            }
+        }
+    }
+
+    val shape = RoundedCornerShape(16.dp)
+    val modifier = Modifier.height(32.dp)
+
+    if (enabled)
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = surfaceColor,
+            shadowElevation = 8.dp,
+            onClick = { onClick(tag) },
+            content = inner,
+        )
+    else
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = surfaceColor,
+            shadowElevation = 8.dp,
+            content = inner,
+        )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = modifier.padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = { content() },
+    )
+}
+
+/** Collapsed state: the active query as a horizontally scrolling chip row. */
+@Composable
+private fun Normal(query: SearchQuery?, actions: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(8.dp))
+            QueryView(query)
+            Spacer(Modifier.width(8.dp))
+        }
+
+        Row(content = actions)
+    }
+}
+
+/** Read-only render of the query tree, used by the collapsed bar. */
+@Composable
+fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
+    val borderModifier = if (topLevel) Modifier else Modifier.border(
+        width = 0.5.dp,
+        color = LocalContentColor.current,
+        shape = RoundedCornerShape(8.dp),
+    )
+
+    when (query) {
+        null -> Text("Search...", style = MaterialTheme.typography.titleMedium)
+
+        is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
+
+        is SearchQuery.And -> Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            query.queries.forEach { QueryView(it, topLevel = false) }
+        }
+
+        is SearchQuery.Or -> Row(
+            modifier = borderModifier.padding(vertical = 2.dp, horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            query.queries.forEachIndexed { index, subQuery ->
+                if (index != 0) Text("+")
+                QueryView(subQuery, topLevel = false)
+            }
+        }
+
+        is SearchQuery.Not -> Row(
+            modifier = borderModifier.padding(vertical = 2.dp, horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("-")
+            QueryView(query.query, topLevel = false)
+        }
+    }
+}
+
+@Composable
+private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, label = "scrimAlpha")
+
+    if (alpha == 0f) return
+
+    Canvas(
+        Modifier
+            .fillMaxSize()
+            .then(if (visible) Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ) else Modifier)
+    ) {
+        drawRect(color = color, alpha = alpha)
+    }
+}
+
+/**
+ * Floating search bar that expands over [content].
+ *
+ * [topOffset] is driven by the result list's nested scroll so the bar slides
+ * away as you scroll down.
+ */
+@Composable
+fun HitomiSearchBar(
+    query: SearchQuery?,
+    onQueryChange: (SearchQuery?) -> Unit,
+    topOffset: Int,
+    onTopOffsetChange: (Int) -> Unit,
+    state: HitomiSearchBarState,
+    onStateChange: (HitomiSearchBarState) -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val isFocused = state != HitomiSearchBarState.NORMAL
+    val editorState = remember(query) { query.toEditableState() }
+
+    LaunchedEffect(state) {
+        if (isFocused && topOffset != 0) {
+            AnimationState(Int.VectorConverter, topOffset).animateTo(0) {
+                onTopOffsetChange(value)
+            }
+        }
+
+        // Collapsing commits whatever the editor currently holds.
+        if (state == HitomiSearchBarState.NORMAL) onQueryChange(editorState.toSearchQuery())
+    }
+
+    BackHandler(isFocused) { onStateChange(HitomiSearchBarState.NORMAL) }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val transition = updateTransition(isFocused, label = "searchBarFocused")
+        val width by transition.animateDp(label = "searchBarWidth") { focused ->
+            if (focused) min(maxWidth, 1000.dp) else maxWidth
+        }
+        val height by transition.animateDp(label = "searchBarHeight") { focused ->
+            if (focused) maxHeight else 64.dp
+        }
+        val padding by transition.animateDp(label = "searchBarPadding") { focused ->
+            if (focused) 16.dp else 8.dp
+        }
+
+        content()
+
+        Scrim(
+            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
+            onDismiss = { onStateChange(HitomiSearchBarState.NORMAL) },
+            visible = isFocused,
+        )
+
+        val interactionSource = remember { MutableInteractionSource() }
+
+        Card(
+            modifier = Modifier
+                .statusBarsPadding()
+                .imePadding()
+                .width(width)
+                .height(height)
+                .padding(padding)
+                .align(Alignment.TopCenter)
+                .absoluteOffset { IntOffset(0, topOffset) }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                ) {
+                    onStateChange(
+                        if (isFocused) HitomiSearchBarState.NORMAL else HitomiSearchBarState.SEARCH
+                    )
+                },
+            elevation = CardDefaults.cardElevation(if (isFocused) 16.dp else 8.dp),
+        ) {
+            when (state) {
+                HitomiSearchBarState.NORMAL -> Normal(query, actions)
+                HitomiSearchBarState.SEARCH -> QueryEditor(
+                    state = editorState,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}

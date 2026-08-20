@@ -27,6 +27,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import xyz.quaver.pupil.hitomi.*
@@ -73,30 +75,71 @@ class ExampleInstrumentedTest {
                 })
     }
     @Test
-    fun test_nozomi() {
-        val nozomi = getGalleryIDsFromNozomi(null, "index", "all")
+    fun test_nozomi(): Unit = runBlocking {
+        val nozomi = getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), SortMode.DATE_ADDED)
 
         Log.d("PUPILD", nozomi.size.toString())
     }
 
     @Test
-    fun test_search() {
-        val ids = getGalleryIDsForQuery("language:korean").reversed()
+    fun test_search(): Unit = runBlocking {
+        val ids = getGalleryIDsForQuery("language:korean", SortMode.DATE_ADDED).reversed()
 
         print(ids.size)
     }
 
     @Test
-    fun test_suggestions() {
+    fun test_suggestions(): Unit = runBlocking {
         val suggestions = getSuggestionsForQuery("language:g")
 
         print(suggestions)
     }
 
+    /**
+     * AND must intersect and OR must union. doSearch cannot express OR at all,
+     * so this is the only coverage for [SearchQuery.evaluate]'s set algebra.
+     */
+    @Test
+    fun test_searchQuerySetAlgebra(): Unit = runBlocking {
+        val loli = SearchQuery.Tag("female", "loli")
+        val kemonomimi = SearchQuery.Tag("female", "kemonomimi")
+
+        val a = loli.evaluate(SortMode.DATE_ADDED)
+        val b = kemonomimi.evaluate(SortMode.DATE_ADDED)
+
+        assertTrue("leaf query returned nothing", a.isNotEmpty())
+        assertTrue("leaf query returned nothing", b.isNotEmpty())
+
+        val or = SearchQuery.Or(listOf(loli, kemonomimi)).evaluate(SortMode.DATE_ADDED)
+        val and = SearchQuery.And(listOf(loli, kemonomimi)).evaluate(SortMode.DATE_ADDED)
+
+        assertEquals(a union b, or)
+        assertEquals(a intersect b, and)
+
+        assertTrue("OR must widen", or.size > a.size)
+        assertTrue("AND must narrow", and.size < a.size)
+
+        Log.d("PUPILD", "loli=${a.size} kemonomimi=${b.size} or=${or.size} and=${and.size}")
+    }
+
+    @Test
+    fun test_searchQueryNot(): Unit = runBlocking {
+        val loli = SearchQuery.Tag("female", "loli")
+
+        val a = loli.evaluate(SortMode.DATE_ADDED)
+        val not = SearchQuery.Not(loli).evaluate(SortMode.DATE_ADDED)
+
+        // Complement, so the two must be disjoint.
+        assertTrue("NOT overlaps its operand", (a intersect not).isEmpty())
+        assertTrue("NOT returned nothing", not.isNotEmpty())
+
+        Log.d("PUPILD", "loli=${a.size} not=${not.size}")
+    }
+
     @Test
     fun test_doSearch() {
         val r = runBlocking {
-            doSearch("language:korean")
+            doSearch("language:korean", SortMode.DATE_ADDED)
         }
 
         Log.d("PUPILD", r.take(10).toString())
@@ -117,14 +160,14 @@ class ExampleInstrumentedTest {
 //    }
 
     @Test
-    fun test_getGalleryInfo() {
+    fun test_getGalleryInfo(): Unit = runBlocking {
         val info = getGalleryInfo(1469394)
 
         print(info)
     }
 
     @Test
-    fun test_getReader() {
+    fun test_getReader(): Unit = runBlocking {
         val reader = getGalleryInfo(2128654)
 
         Log.d("PUPILD", reader.toString())

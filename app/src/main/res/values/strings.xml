@@ -261,4 +261,8 @@
     <string name="import_old_galleries_notification_done">Importing completed</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">Ah Shit, Here we go again</string>
 
+    <string name="search_bar_edit_tag">Edit tag</string>
+    <string name="search_add_query_item">Add</string>
+    <string name="search_add_query_item_tag">Tag</string>
+    <string name="search_remove_query_item_description">Remove query item</string>
 </resources>
