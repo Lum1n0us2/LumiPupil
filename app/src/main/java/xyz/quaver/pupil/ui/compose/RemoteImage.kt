@@ -83,8 +83,8 @@ private suspend fun loadThumbnail(url: String): ImageState = withContext(Dispatc
             .build()
 
         val bytes = client.newCall(request).execute().use { response ->
-            if (response.code() != 200) error("CODE ${response.code()}")
-            response.body()?.bytes() ?: error("Empty body")
+            if (response.code != 200) error("CODE ${response.code}")
+            response.body?.bytes() ?: error("Empty body")
         }
 
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
