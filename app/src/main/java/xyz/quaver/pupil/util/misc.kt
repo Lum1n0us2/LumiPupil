@@ -35,6 +35,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.GalleryFiles
 import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import java.util.*
@@ -125,6 +126,9 @@ suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
             .header("Referer", "https://hitomi.la/")
     }
 }
+
+val GalleryFiles.isPortrait: Boolean
+    get() = width <= height
 
 fun byteCount(codePoint: Int): Int = when (codePoint) {
     in 0 ..< 0x80 -> 1

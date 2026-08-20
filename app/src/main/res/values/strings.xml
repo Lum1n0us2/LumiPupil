@@ -149,6 +149,23 @@
     <string name="settings_galleries_per_page">Galleries per page</string>
     <string name="settings_default_query">Default query</string>
 
+    <!-- SETTINGS/READER -->
+
+    <string name="settings_reader_title">Reader Settings</string>
+    <string name="settings_multipage_title">Multipage view</string>
+    <string name="settings_multipage_summary">Show two pages at once</string>
+    <string name="settings_multipage_portrait_title">Allow in portrait</string>
+    <string name="settings_multipage_portrait_summary">Only on a screen wide enough for two pages, such as an unfolded foldable</string>
+    <string name="settings_multipage_fit">Page scaling</string>
+    <string name="settings_multipage_fit_screen">Fit to screen</string>
+    <string name="settings_multipage_fit_fill">Fill the screen</string>
+    <string name="settings_multipage_order">Page order</string>
+    <string name="settings_multipage_order_auto">Follow page turn direction</string>
+    <string name="settings_multipage_order_ltr">Left to right</string>
+    <string name="settings_multipage_order_rtl">Right to left</string>
+    <string name="settings_multipage_cover_title">Show cover alone</string>
+    <string name="settings_multipage_cover_summary">Pages after the cover pair up as they are printed</string>
+
     <!-- SETTINGS/STORAGE -->
 
     <string name="settings_storage">Storage</string>
