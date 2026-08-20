@@ -86,6 +86,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
@@ -94,6 +95,7 @@ import androidx.compose.ui.unit.min
 import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.SearchQuery
 
 enum class HitomiSearchBarState {
@@ -246,7 +248,10 @@ fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
     )
 
     when (query) {
-        null -> Text("Search...", style = MaterialTheme.typography.titleMedium)
+        null -> Text(
+            stringResource(R.string.search_hint),
+            style = MaterialTheme.typography.titleMedium,
+        )
 
         is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
 

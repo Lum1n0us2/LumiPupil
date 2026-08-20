@@ -199,4 +199,15 @@
     <string name="import_old_galleries_notification_done">インポート完了</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">こうかはばつぐんだ!</string>
 
+    <string name="search_bar_edit_tag">タグを編集</string>
+    <string name="search_remove_query_item_description">検索語句の項目を削除</string>
+    <string name="search_banned_tags_title">ブロックタグ</string>
+    <string name="search_banned_tags_back">検索語句に戻る</string>
+    <string name="search_banned_tags_description">これらのタグを一つでも含む作品は、すべての検索から除外されます。</string>
+    <string name="search_banned_tags_remove">タグのブロックを解除</string>
+    <string name="search_banned_tags_action_count">ブロックタグ、%d件をブロック中</string>
+    <string name="search_error_title">エラーが発生しました</string>
+    <string name="search_error_detail">詳細</string>
+    <string name="search_bar_close_tag_editor">タグエディタを閉じる</string>
+    <string name="not_implemented_message">まだ実装されていません — 近日公開!</string>
 </resources>

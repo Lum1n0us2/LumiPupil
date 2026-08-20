@@ -167,4 +167,15 @@
     <string name="main_menu_sort_popular_week">인기순 (이번 주)</string>
     <string name="main_menu_sort_popular_month">인기순 (이번 달)</string>
     <string name="main_menu_sort_popular_year">인기순 (이번 해)</string>
+    <string name="search_bar_edit_tag">태그 편집</string>
+    <string name="search_remove_query_item_description">검색어 항목 삭제</string>
+    <string name="search_banned_tags_title">차단 태그</string>
+    <string name="search_banned_tags_back">검색어로 돌아가기</string>
+    <string name="search_banned_tags_description">이 태그 중 하나라도 포함된 갤러리는 모든 검색에서 숨겨집니다.</string>
+    <string name="search_banned_tags_remove">태그 차단 해제</string>
+    <string name="search_banned_tags_action_count">차단 태그, %d개 차단됨</string>
+    <string name="search_error_title">오류가 발생했습니다</string>
+    <string name="search_error_detail">자세히</string>
+    <string name="search_bar_close_tag_editor">태그 편집기 닫기</string>
+    <string name="not_implemented_message">아직 구현되지 않았습니다 — 곧 추가됩니다!</string>
 </resources>

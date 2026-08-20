@@ -287,7 +287,7 @@ private fun TagSuggestionList(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircularProgressIndicator(Modifier.size(24.dp))
-            Text("Loading")
+            Text(stringResource(R.string.reader_loading))
         }
 
         else -> if (snapshot.isNotEmpty()) Column(
@@ -520,7 +520,9 @@ fun EditableTagChip(
                         IconButton(onClick = { expanded = false }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Close tag editor",
+                                contentDescription = stringResource(
+                                    R.string.search_bar_close_tag_editor,
+                                ),
                             )
                         }
 
