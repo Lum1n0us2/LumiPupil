@@ -19,7 +19,6 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -43,19 +42,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.util.DefaultQuery
@@ -81,10 +71,6 @@ private val bannedTagPresets = listOf(
 @Composable
 fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scrollState = rememberScrollState()
-    val coroutineScope = rememberCoroutineScope()
-
-    var topY by remember { mutableFloatStateOf(0f) }
-    val scrollOffset = with(LocalDensity.current) { 16.dp.toPx() }
 
     Column(modifier) {
         Row(
@@ -107,21 +93,9 @@ fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
         HorizontalDivider()
 
-        val requestScrollTo: (Float) -> Unit = { target ->
-            val topYSnapshot = topY
-            coroutineScope.launch {
-                scrollState.animateScrollBy(target - topYSnapshot - scrollOffset)
-            }
-        }
-
-        val requestScrollBy: (Float) -> Unit = { value ->
-            coroutineScope.launch { scrollState.animateScrollBy(value) }
-        }
-
         Column(
             modifier = Modifier
                 .weight(1f)
-                .onGloballyPositioned { topY = it.positionInRoot().y }
                 .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -177,15 +151,11 @@ fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
 
-            InlineTagInput(
-                initiallyExpanded = false,
-                requestScrollTo = requestScrollTo,
-                requestScrollBy = requestScrollBy,
-            ) { draft ->
-                val name = draft.tag.value.lowercase().trim()
-
-                if (name.isNotBlank()) DefaultQuery.ban(SearchQuery.Tag(draft.namespace.value, name))
-            }
+            TagInputField(
+                onCommit = DefaultQuery::ban,
+                modifier = Modifier.fillMaxWidth(),
+                autoFocus = false,
+            )
         }
     }
 }

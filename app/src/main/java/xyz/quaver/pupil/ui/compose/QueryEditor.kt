@@ -22,11 +22,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -42,12 +46,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -59,11 +61,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -73,13 +75,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -95,7 +97,6 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.validNamespace
 
-private val Gray300 = Color(0xFFE0E0E0)
 private val Blue300 = Color(0xFF64B5F6)
 private val Red300 = Color(0xFFE57373)
 
@@ -161,32 +162,102 @@ private fun EditableSearchQueryState.toSearchQueryInternal(): SearchQuery? = whe
 fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
     query.value?.toSearchQueryInternal()
 
-/** Adding a second item next to a bare tag implicitly creates an AND group. */
-fun coalesceTags(
-    oldTag: EditableSearchQueryState.Tag?,
-    newTag: EditableSearchQueryState?,
-): EditableSearchQueryState? = if (oldTag != null) {
-    when (newTag) {
-        is EditableSearchQueryState.Tag,
-        is EditableSearchQueryState.Not,
-            -> EditableSearchQueryState.And(listOf(oldTag, newTag))
-
-        is EditableSearchQueryState.And -> newTag.apply { queries.add(oldTag) }
-        is EditableSearchQueryState.Or -> newTag.apply { queries.add(oldTag) }
-        null -> oldTag
-    }
-} else newTag
-
 //endregion
 
-/** Suggestions for the tag currently being edited, shown beneath its field. */
-@Composable
-private fun TagSuggestionList(state: EditableSearchQueryState.Tag) {
-    var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
+@Stable
+class QueryEditorController(val root: EditableSearchQueryState.Root) {
 
-    var namespace by state.namespace
-    var tag by state.tag
-    var expanded by state.expanded
+    var orMode by mutableStateOf(false)
+        private set
+
+    var notMode by mutableStateOf(false)
+        private set
+
+    var openOrGroup by mutableStateOf<EditableSearchQueryState.Or?>(null)
+        private set
+
+    fun toggleOr() {
+        orMode = !orMode
+
+        if (!orMode) closeOrGroup()
+    }
+
+    fun toggleNot() {
+        notMode = !notMode
+    }
+
+    fun commit(tag: SearchQuery.Tag) {
+        val leaf = EditableSearchQueryState.Tag(tag.namespace, tag.tag)
+        val term: EditableSearchQueryState =
+            if (notMode) EditableSearchQueryState.Not(leaf) else leaf
+
+        if (!orMode) {
+            and(term)
+            return
+        }
+
+        val group = openOrGroup ?: EditableSearchQueryState.Or().also {
+            openOrGroup = it
+            and(it)
+        }
+
+        group.queries.add(term)
+    }
+
+    fun remove(term: EditableSearchQueryState) {
+        if (term === openOrGroup) openOrGroup = null
+
+        replace(term, null)
+    }
+
+    private fun and(term: EditableSearchQueryState) {
+        val current = root.query.value
+
+        root.query.value = when (current) {
+            null -> term
+            is EditableSearchQueryState.And -> current.apply { queries.add(term) }
+            else -> EditableSearchQueryState.And(listOf(current, term))
+        }
+    }
+
+    private fun closeOrGroup() {
+        val group = openOrGroup ?: return
+        openOrGroup = null
+
+        if (group.queries.size != 1) return
+
+        replace(group, group.queries.single())
+    }
+
+    private fun replace(old: EditableSearchQueryState, new: EditableSearchQueryState?) {
+        val current = root.query.value
+
+        when {
+            current === old -> root.query.value = new
+
+            current is EditableSearchQueryState.And -> {
+                val index = current.queries.indexOfFirst { it === old }
+                if (index < 0) return
+
+                if (new == null) current.queries.removeAt(index)
+                else current.queries[index] = new
+
+                when (current.queries.size) {
+                    0 -> root.query.value = null
+                    1 -> root.query.value = current.queries.single()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagSuggestionList(
+    namespace: String?,
+    tag: String,
+    onPick: (SearchQuery.Tag) -> Unit,
+) {
+    var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
@@ -224,15 +295,152 @@ private fun TagSuggestionList(state: EditableSearchQueryState.Tag) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             snapshot.forEach { suggestion ->
-                TagChip(
-                    tag = suggestion.toString(),
-                    onClick = {
-                        namespace = suggestion.namespace
-                        tag = suggestion.tag
-                        expanded = false
-                    },
-                )
+                TagChip(tag = suggestion.toString(), onClick = { onPick(suggestion) })
             }
+        }
+    }
+}
+
+@Composable
+private fun TagTextField(
+    namespace: String?,
+    tag: String,
+    onNamespaceChange: (String?) -> Unit,
+    onTagChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    onFocusChanged: (Boolean) -> Unit = { },
+) {
+    var selection by remember(tag) { mutableStateOf(TextRange(tag.length)) }
+    var composition by remember { mutableStateOf<TextRange?>(null) }
+
+    val textFieldValue = remember(tag, selection, composition) {
+        TextFieldValue(tag, selection, composition)
+    }
+
+    OutlinedTextField(
+        value = textFieldValue,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        leadingIcon = { TagChipIcon(namespace.orEmpty()) },
+        modifier = modifier
+            .onKeyEvent { event ->
+                // Backspace on an empty tag drops back into the namespace.
+                if (event.key == Key.Backspace && tag.isEmpty()) {
+                    val newTag = namespace?.dropLast(1) ?: ""
+                    onNamespaceChange(null)
+                    onTagChange(newTag)
+                    selection = TextRange(newTag.length)
+                    composition = null
+                    true
+                } else false
+            }
+            .focusRequester(focusRequester)
+            .onFocusChanged { onFocusChanged(it.isFocused) },
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        onValueChange = { newValue ->
+            val newTag = newValue.text
+            val possibleNamespace = newTag.dropLast(1).lowercase().trim()
+
+            // Typing "female:" promotes the text to a namespace.
+            if (namespace == null && newTag.endsWith(':') && possibleNamespace in validNamespace) {
+                onNamespaceChange(possibleNamespace)
+                onTagChange("")
+            } else onTagChange(newTag)
+
+            selection = newValue.selection
+            composition = newValue.composition
+        },
+    )
+}
+
+@Composable
+fun TagInputField(
+    onCommit: (SearchQuery.Tag) -> Unit,
+    modifier: Modifier = Modifier,
+    autoFocus: Boolean = true,
+    leading: @Composable () -> Unit = { },
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    var namespace by remember { mutableStateOf<String?>(null) }
+    var tag by remember { mutableStateOf("") }
+
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) runCatching { focusRequester.requestFocus() }
+    }
+
+    fun commit(newNamespace: String?, newTag: String) {
+        val trimmed = newTag.lowercase().trim()
+        if (trimmed.isBlank()) return
+
+        onCommit(SearchQuery.Tag(newNamespace, trimmed))
+
+        namespace = null
+        tag = ""
+
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading()
+
+                TagTextField(
+                    namespace = namespace,
+                    tag = tag,
+                    onNamespaceChange = { namespace = it },
+                    onTagChange = { tag = it },
+                    onDone = { commit(namespace, tag) },
+                    modifier = Modifier.weight(1f),
+                    focusRequester = focusRequester,
+                )
+
+                trailing?.invoke()
+            }
+
+            TagSuggestionList(namespace, tag) { commit(it.namespace, it.tag) }
+        }
+    }
+}
+
+@Composable
+private fun ModeToggle(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -316,13 +524,7 @@ fun EditableTagChip(
                             )
                         }
 
-                        var selection by remember(tag) { mutableStateOf(TextRange(tag.length)) }
-                        var composition by remember { mutableStateOf<TextRange?>(null) }
-
                         val focusRequester = remember { FocusRequester() }
-                        val textFieldValue = remember(tag, selection, composition) {
-                            TextFieldValue(tag, selection, composition)
-                        }
 
                         LaunchedEffect(expanded) {
                             if (autoFocus && expanded) {
@@ -330,153 +532,34 @@ fun EditableTagChip(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = textFieldValue,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Done,
-                            ),
-                            leadingIcon = { TagChipIcon(namespace.orEmpty()) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onKeyEvent { event ->
-                                    // Backspace on an empty tag drops back into the namespace.
-                                    if (event.key == Key.Backspace && tag.isEmpty()) {
-                                        val newTag = namespace?.dropLast(1) ?: ""
-                                        namespace = null
-                                        tag = newTag
-                                        selection = TextRange(newTag.length)
-                                        composition = null
-                                        true
-                                    } else false
-                                }
-                                .focusRequester(focusRequester)
-                                .onFocusChanged { event ->
-                                    if (event.isFocused) {
-                                        wasFocused = true
-                                        coroutineScope.launch {
-                                            delay(300)
-                                            requestScrollTo(positionY)
-                                        }
-                                    } else if (wasFocused) {
-                                        expanded = false
+                        TagTextField(
+                            namespace = namespace,
+                            tag = tag,
+                            onNamespaceChange = { namespace = it },
+                            onTagChange = { tag = it },
+                            onDone = { expanded = false },
+                            modifier = Modifier.fillMaxWidth(),
+                            focusRequester = focusRequester,
+                            onFocusChanged = { focused ->
+                                if (focused) {
+                                    wasFocused = true
+                                    coroutineScope.launch {
+                                        delay(300)
+                                        requestScrollTo(positionY)
                                     }
-                                },
-                            keyboardActions = KeyboardActions(onDone = { expanded = false }),
-                            onValueChange = { newValue ->
-                                val newTag = newValue.text
-                                val possibleNamespace = newTag.dropLast(1).lowercase().trim()
-
-                                // Typing "female:" promotes the text to a namespace.
-                                tag = if (
-                                    namespace == null &&
-                                    newTag.endsWith(':') &&
-                                    possibleNamespace in validNamespace
-                                ) {
-                                    namespace = possibleNamespace
-                                    ""
-                                } else newTag
-
-                                selection = newValue.selection
-                                composition = newValue.composition
+                                } else if (wasFocused) {
+                                    expanded = false
+                                }
                             },
                         )
                     }
 
-                    TagSuggestionList(state)
-                }
-            }
-        }
-    }
-}
-
-/** "Add" chip that opens a menu of Tag / AND / OR / NOT. */
-@Composable
-fun NewQueryChip(
-    currentQuery: EditableSearchQueryState?,
-    onNewQuery: (EditableSearchQueryState) -> Unit,
-) {
-    var opened by remember { mutableStateOf(false) }
-
-    @Composable
-    fun NewQueryRow(
-        modifier: Modifier = Modifier,
-        icon: ImageVector = Icons.Default.AddCircleOutline,
-        text: String,
-        onClick: () -> Unit,
-    ) {
-        Row(
-            modifier = modifier
-                .height(32.dp)
-                .clickable(onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                modifier = Modifier
-                    .padding(8.dp)
-                    .size(16.dp),
-                imageVector = icon,
-                contentDescription = text,
-            )
-            Text(
-                modifier = Modifier.padding(end = 16.dp),
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-
-    Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 4.dp) {
-        AnimatedContent(targetState = opened, label = "addNewQuery") { targetOpened ->
-            if (targetOpened) {
-                Column {
-                    NewQueryRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.RemoveCircleOutline,
-                        text = stringResource(android.R.string.cancel),
-                    ) { opened = false }
-
-                    if (currentQuery != null &&
-                        currentQuery !is EditableSearchQueryState.Tag &&
-                        currentQuery !is EditableSearchQueryState.And
-                    ) {
-                        HorizontalDivider()
-                        NewQueryRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = stringResource(R.string.search_add_query_item_tag),
-                        ) {
-                            opened = false
-                            onNewQuery(EditableSearchQueryState.Tag(expanded = true))
-                        }
-                    }
-                    if (currentQuery !is EditableSearchQueryState.And) {
-                        HorizontalDivider()
-                        NewQueryRow(modifier = Modifier.fillMaxWidth(), text = "AND") {
-                            opened = false
-                            onNewQuery(EditableSearchQueryState.And())
-                        }
-                    }
-                    if (currentQuery !is EditableSearchQueryState.Or) {
-                        HorizontalDivider()
-                        NewQueryRow(modifier = Modifier.fillMaxWidth(), text = "OR") {
-                            opened = false
-                            onNewQuery(EditableSearchQueryState.Or())
-                        }
-                    }
-                    if (currentQuery !is EditableSearchQueryState.Not ||
-                        currentQuery.query.value != null
-                    ) {
-                        HorizontalDivider()
-                        NewQueryRow(modifier = Modifier.fillMaxWidth(), text = "NOT") {
-                            opened = false
-                            onNewQuery(EditableSearchQueryState.Not())
-                        }
+                    TagSuggestionList(namespace, tag) { suggestion ->
+                        namespace = suggestion.namespace
+                        tag = suggestion.tag
+                        expanded = false
                     }
                 }
-            } else {
-                NewQueryRow(text = stringResource(R.string.search_add_query_item)) { opened = true }
             }
         }
     }
@@ -486,10 +569,21 @@ fun NewQueryChip(
 private fun GroupCard(
     label: String,
     containerColor: Color,
+    active: Boolean,
     onRemove: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = Color.Black)) {
+    Card(
+        modifier = if (active) Modifier.border(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = CardDefaults.shape,
+        ) else Modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = Color.Black,
+        ),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -520,56 +614,22 @@ private fun GroupCard(
     }
 }
 
-/** Appends [tag] to a slot that holds a single query, creating the AND for it. */
-private fun EditableSearchQueryState?.plusTag(
-    tag: EditableSearchQueryState.Tag,
-): EditableSearchQueryState = when (this) {
-    null -> tag
-    is EditableSearchQueryState.And -> apply { queries.add(tag) }
-    else -> EditableSearchQueryState.And(listOf(this, tag))
-}
-
-/**
- * The always-armed tag input that keeps a group ready for the next tag: collapsing
- * it hands what was typed to [onCommit] and immediately re-arms a fresh, focused
- * one, so a group can be filled without going back through the Add menu.
- */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun InlineTagInput(
-    initiallyExpanded: Boolean,
-    requestScrollTo: (Float) -> Unit,
-    requestScrollBy: (Float) -> Unit,
-    onCommit: (EditableSearchQueryState.Tag) -> Unit,
-) {
-    val draft = remember { EditableSearchQueryState.Tag(expanded = initiallyExpanded) }
-    val commit by rememberUpdatedState(onCommit)
-
-    var namespace by draft.namespace
-    var tag by draft.tag
-    var expanded by draft.expanded
-
-    val offset = with(LocalDensity.current) { 40.dp.toPx() }
-
-    LaunchedEffect(expanded) {
-        if (expanded || (namespace == null && tag.isBlank())) return@LaunchedEffect
-
-        commit(EditableSearchQueryState.Tag(namespace, tag))
-
-        namespace = null
-        tag = ""
-        expanded = true
-        requestScrollBy(offset)
-    }
-
-    EditableTagChip(draft, requestScrollTo = requestScrollTo)
+private fun TermRow(content: @Composable () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = { content() },
+    )
 }
 
 @Composable
 fun QueryEditorQueryView(
     state: EditableSearchQueryState,
+    activeOrGroup: EditableSearchQueryState.Or?,
     onQueryRemove: (EditableSearchQueryState) -> Unit,
     requestScrollTo: (Float) -> Unit,
-    requestScrollBy: (Float) -> Unit,
 ) {
     when (state) {
         is EditableSearchQueryState.Tag -> EditableTagChip(
@@ -590,81 +650,55 @@ fun QueryEditorQueryView(
         is EditableSearchQueryState.Or -> GroupCard(
             label = "OR",
             containerColor = Blue300,
+            active = state === activeOrGroup,
             onRemove = { onQueryRemove(state) },
         ) {
-            state.queries.forEachIndexed { index, subQuery ->
-                if (index != 0) Text("+", modifier = Modifier.padding(horizontal = 8.dp))
-                QueryEditorQueryView(
-                    subQuery,
-                    onQueryRemove = { state.queries.remove(it) },
-                    requestScrollTo = requestScrollTo,
-                    requestScrollBy = requestScrollBy,
-                )
-            }
-            InlineTagInput(
-                initiallyExpanded = false,
-                requestScrollTo = requestScrollTo,
-                requestScrollBy = requestScrollBy,
-            ) { state.queries.add(it) }
-            NewQueryChip(state) { state.queries.add(it) }
-        }
-
-        is EditableSearchQueryState.And -> GroupCard(
-            label = "AND",
-            containerColor = Gray300,
-            onRemove = { onQueryRemove(state) },
-        ) {
-            state.queries.forEach { subQuery ->
-                QueryEditorQueryView(
-                    subQuery,
-                    onQueryRemove = { state.queries.remove(it) },
-                    requestScrollTo = requestScrollTo,
-                    requestScrollBy = requestScrollBy,
-                )
-            }
-            InlineTagInput(
-                initiallyExpanded = false,
-                requestScrollTo = requestScrollTo,
-                requestScrollBy = requestScrollBy,
-            ) { state.queries.add(it) }
-            NewQueryChip(state) { state.queries.add(it) }
-        }
-
-        is EditableSearchQueryState.Not -> {
-            var subQueryState by state.query
-
-            GroupCard(
-                label = "-",
-                containerColor = Red300,
-                onRemove = { onQueryRemove(state) },
-            ) {
-                val snapshot = subQueryState
-
-                if (snapshot != null) {
+            TermRow {
+                state.queries.forEachIndexed { index, subQuery ->
+                    if (index != 0) Text("+", modifier = Modifier.padding(horizontal = 4.dp))
                     QueryEditorQueryView(
-                        snapshot,
-                        onQueryRemove = { subQueryState = null },
+                        state = subQuery,
+                        activeOrGroup = activeOrGroup,
+                        onQueryRemove = {
+                            state.queries.remove(it)
+                            if (state.queries.isEmpty()) onQueryRemove(state)
+                        },
                         requestScrollTo = requestScrollTo,
-                        requestScrollBy = requestScrollBy,
                     )
                 }
+            }
+        }
 
-                // Once the slot holds a group, that group carries its own input.
-                if (snapshot == null || snapshot is EditableSearchQueryState.Tag) {
-                    InlineTagInput(
-                        initiallyExpanded = false,
-                        requestScrollTo = requestScrollTo,
-                        requestScrollBy = requestScrollBy,
-                    ) { subQueryState = subQueryState.plusTag(it) }
-                }
+        is EditableSearchQueryState.And -> TermRow {
+            state.queries.forEach { subQuery ->
+                QueryEditorQueryView(
+                    state = subQuery,
+                    activeOrGroup = activeOrGroup,
+                    onQueryRemove = {
+                        state.queries.remove(it)
+                        if (state.queries.isEmpty()) onQueryRemove(state)
+                    },
+                    requestScrollTo = requestScrollTo,
+                )
+            }
+        }
 
-                if (snapshot == null) {
-                    NewQueryChip(state) { subQueryState = it }
-                }
+        is EditableSearchQueryState.Not -> Row(
+            modifier = Modifier
+                .border(1.dp, Red300, RoundedCornerShape(20.dp))
+                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("−", color = Red300, style = MaterialTheme.typography.titleMedium)
 
-                if (snapshot is EditableSearchQueryState.Tag) {
-                    NewQueryChip(state) { subQueryState = coalesceTags(snapshot, it) }
-                }
+            state.query.value?.let { subQuery ->
+                QueryEditorQueryView(
+                    state = subQuery,
+                    activeOrGroup = activeOrGroup,
+                    onQueryRemove = { onQueryRemove(state) },
+                    requestScrollTo = requestScrollTo,
+                )
             }
         }
     }
@@ -672,56 +706,63 @@ fun QueryEditorQueryView(
 
 @Composable
 fun QueryEditor(
-    state: EditableSearchQueryState.Root,
+    controller: QueryEditorController,
     modifier: Modifier = Modifier,
 ) {
-    var rootQuery by state.query
-
     val scrollState = rememberScrollState()
     var topY by remember { mutableFloatStateOf(0f) }
 
     val scrollOffset = with(LocalDensity.current) { 16.dp.toPx() }
     val coroutineScope = rememberCoroutineScope()
 
+    val requestScrollTo: (Float) -> Unit = { target ->
+        val topYSnapshot = topY
+        coroutineScope.launch {
+            scrollState.animateScrollBy(
+                target - topYSnapshot - scrollOffset,
+                spring(stiffness = Spring.StiffnessLow),
+            )
+        }
+    }
+
     Column(
         modifier = modifier
             .onGloballyPositioned { topY = it.positionInRoot().y }
             .verticalScroll(scrollState)
             .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val rootQuerySnapshot = rootQuery
+        when (val root = controller.root.query.value) {
+            null -> Unit
 
-        val requestScrollTo: (Float) -> Unit = { target ->
-            val topYSnapshot = topY
-            coroutineScope.launch {
-                scrollState.animateScrollBy(
-                    target - topYSnapshot - scrollOffset,
-                    spring(stiffness = Spring.StiffnessLow),
-                )
+            is EditableSearchQueryState.And -> TermRow {
+                root.queries.forEach { term ->
+                    QueryEditorQueryView(
+                        state = term,
+                        activeOrGroup = controller.openOrGroup,
+                        onQueryRemove = controller::remove,
+                        requestScrollTo = requestScrollTo,
+                    )
+                }
             }
-        }
 
-        val requestScrollBy: (Float) -> Unit = { value ->
-            coroutineScope.launch { scrollState.animateScrollBy(value) }
-        }
-
-        if (rootQuerySnapshot != null) {
-            QueryEditorQueryView(
-                state = rootQuerySnapshot,
-                onQueryRemove = { rootQuery = null },
+            else -> QueryEditorQueryView(
+                state = root,
+                activeOrGroup = controller.openOrGroup,
+                onQueryRemove = controller::remove,
                 requestScrollTo = requestScrollTo,
-                requestScrollBy = requestScrollBy,
             )
         }
 
-        if (rootQuerySnapshot is EditableSearchQueryState.Tag?) {
-            InlineTagInput(
-                initiallyExpanded = true,
-                requestScrollTo = requestScrollTo,
-                requestScrollBy = requestScrollBy,
-            ) { rootQuery = rootQuery.plusTag(it) }
-            NewQueryChip(rootQuerySnapshot) { rootQuery = coalesceTags(rootQuerySnapshot, it) }
-        }
+        TagInputField(
+            onCommit = controller::commit,
+            modifier = Modifier.fillMaxWidth(),
+            leading = {
+                ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
+            },
+            trailing = {
+                ModeToggle("OR", selected = controller.orMode, onClick = controller::toggleOr)
+            },
+        )
     }
 }
