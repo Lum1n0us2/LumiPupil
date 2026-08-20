@@ -92,8 +92,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private var searchJob: Job? = null
 
     fun goToPage(page: Int) {
-        if (page == currentPage) return
+        if (page == currentPage || page < 1) return
         currentPage = page
+        // Master slides the search bar back into view on every page turn.
+        searchBarOffset = 0
         search()
     }
 
