@@ -103,34 +103,10 @@ val json = Json {
     useArrayPolymorphism = true
 }
 
-typealias HeaderSetter = (Request.Builder) -> Request.Builder
-
-fun URL.readText(settings: HeaderSetter? = null): String {
-    val request = Request.Builder()
-        .url(this).let {
-            settings?.invoke(it) ?: it
-        }.build()
-
-    return client.newCall(request).execute()
-        .also { if (it.code != 200) throw IOException("CODE ${it.code}") }.body
-        ?.use { it.string() } ?: throw IOException()
-}
-
-fun URL.readBytes(settings: HeaderSetter? = null): ByteArray {
-    val request = Request.Builder()
-        .url(this).let {
-            settings?.invoke(it) ?: it
-        }.build()
-
-    return client.newCall(request).execute()
-        .also { if (it.code != 200) throw IOException("CODE ${it.code}") }.body
-        ?.use { it.bytes() } ?: throw IOException()
-}
-
 @Suppress("EXPERIMENTAL_API_USAGE")
-fun getGalleryInfo(galleryID: Int) =
+suspend fun getGalleryInfo(galleryID: Int) =
     json.decodeFromString<GalleryInfo>(
-        URL("$protocol//$domain/galleries/$galleryID.js").readText()
+        httpGetText("$protocol//$domain/galleries/$galleryID.js")
             .replace("var galleryinfo = ", "")
     )
 
@@ -156,34 +132,8 @@ object gg {
     private suspend fun refresh() = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (lastRetrieval == null || (lastRetrieval!! + 60000) < System.currentTimeMillis()) {
-                val ggjs: String = suspendCancellableCoroutine { continuation ->
-                    val call =
-                        client.newCall(
-                            Request.Builder().url("https://ltn.gold-usergeneratedcontent.net/gg.js")
-                                .build()
-                        )
-
-                    call.enqueue(object : Callback {
-                        override fun onFailure(call: Call, e: IOException) {
-                            if (continuation.isCancelled) return
-                            continuation.resumeWithException(e)
-                        }
-
-                        override fun onResponse(call: Call, response: Response) {
-                            if (!call.isCanceled()) {
-                                response.body?.use {
-                                    continuation.resume(it.string()) {
-                                        call.cancel()
-                                    }
-                                }
-                            }
-                        }
-                    })
-
-                    continuation.invokeOnCancellation {
-                        call.cancel()
-                    }
-                }
+                val ggjs: String =
+                    httpGetText("https://ltn.gold-usergeneratedcontent.net/gg.js")
 
                 mDefault = Regex("var o = (\\d)").find(ggjs)!!.groupValues[1].toInt()
                 val o = Regex("o = (\\d); break;").find(ggjs)!!.groupValues[1].toInt()

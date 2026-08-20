@@ -64,7 +64,7 @@ sealed interface SearchQuery {
     data class Not(val query: SearchQuery) : SearchQuery
 }
 
-private fun allGalleryIDs(sortMode: SortMode): IntArray =
+private suspend fun allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
 private fun SearchQuery.containsOr(): Boolean = when (this) {

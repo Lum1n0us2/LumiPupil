@@ -132,6 +132,8 @@ dependencies {
 
     //noinspection GradleDependency
     implementation(libs.okhttp)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.network)
 
     implementation(libs.dotsindicator)
