@@ -20,7 +20,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.LinkedList
 
-suspend fun doSearch(query: String, sortMode: SortMode): List<Int> = coroutineScope {
+suspend fun doSearch(query: String, sortMode: SortMode): IntArray = coroutineScope {
     val terms = query
         .trim()
         .replace(Regex("""^\?"""), "")
@@ -44,7 +44,7 @@ suspend fun doSearch(query: String, sortMode: SortMode): List<Int> = coroutineSc
         async {
             runCatching {
                 getGalleryIDsForQuery(it, sortMode)
-            }.getOrElse { emptySet() }
+            }.getOrElse { IntArray(0) }
         }
     }
 
@@ -52,43 +52,25 @@ suspend fun doSearch(query: String, sortMode: SortMode): List<Int> = coroutineSc
         async {
             runCatching {
                 getGalleryIDsForQuery(it, sortMode)
-            }.getOrElse { emptySet() }
+            }.getOrElse { IntArray(0) }
         }
     }
 
-    val results = when {
-        positiveTerms.isEmpty() -> getGalleryIDsFromNozomi(
-            SearchArgs("all", "index", "all"),
-            sortMode
-        )
+    var results = if (positiveTerms.isEmpty())
+        getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
+    else
+        null
 
-        else -> emptySet()
-    }.toMutableSet()
-
-    fun filterPositive(newResults: Set<Int>) {
-        when {
-            results.isEmpty() -> results.addAll(newResults)
-            else -> results.retainAll(newResults)
-        }
+    positiveResults.forEach { deferred ->
+        val ids = deferred.await()
+        results = results?.intersectIds(ids) ?: ids
     }
 
-    fun filterNegative(newResults: Set<Int>) {
-        results.removeAll(newResults)
+    negativeResults.forEach { deferred ->
+        results = results?.subtractIds(deferred.await())
     }
 
-    //positive results
-    positiveResults.forEach {
-        filterPositive(it.await())
-    }
-
-    //negative results
-    negativeResults.forEach {
-        filterNegative(it.await())
-    }
-
-    return@coroutineScope if (sortMode != SortMode.RANDOM) {
-        results.toList()
-    } else {
-        results.shuffled()
+    return@coroutineScope (results ?: IntArray(0)).also {
+        if (sortMode == SortMode.RANDOM) it.shuffle()
     }
 }
