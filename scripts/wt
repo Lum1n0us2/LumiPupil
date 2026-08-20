@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# wt — git worktree helper for running several agents on the same repo in parallel.
+#
+#   wt new <name> [-b <base>]   create (or re-attach) a worktree + branch
+#   wt list                     show every worktree with branch / dirty / ahead-behind
+#   wt path <name>              print the worktree path (for `cd "$(wt path x)"`)
+#   wt run <name> [cmd...]      run a command inside the worktree (default: $SHELL)
+#   wt rm <name> [-d] [-f]      remove the worktree (-d also deletes the branch)
+#   wt prune                    drop stale registrations + worktrees whose branch is merged
+#
+# New branches fork from $WT_BASE (default: the first of dev, master, main that
+# exists); -b overrides per invocation.
+#
+# Worktrees live in $WT_ROOT (default: <parent-of-repo>/.<repo>-worktrees).
+# Files listed in .wtcopy (plus local.properties) are copied from the main
+# worktree into each new one, so git-ignored local config survives.
+
+set -euo pipefail
+
+die() { printf '\033[31mwt:\033[0m %s\n' "$*" >&2; exit 1; }
+info() { printf '\033[36m%s\033[0m\n' "$*" >&2; }
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+
+# Main worktree = first entry of `git worktree list`.
+MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+[ -n "$MAIN" ] || die "could not determine the main worktree"
+REPO=$(basename "$MAIN")
+WT_ROOT=${WT_ROOT:-"$(dirname "$MAIN")/.${REPO}-worktrees"}
+
+# Files that are git-ignored but needed for a build to work in a fresh checkout.
+copy_list() {
+  printf '%s\n' local.properties
+  [ -f "$MAIN/.wtcopy" ] && grep -v '^[[:space:]]*\(#.*\)\?$' "$MAIN/.wtcopy"
+  return 0
+}
+
+dir_for() { printf '%s/%s' "$WT_ROOT" "${1//\//-}"; }
+
+resolve() { # name|dir|branch -> path, or empty
+  local name=$1 d
+  d=$(dir_for "$name")
+  [ -d "$d" ] && { printf '%s' "$d"; return; }
+  git worktree list --porcelain | awk -v b="refs/heads/$name" '
+    /^worktree /{p=substr($0,10)} /^branch /{if (substr($0,8)==b) {print p; exit}}'
+}
+
+default_base() {
+  local b
+  for b in ${WT_BASE:-dev master main}; do
+    git show-ref --verify --quiet "refs/heads/$b" && { printf '%s' "$b"; return; }
+  done
+  printf 'HEAD'
+}
+
+cmd_new() {
+  local name="" base=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -b|--base) base=$2; shift 2 ;;
+      -*) die "unknown option $1" ;;
+      *) [ -z "$name" ] && name=$1 || die "unexpected argument $1"; shift ;;
+    esac
+  done
+  [ -n "$name" ] || die "usage: wt new <name> [-b <base>]"
+
+  local dir; dir=$(dir_for "$name")
+  [ -e "$dir" ] && die "$dir already exists (wt rm $name to drop it)"
+  mkdir -p "$WT_ROOT"
+
+  if git show-ref --verify --quiet "refs/heads/$name"; then
+    info "branch $name exists — attaching a worktree to it"
+    git worktree add "$dir" "$name"
+  else
+    base=${base:-$(default_base)}
+    info "creating branch $name from $base"
+    git worktree add -b "$name" "$dir" "$base"
+  fi
+
+  local f
+  while read -r f; do
+    [ -n "$f" ] && [ -e "$MAIN/$f" ] || continue
+    mkdir -p "$(dirname "$dir/$f")"
+    cp -R "$MAIN/$f" "$dir/$f"
+    info "copied $f"
+  done < <(copy_list)
+
+  printf '%s\n' "$dir"
+}
+
+cmd_list() {
+  local path branch head dirty ahead
+  git worktree list --porcelain | awk '
+    /^worktree /{p=substr($0,10)}
+    /^HEAD /{h=substr($0,6)}
+    /^branch /{b=substr($0,8)}
+    /^detached/{b="(detached)"}
+    /^$/{print p "\t" b "\t" h; b=""}
+    END{if (p && b !~ /^$/) print p "\t" b "\t" h}' |
+  while IFS=$'\t' read -r path branch head; do
+    branch=${branch#refs/heads/}
+    dirty=$(git -C "$path" status --porcelain 2>/dev/null | wc -l)
+    ahead=""
+    if [ "$branch" != "(detached)" ] && [ -n "$branch" ]; then
+      ahead=$(git rev-list --left-right --count "$(default_base)...$branch" 2>/dev/null |
+              awk '{if ($1||$2) printf "-%s/+%s", $1, $2}')
+    fi
+    printf '\033[1m%-24s\033[0m %-28s %s %s\n' \
+      "${path##*/}" "${branch:-?}" \
+      "$([ "$dirty" -gt 0 ] && printf '\033[33m%s dirty\033[0m' "$dirty" || printf 'clean')" \
+      "$ahead"
+  done
+}
+
+cmd_path() {
+  local d; d=$(resolve "${1:?usage: wt path <name>}")
+  [ -n "$d" ] || die "no worktree for '$1'"
+  printf '%s\n' "$d"
+}
+
+cmd_run() {
+  local name=${1:?usage: wt run <name> [cmd...]}; shift
+  local d; d=$(resolve "$name")
+  [ -n "$d" ] || die "no worktree for '$name'"
+  [ $# -eq 0 ] && set -- "${SHELL:-/bin/sh}"
+  cd "$d" && exec "$@"
+}
+
+cmd_rm() {
+  local name="" del_branch=0 force="" bflag=-d
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -d|--delete-branch) del_branch=1; shift ;;
+      -f|--force) force=--force; bflag=-D; shift ;;
+      -*) die "unknown option $1" ;;
+      *) [ -z "$name" ] && name=$1 || die "unexpected argument $1"; shift ;;
+    esac
+  done
+  [ -n "$name" ] || die "usage: wt rm <name> [-d] [-f]"
+
+  local d; d=$(resolve "$name")
+  [ -n "$d" ] || die "no worktree for '$name'"
+  [ "$d" = "$MAIN" ] && die "refusing to remove the main worktree"
+
+  local branch; branch=$(git -C "$d" symbolic-ref --quiet --short HEAD || true)
+  git worktree remove $force "$d" || die "worktree is dirty — rerun with -f to discard it"
+  info "removed $d"
+  if [ "$del_branch" = 1 ] && [ -n "$branch" ]; then
+    git branch "$bflag" "$branch" && info "deleted branch $branch"
+  fi
+}
+
+cmd_prune() {
+  git worktree prune -v
+  local base; base=$(default_base)
+  local path branch
+  git worktree list --porcelain | awk '/^worktree /{p=substr($0,10)} /^branch /{print p "\t" substr($0,8)}' |
+  while IFS=$'\t' read -r path branch; do
+    branch=${branch#refs/heads/}
+    [ "$path" = "$MAIN" ] && continue
+    git merge-base --is-ancestor "$branch" "$base" 2>/dev/null || continue
+    if [ -z "$(git -C "$path" status --porcelain)" ]; then
+      info "$branch is merged into $base and clean — removing"
+      git worktree remove "$path" && git branch -d "$branch" || true
+    else
+      info "$branch is merged into $base but has local changes — left alone"
+    fi
+  done
+}
+
+case ${1:-} in
+  new|add) shift; cmd_new "$@" ;;
+  list|ls) shift; cmd_list "$@" ;;
+  path|cd) shift; cmd_path "$@" ;;
+  run|exec) shift; cmd_run "$@" ;;
+  rm|remove) shift; cmd_rm "$@" ;;
+  prune|clean) shift; cmd_prune "$@" ;;
+  -h|--help|help|"") sed -n '2,/^$/s/^# \{0,1\}//p' "$0" ;;
+  *) die "unknown command '$1' (try: wt help)" ;;
+esac
