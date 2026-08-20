@@ -182,6 +182,8 @@ class DownloadService : Service() {
             } else if (--limit < 0)
                 break
 
+            response?.close()
+
             response = kotlin.runCatching {
                 chain.proceed(request)
             }.getOrNull()
