@@ -2,6 +2,10 @@ package xyz.quaver.pupil.services
 
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readByte
+import io.ktor.utils.io.readInt
+import io.ktor.utils.io.writeByte
+import io.ktor.utils.io.writeInt
 
 const val TRANSFER_PROTOCOL_VERSION: UByte = 1u
 
