@@ -64,7 +64,6 @@ sealed interface SearchQuery {
     data class Not(val query: SearchQuery) : SearchQuery
 }
 
-/** Every gallery, used as the universe when complementing a [SearchQuery.Not]. */
 private fun allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
@@ -84,10 +83,22 @@ suspend fun SearchQuery.evaluate(sortMode: SortMode): IntArray {
             is SearchQuery.Tag ->
                 getGalleryIDsForQuery(self.toString().lowercase(), sortMode)
 
-            is SearchQuery.And ->
-                self.queries.map { async { it.evaluate(sortMode) } }
-                    .awaitAll()
-                    .reduce { acc, ids -> acc.intersectIds(ids) }
+            is SearchQuery.And -> {
+                val (negative, positive) = self.queries.partition { it is SearchQuery.Not }
+
+                val excluded = negative.map {
+                    async { (it as SearchQuery.Not).query.evaluate(sortMode) }
+                }
+
+                val included = if (positive.isEmpty())
+                    listOf(async { allGalleryIDs(sortMode) })
+                else
+                    positive.map { async { it.evaluate(sortMode) } }
+
+                excluded.awaitAll().fold(
+                    included.awaitAll().reduce { acc, ids -> acc.intersectIds(ids) },
+                ) { acc, ids -> acc.subtractIds(ids) }
+            }
 
             is SearchQuery.Or ->
                 self.queries.map { async { it.evaluate(sortMode) } }
