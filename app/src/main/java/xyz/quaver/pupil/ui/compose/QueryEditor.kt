@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -519,6 +520,50 @@ private fun GroupCard(
     }
 }
 
+/** Appends [tag] to a slot that holds a single query, creating the AND for it. */
+private fun EditableSearchQueryState?.plusTag(
+    tag: EditableSearchQueryState.Tag,
+): EditableSearchQueryState = when (this) {
+    null -> tag
+    is EditableSearchQueryState.And -> apply { queries.add(tag) }
+    else -> EditableSearchQueryState.And(listOf(this, tag))
+}
+
+/**
+ * The always-armed tag input that keeps a group ready for the next tag: collapsing
+ * it hands what was typed to [onCommit] and immediately re-arms a fresh, focused
+ * one, so a group can be filled without going back through the Add menu.
+ */
+@Composable
+private fun InlineTagInput(
+    initiallyExpanded: Boolean,
+    requestScrollTo: (Float) -> Unit,
+    requestScrollBy: (Float) -> Unit,
+    onCommit: (EditableSearchQueryState.Tag) -> Unit,
+) {
+    val draft = remember { EditableSearchQueryState.Tag(expanded = initiallyExpanded) }
+    val commit by rememberUpdatedState(onCommit)
+
+    var namespace by draft.namespace
+    var tag by draft.tag
+    var expanded by draft.expanded
+
+    val offset = with(LocalDensity.current) { 40.dp.toPx() }
+
+    LaunchedEffect(expanded) {
+        if (expanded || (namespace == null && tag.isBlank())) return@LaunchedEffect
+
+        commit(EditableSearchQueryState.Tag(namespace, tag))
+
+        namespace = null
+        tag = ""
+        expanded = true
+        requestScrollBy(offset)
+    }
+
+    EditableTagChip(draft, requestScrollTo = requestScrollTo)
+}
+
 @Composable
 fun QueryEditorQueryView(
     state: EditableSearchQueryState,
@@ -556,6 +601,11 @@ fun QueryEditorQueryView(
                     requestScrollBy = requestScrollBy,
                 )
             }
+            InlineTagInput(
+                initiallyExpanded = false,
+                requestScrollTo = requestScrollTo,
+                requestScrollBy = requestScrollBy,
+            ) { state.queries.add(it) }
             NewQueryChip(state) { state.queries.add(it) }
         }
 
@@ -564,26 +614,6 @@ fun QueryEditorQueryView(
             containerColor = Gray300,
             onRemove = { onQueryRemove(state) },
         ) {
-            val newSearchQuery = remember { EditableSearchQueryState.Tag() }
-            var newQueryNamespace by newSearchQuery.namespace
-            var newQueryTag by newSearchQuery.tag
-            var newQueryExpanded by newSearchQuery.expanded
-
-            val offset = with(LocalDensity.current) { 40.dp.toPx() }
-
-            // Committing the inline draft appends it and re-arms a fresh one.
-            LaunchedEffect(newQueryExpanded) {
-                if (!newQueryExpanded && (newQueryNamespace != null || newQueryTag.isNotBlank())) {
-                    state.queries.add(
-                        EditableSearchQueryState.Tag(newQueryNamespace, newQueryTag)
-                    )
-                    newQueryNamespace = null
-                    newQueryTag = ""
-                    newQueryExpanded = true
-                    requestScrollBy(offset)
-                }
-            }
-
             state.queries.forEach { subQuery ->
                 QueryEditorQueryView(
                     subQuery,
@@ -592,7 +622,11 @@ fun QueryEditorQueryView(
                     requestScrollBy = requestScrollBy,
                 )
             }
-            EditableTagChip(newSearchQuery, requestScrollTo = requestScrollTo)
+            InlineTagInput(
+                initiallyExpanded = false,
+                requestScrollTo = requestScrollTo,
+                requestScrollBy = requestScrollBy,
+            ) { state.queries.add(it) }
             NewQueryChip(state) { state.queries.add(it) }
         }
 
@@ -613,6 +647,15 @@ fun QueryEditorQueryView(
                         requestScrollTo = requestScrollTo,
                         requestScrollBy = requestScrollBy,
                     )
+                }
+
+                // Once the slot holds a group, that group carries its own input.
+                if (snapshot == null || snapshot is EditableSearchQueryState.Tag) {
+                    InlineTagInput(
+                        initiallyExpanded = false,
+                        requestScrollTo = requestScrollTo,
+                        requestScrollBy = requestScrollBy,
+                    ) { subQueryState = subQueryState.plusTag(it) }
                 }
 
                 if (snapshot == null) {
@@ -673,33 +716,11 @@ fun QueryEditor(
         }
 
         if (rootQuerySnapshot is EditableSearchQueryState.Tag?) {
-            val newSearchQuery = remember { EditableSearchQueryState.Tag(expanded = true) }
-            var newQueryNamespace by newSearchQuery.namespace
-            var newQueryTag by newSearchQuery.tag
-            var newQueryExpanded by newSearchQuery.expanded
-
-            val offset = with(LocalDensity.current) { 40.dp.toPx() }
-
-            LaunchedEffect(newQueryExpanded) {
-                if (!newQueryExpanded && (newQueryNamespace != null || newQueryTag.isNotBlank())) {
-                    rootQuery = if (rootQuerySnapshot == null) {
-                        EditableSearchQueryState.Tag(newQueryNamespace, newQueryTag)
-                    } else {
-                        EditableSearchQueryState.And(
-                            listOf(
-                                rootQuerySnapshot,
-                                EditableSearchQueryState.Tag(newQueryNamespace, newQueryTag),
-                            )
-                        )
-                    }
-                    newQueryNamespace = null
-                    newQueryTag = ""
-                    newQueryExpanded = true
-                    requestScrollBy(offset)
-                }
-            }
-
-            EditableTagChip(newSearchQuery, requestScrollTo = requestScrollTo)
+            InlineTagInput(
+                initiallyExpanded = true,
+                requestScrollTo = requestScrollTo,
+                requestScrollBy = requestScrollBy,
+            ) { rootQuery = rootQuery.plusTag(it) }
             NewQueryChip(rootQuerySnapshot) { rootQuery = coalesceTags(rootQuerySnapshot, it) }
         }
     }
