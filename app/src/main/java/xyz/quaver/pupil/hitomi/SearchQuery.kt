@@ -67,13 +67,26 @@ sealed interface SearchQuery {
 private fun allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
-/**
- * Resolves the tree into gallery IDs.
- *
- * Sibling branches are evaluated concurrently; each leaf goes through the same
- * nozomi/B-tree lookup the string-based search uses.
- */
+private fun SearchQuery.containsOr(): Boolean = when (this) {
+    is SearchQuery.Tag -> false
+    is SearchQuery.Or -> true
+    is SearchQuery.And -> queries.any { it.containsOr() }
+    is SearchQuery.Not -> query.containsOr()
+}
+
 suspend fun SearchQuery.evaluate(sortMode: SortMode): IntArray {
+    val ids = evaluateNode(sortMode)
+
+    return when {
+        sortMode == SortMode.RANDOM -> ids.also { it.shuffle() }
+
+        !containsOr() -> ids
+
+        else -> ids.rankedBy(allGalleryIDs(sortMode))
+    }
+}
+
+private suspend fun SearchQuery.evaluateNode(sortMode: SortMode): IntArray {
     // Bound explicitly: inside coroutineScope the implicit receiver is the
     // CoroutineScope, so a bare toString() would stringify that instead of the tag.
     val self = this
@@ -87,13 +100,13 @@ suspend fun SearchQuery.evaluate(sortMode: SortMode): IntArray {
                 val (negative, positive) = self.queries.partition { it is SearchQuery.Not }
 
                 val excluded = negative.map {
-                    async { (it as SearchQuery.Not).query.evaluate(sortMode) }
+                    async { (it as SearchQuery.Not).query.evaluateNode(sortMode) }
                 }
 
                 val included = if (positive.isEmpty())
                     listOf(async { allGalleryIDs(sortMode) })
                 else
-                    positive.map { async { it.evaluate(sortMode) } }
+                    positive.map { async { it.evaluateNode(sortMode) } }
 
                 excluded.awaitAll().fold(
                     included.awaitAll().reduce { acc, ids -> acc.intersectIds(ids) },
@@ -101,14 +114,14 @@ suspend fun SearchQuery.evaluate(sortMode: SortMode): IntArray {
             }
 
             is SearchQuery.Or ->
-                self.queries.map { async { it.evaluate(sortMode) } }
+                self.queries.map { async { it.evaluateNode(sortMode) } }
                     .awaitAll()
                     .unionIds()
 
             // Complement, not intersection.
             is SearchQuery.Not -> {
                 val all = async { allGalleryIDs(sortMode) }
-                val excluded = self.query.evaluate(sortMode)
+                val excluded = self.query.evaluateNode(sortMode)
                 all.await().subtractIds(excluded)
             }
         }
