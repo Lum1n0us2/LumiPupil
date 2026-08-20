@@ -104,7 +104,7 @@ fun getIndexVersion(name: String) =
     URL("$protocol//$domain/$name/version?_=${System.currentTimeMillis()}").readText()
 
 //search.js
-fun getGalleryIDsForQuery(query: String, sortMode: SortMode): Set<Int> {
+fun getGalleryIDsForQuery(query: String, sortMode: SortMode): IntArray {
     val sanitizedQuery = query.replace("_", " ")
 
     val args = SearchArgs.fromQuery(sanitizedQuery)
@@ -122,7 +122,7 @@ fun getGalleryIDsForQuery(query: String, sortMode: SortMode): Set<Int> {
         if (data != null)
             return getGalleryIDsFromData(data)
 
-        return emptySet()
+        return IntArray(0)
     }
 }
 
@@ -243,32 +243,25 @@ fun nozomiAddressFromArgs(args: SearchArgs, sortMode: SortMode) = when {
     else -> "$protocol//$domain/$compressed_nozomi_prefix/${args.area}/${args.tag}-${args.language}$nozomiextension"
 }
 
-fun getGalleryIDsFromNozomi(args: SearchArgs, sortMode: SortMode): Set<Int> {
+fun getGalleryIDsFromNozomi(args: SearchArgs, sortMode: SortMode): IntArray {
     val nozomiAddress = nozomiAddressFromArgs(args, sortMode)
 
     val bytes = URL(nozomiAddress).readBytes()
-
-    val nozomi = mutableSetOf<Int>()
 
     val arrayBuffer = ByteBuffer
         .wrap(bytes)
         .order(ByteOrder.BIG_ENDIAN)
 
-    while (arrayBuffer.hasRemaining())
-        nozomi.add(arrayBuffer.int)
-
-    return nozomi
+    return IntArray(bytes.size / Int.SIZE_BYTES) { arrayBuffer.int }
 }
 
-fun getGalleryIDsFromData(data: Pair<Long, Int>): Set<Int> {
+fun getGalleryIDsFromData(data: Pair<Long, Int>): IntArray {
     val url = "$protocol//$domain/$galleries_index_dir/galleries.$galleries_index_version.data"
     val (offset, length) = data
     if (length > 100000000 || length <= 0)
         throw Exception("length $length is too long")
 
     val inbuf = getURLAtRange(url, offset.until(offset + length))
-
-    val galleryIDs = mutableSetOf<Int>()
 
     val buffer = ByteBuffer
         .wrap(inbuf)
@@ -283,10 +276,7 @@ fun getGalleryIDsFromData(data: Pair<Long, Int>): Set<Int> {
     else if (inbuf.size != expectedLength)
         throw Exception("inbuf.byteLength ${inbuf.size} != expected_length $expectedLength")
 
-    for (i in 0.until(numberOfGalleryIDs))
-        galleryIDs.add(buffer.int)
-
-    return galleryIDs
+    return IntArray(numberOfGalleryIDs) { buffer.int }
 }
 
 fun getNodeAtAddress(field: String, address: Long): Node {

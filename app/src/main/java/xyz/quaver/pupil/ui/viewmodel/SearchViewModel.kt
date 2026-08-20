@@ -85,7 +85,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         get() = Preferences.get<String>("per_page").toIntOrNull()?.coerceAtLeast(1) ?: 25
 
     /** Gallery IDs for the active query, reused across page turns. */
-    private var cachedIDs: List<Int>? = null
+    private var cachedIDs: IntArray? = null
     private var cachedQuery: SearchQuery? = null
     private var cachedSortMode: SortMode? = null
 
@@ -134,7 +134,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
                         // A null query means "everything", which doSearch expresses
                         // as an empty string; anything else goes through the tree.
-                        val ids = currentQuery?.evaluate(sortMode)?.toList()
+                        val ids = currentQuery?.evaluate(sortMode)
                             ?: doSearch("", sortMode)
 
                         cachedIDs = ids
@@ -147,7 +147,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
 
-                    val ids = cachedIDs.orEmpty()
+                    val ids = cachedIDs ?: IntArray(0)
                     val from = max((currentPage - 1) * itemsPerPage, 0)
                     val to = min(currentPage * itemsPerPage, ids.size)
 
@@ -155,7 +155,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
                     // Fetch the page's blocks concurrently, but append in order so
                     // the list doesn't shuffle as responses land.
-                    ids.subList(from, to)
+                    ids.copyOfRange(from, to)
                         .map { galleryID ->
                             async {
                                 runCatching {

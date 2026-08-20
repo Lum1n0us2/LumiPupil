@@ -65,7 +65,7 @@ sealed interface SearchQuery {
 }
 
 /** Every gallery, used as the universe when complementing a [SearchQuery.Not]. */
-private suspend fun allGalleryIDs(sortMode: SortMode): Set<Int> =
+private fun allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
 /**
@@ -74,7 +74,7 @@ private suspend fun allGalleryIDs(sortMode: SortMode): Set<Int> =
  * Sibling branches are evaluated concurrently; each leaf goes through the same
  * nozomi/B-tree lookup the string-based search uses.
  */
-suspend fun SearchQuery.evaluate(sortMode: SortMode): Set<Int> {
+suspend fun SearchQuery.evaluate(sortMode: SortMode): IntArray {
     // Bound explicitly: inside coroutineScope the implicit receiver is the
     // CoroutineScope, so a bare toString() would stringify that instead of the tag.
     val self = this
@@ -87,18 +87,18 @@ suspend fun SearchQuery.evaluate(sortMode: SortMode): Set<Int> {
             is SearchQuery.And ->
                 self.queries.map { async { it.evaluate(sortMode) } }
                     .awaitAll()
-                    .reduce { acc, ids -> acc intersect ids }
+                    .reduce { acc, ids -> acc.intersectIds(ids) }
 
             is SearchQuery.Or ->
                 self.queries.map { async { it.evaluate(sortMode) } }
                     .awaitAll()
-                    .reduce { acc, ids -> acc union ids }
+                    .unionIds()
 
             // Complement, not intersection.
             is SearchQuery.Not -> {
                 val all = async { allGalleryIDs(sortMode) }
                 val excluded = self.query.evaluate(sortMode)
-                all.await() - excluded
+                all.await().subtractIds(excluded)
             }
         }
     }

@@ -854,7 +854,7 @@ class MainActivity :
                     doSearch(
                         "$defaultQuery $query",
                         sortMode
-                    ).also {
+                    ).asList().also {
                         totalItems = it.size
                     }
                 }
