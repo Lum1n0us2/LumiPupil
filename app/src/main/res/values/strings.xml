@@ -270,9 +270,13 @@
     <string name="search_error_detail">Detail</string>
     <string name="search_bar_close_tag_editor">Close tag editor</string>
     <string name="not_implemented_message">Not implemented yet — coming soon!</string>
+    <string name="search_filters_title">Search filters</string>
+    <string name="search_filters_back">Back to the query</string>
+    <string name="search_filters_action_count">Search filters, %d active</string>
     <string name="search_banned_tags_title">Banned tags</string>
-    <string name="search_banned_tags_back">Back to the query</string>
     <string name="search_banned_tags_description">Galleries carrying any one of these tags are hidden from every search.</string>
     <string name="search_banned_tags_remove">Unban tag</string>
-    <string name="search_banned_tags_action_count">Banned tags, %d banned</string>
+    <string name="search_required_tags_title">Required tags</string>
+    <string name="search_required_tags_description">Only galleries carrying every one of these tags are shown.</string>
+    <string name="search_required_tags_remove">Remove required tag</string>
 </resources>

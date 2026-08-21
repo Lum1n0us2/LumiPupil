@@ -202,12 +202,16 @@
     <string name="search_bar_edit_tag">タグを編集</string>
     <string name="search_remove_query_item_description">検索語句の項目を削除</string>
     <string name="search_banned_tags_title">ブロックタグ</string>
-    <string name="search_banned_tags_back">検索語句に戻る</string>
     <string name="search_banned_tags_description">これらのタグを一つでも含む作品は、すべての検索から除外されます。</string>
     <string name="search_banned_tags_remove">タグのブロックを解除</string>
-    <string name="search_banned_tags_action_count">ブロックタグ、%d件をブロック中</string>
     <string name="search_error_title">エラーが発生しました</string>
     <string name="search_error_detail">詳細</string>
     <string name="search_bar_close_tag_editor">タグエディタを閉じる</string>
     <string name="not_implemented_message">まだ実装されていません — 近日公開!</string>
+    <string name="search_filters_title">検索フィルター</string>
+    <string name="search_filters_back">検索語句に戻る</string>
+    <string name="search_filters_action_count">検索フィルター、%d件が有効</string>
+    <string name="search_required_tags_title">必須タグ</string>
+    <string name="search_required_tags_description">これらのタグをすべて含む作品のみが表示されます。</string>
+    <string name="search_required_tags_remove">必須タグを解除</string>
 </resources>
