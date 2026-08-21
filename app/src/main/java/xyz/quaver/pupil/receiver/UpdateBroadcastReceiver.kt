@@ -18,16 +18,19 @@
 
 package xyz.quaver.pupil.receiver
 
+import android.Manifest
 import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.util.Preferences
@@ -55,7 +58,11 @@ class UpdateBroadcastReceiver : BroadcastReceiver() {
 
                 val uri = downloadManager.query(query).use { cursor ->
                     if (cursor.moveToFirst()) {
-                        cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI))?.let {
+                        val localUri = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+
+                        if (localUri < 0) return@use null
+
+                        cursor.getString(localUri)?.let {
                             val uri = Uri.parse(it)
 
                             when (uri.scheme) {
@@ -73,6 +80,11 @@ class UpdateBroadcastReceiver : BroadcastReceiver() {
                 } ?: return
 
                 // Build Notification
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED
+                ) return
 
                 val notificationManager = NotificationManagerCompat.from(context)
 

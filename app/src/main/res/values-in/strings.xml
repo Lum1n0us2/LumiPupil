@@ -223,6 +223,7 @@
     <!-- PROXY DIALOG -->
     <string name="proxy_dialog_type">Jenis</string>
     <string name="proxy_dialog_addr_hint">Alamat</string>
+    <string name="proxy_dialog_port_hint">Port</string>
     <string name="proxy_dialog_username_hint">Nama Pengguna</string>
     <string name="proxy_dialog_password_hint">Kata Sandi</string>
     <string name="proxy_dialog_error">Nilai salah</string>
@@ -242,6 +243,7 @@
     <string name="search_error_detail">Detail</string>
     <string name="search_bar_close_tag_editor">Tutup editor tag</string>
     <string name="not_implemented_message">Belum diimplementasikan — segera hadir!</string>
+    <string name="search_language_more">%1$s +%2$d</string>
     <string name="search_filters_title">Filter pencarian</string>
     <string name="search_filters_back">Kembali ke kueri</string>
     <string name="search_filters_action_count">Filter pencarian, %d aktif</string>
