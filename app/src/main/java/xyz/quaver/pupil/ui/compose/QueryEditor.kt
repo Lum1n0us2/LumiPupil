@@ -535,7 +535,7 @@ private fun EditableSearchQueryState?.plusTag(
  * one, so a group can be filled without going back through the Add menu.
  */
 @Composable
-private fun InlineTagInput(
+internal fun InlineTagInput(
     initiallyExpanded: Boolean,
     requestScrollTo: (Float) -> Unit,
     requestScrollBy: (Float) -> Unit,

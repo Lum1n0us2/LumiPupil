@@ -99,6 +99,8 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 enum class HitomiSearchBarState {
     NORMAL,
     SEARCH,
+
+    FILTERS,
 }
 
 private val iconMap: Map<String, ImageVector> = mapOf(
@@ -327,7 +329,12 @@ fun HitomiSearchBar(
         if (state == HitomiSearchBarState.NORMAL) onQueryChange(editorState.toSearchQuery())
     }
 
-    BackHandler(isFocused) { onStateChange(HitomiSearchBarState.NORMAL) }
+    BackHandler(isFocused) {
+        onStateChange(
+            if (state == HitomiSearchBarState.FILTERS) HitomiSearchBarState.SEARCH
+            else HitomiSearchBarState.NORMAL
+        )
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val transition = updateTransition(isFocused, label = "searchBarFocused")
@@ -364,16 +371,36 @@ fun HitomiSearchBar(
                     interactionSource = interactionSource,
                     indication = null,
                 ) {
-                    onStateChange(
-                        if (isFocused) HitomiSearchBarState.NORMAL else HitomiSearchBarState.SEARCH
-                    )
+                    when (state) {
+                        HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
+                        HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
+                        HitomiSearchBarState.FILTERS -> Unit
+                    }
                 },
             elevation = CardDefaults.cardElevation(if (isFocused) 16.dp else 8.dp),
         ) {
             when (state) {
                 HitomiSearchBarState.NORMAL -> Normal(query, actions)
-                HitomiSearchBarState.SEARCH -> QueryEditor(
-                    state = editorState,
+
+                HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
+                    QueryEditor(
+                        state = editorState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
+
+                    HorizontalDivider()
+
+                    SearchCardFooter(
+                        onFiltersClick = {
+                            onStateChange(HitomiSearchBarState.FILTERS)
+                        },
+                    )
+                }
+
+                HitomiSearchBarState.FILTERS -> SearchFilterEditor(
+                    onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

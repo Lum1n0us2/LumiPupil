@@ -41,6 +41,7 @@ import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
+import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import kotlin.math.ceil
@@ -86,6 +87,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Gallery IDs for the active query, reused across page turns. */
     private var cachedIDs: IntArray? = null
+
     private var cachedQuery: SearchQuery? = null
     private var cachedSortMode: SortMode? = null
 
@@ -102,6 +104,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     fun onQueryChange(newQuery: SearchQuery?) {
         if (newQuery == query) return
         query = newQuery
+        currentPage = 1
+        search()
+    }
+
+    fun onDefaultQueryChange() {
         currentPage = 1
         search()
     }
@@ -127,7 +134,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             searchJob = launch(Dispatchers.IO) {
                 runCatching {
 
-                    val currentQuery = query
+                    val currentQuery = DefaultQuery.apply(query)
 
                     if (cachedIDs == null || cachedQuery != currentQuery || cachedSortMode != sortMode) {
                         yield()
