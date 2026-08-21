@@ -316,7 +316,7 @@ fun HitomiSearchBar(
     content: @Composable () -> Unit,
 ) {
     val isFocused = state != HitomiSearchBarState.NORMAL
-    val editorState = remember(query) { query.toEditableState() }
+    val controller = remember(query) { QueryEditorController(query.toEditableState()) }
 
     LaunchedEffect(state) {
         if (isFocused && topOffset != 0) {
@@ -326,7 +326,7 @@ fun HitomiSearchBar(
         }
 
         // Collapsing commits whatever the editor currently holds.
-        if (state == HitomiSearchBarState.NORMAL) onQueryChange(editorState.toSearchQuery())
+        if (state == HitomiSearchBarState.NORMAL) onQueryChange(controller.root.toSearchQuery())
     }
 
     BackHandler(isFocused) {
@@ -384,7 +384,7 @@ fun HitomiSearchBar(
 
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
                     QueryEditor(
-                        state = editorState,
+                        controller = controller,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
