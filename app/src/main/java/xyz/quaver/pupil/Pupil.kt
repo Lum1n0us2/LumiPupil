@@ -82,6 +82,38 @@ val client: OkHttpClient
         clientHolder = it
     }
 
+fun trustManagerFor(context: Context): X509TrustManager =
+    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        .apply { init(keyStoreWithISRGRoot(context)) }
+        .trustManagers
+        .filterIsInstance<X509TrustManager>()
+        .first()
+
+private fun keyStoreWithISRGRoot(context: Context): KeyStore {
+    val keyStore = KeyStore.getInstance(KeyStore.getDefaultType())
+    keyStore.load(null, null)
+
+    val certificateFactory = CertificateFactory.getInstance("X.509")
+
+    val certificate = context.resources.openRawResource(R.raw.isrgrootx1).use {
+        certificateFactory.generateCertificate(it)
+    }
+
+    keyStore.setCertificateEntry("isrgrootx1", certificate)
+
+    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        .apply { init(null as KeyStore?) }
+        .trustManagers
+        .filterIsInstance<X509TrustManager>()
+        .forEach { trustManager ->
+            trustManager.acceptedIssuers.forEach { acceptedIssuer ->
+                keyStore.setCertificateEntry(acceptedIssuer.subjectDN.name, acceptedIssuer)
+            }
+        }
+
+    return keyStore
+}
+
 fun getSSLContext(context: Context): SSLContext {
     val keyStore = KeyStore.getInstance(KeyStore.getDefaultType())
     keyStore.load(null, null)
@@ -139,7 +171,7 @@ class Pupil : Application() {
 
         clientBuilder = OkHttpClient.Builder()
 //            .connectTimeout(0, TimeUnit.SECONDS)
-            .sslSocketFactory(getSSLContext(this).socketFactory)
+            .sslSocketFactory(getSSLContext(this).socketFactory, trustManagerFor(this))
             .readTimeout(0, TimeUnit.SECONDS)
             .proxyInfo(proxyInfo)
             .addInterceptor { chain ->

@@ -47,7 +47,7 @@ fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
                     .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
                     .header("User-Agent", "Pupil")
                     .build()
-            ).execute().also { if (it.code() != 200) return@launch }.body()?.use { it.string() }
+            ).execute().also { if (it.code != 200) return@launch }.body?.use { it.string() }
                 ?: return@launch).filterValues { it.isNotEmpty() }
     }
 }
@@ -66,12 +66,12 @@ fun getAvailableLanguages(): List<String> {
 
     Log.i("PUPILD", "GOT RESPONSE")
 
-    if (response.code() != 200) {
-        Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code()}")
+    if (response.code != 200) {
+        Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code}")
         return emptyList()
     }
 
-    val body = response.body()?.use { it.string() } ?: return emptyList()
+    val body = response.body?.use { it.string() } ?: return emptyList()
 
     val json = Json.parseToJsonElement(body)
 

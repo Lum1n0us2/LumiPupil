@@ -154,7 +154,7 @@ fun getSuggestionsForQuery(query: String): List<Suggestion> {
             .build()
 
         val suggestions = json.parseToJsonElement(
-            client.newCall(request).execute().body()?.use { body -> body.string() }
+            client.newCall(request).execute().body?.use { body -> body.string() }
                 ?: return emptyList())
 
         return buildList {
@@ -299,7 +299,7 @@ fun getURLAtRange(url: String, range: LongRange): ByteArray {
         .header("Range", "bytes=${range.first}-${range.last}")
         .build()
 
-    return client.newCall(request).execute().body()?.use { it.bytes() } ?: byteArrayOf()
+    return client.newCall(request).execute().body?.use { it.bytes() } ?: byteArrayOf()
 }
 
 @OptIn(ExperimentalUnsignedTypes::class)

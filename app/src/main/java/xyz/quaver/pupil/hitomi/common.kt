@@ -112,7 +112,7 @@ fun URL.readText(settings: HeaderSetter? = null): String {
         }.build()
 
     return client.newCall(request).execute()
-        .also { if (it.code() != 200) throw IOException("CODE ${it.code()}") }.body()
+        .also { if (it.code != 200) throw IOException("CODE ${it.code}") }.body
         ?.use { it.string() } ?: throw IOException()
 }
 
@@ -123,7 +123,7 @@ fun URL.readBytes(settings: HeaderSetter? = null): ByteArray {
         }.build()
 
     return client.newCall(request).execute()
-        .also { if (it.code() != 200) throw IOException("CODE ${it.code()}") }.body()
+        .also { if (it.code != 200) throw IOException("CODE ${it.code}") }.body
         ?.use { it.bytes() } ?: throw IOException()
 }
 
@@ -170,8 +170,8 @@ object gg {
                         }
 
                         override fun onResponse(call: Call, response: Response) {
-                            if (!call.isCanceled) {
-                                response.body()?.use {
+                            if (!call.isCanceled()) {
+                                response.body?.use {
                                     continuation.resume(it.string()) {
                                         call.cancel()
                                     }
