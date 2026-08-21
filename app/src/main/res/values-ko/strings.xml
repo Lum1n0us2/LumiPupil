@@ -167,4 +167,10 @@
     <string name="main_menu_sort_popular_week">인기순 (이번 주)</string>
     <string name="main_menu_sort_popular_month">인기순 (이번 달)</string>
     <string name="main_menu_sort_popular_year">인기순 (이번 해)</string>
+    <string name="search_filters_title">검색 필터</string>
+    <string name="search_filters_back">검색어로 돌아가기</string>
+    <string name="search_filters_action_count">검색 필터, %d개 적용됨</string>
+    <string name="search_required_tags_title">필수 태그</string>
+    <string name="search_required_tags_description">이 태그를 모두 포함한 갤러리만 표시됩니다.</string>
+    <string name="search_required_tags_remove">필수 태그 삭제</string>
 </resources>

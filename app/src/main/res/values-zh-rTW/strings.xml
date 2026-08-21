@@ -231,4 +231,10 @@
     <string name="import_old_galleries_notification_done">匯入完畢</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">喔靠，重試一次吧</string>
 
+    <string name="search_filters_title">搜尋篩選</string>
+    <string name="search_filters_back">返回查詢</string>
+    <string name="search_filters_action_count">搜尋篩選，已套用 %d 個</string>
+    <string name="search_required_tags_title">必要標籤</string>
+    <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
+    <string name="search_required_tags_remove">移除必要標籤</string>
 </resources>

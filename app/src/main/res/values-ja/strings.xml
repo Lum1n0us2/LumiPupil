@@ -199,4 +199,10 @@
     <string name="import_old_galleries_notification_done">インポート完了</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">こうかはばつぐんだ!</string>
 
+    <string name="search_filters_title">検索フィルター</string>
+    <string name="search_filters_back">検索語句に戻る</string>
+    <string name="search_filters_action_count">検索フィルター、%d件が有効</string>
+    <string name="search_required_tags_title">必須タグ</string>
+    <string name="search_required_tags_description">これらのタグをすべて含む作品のみが表示されます。</string>
+    <string name="search_required_tags_remove">必須タグを解除</string>
 </resources>
