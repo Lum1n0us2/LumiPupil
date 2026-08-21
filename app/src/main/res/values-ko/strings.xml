@@ -176,6 +176,7 @@
     <string name="search_error_detail">자세히</string>
     <string name="search_bar_close_tag_editor">태그 편집기 닫기</string>
     <string name="not_implemented_message">아직 구현되지 않았습니다 — 곧 추가됩니다!</string>
+    <string name="search_language_more">%1$s 외 %2$d개</string>
     <string name="search_filters_title">검색 필터</string>
     <string name="search_filters_back">검색어로 돌아가기</string>
     <string name="search_filters_action_count">검색 필터, %d개 적용됨</string>

@@ -247,6 +247,7 @@
     <string name="main_menu_sort_popular_month">熱門：本月</string>
     <string name="main_menu_sort_popular_year">熱門：今年</string>
     <string name="main_menu_sort_random">隨機</string>
+    <string name="search_language_more">%1$s 等 %2$d 個</string>
     <string name="search_filters_title">搜尋篩選</string>
     <string name="search_filters_back">返回查詢</string>
     <string name="search_filters_action_count">搜尋篩選，已套用 %d 個</string>
