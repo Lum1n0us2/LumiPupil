@@ -31,6 +31,10 @@ object DefaultQuery {
 
     val languages: List<String> get() = _languages
 
+    private val _requiredTags = mutableStateListOf<SearchQuery.Tag>()
+
+    val requiredTags: List<SearchQuery.Tag> get() = _requiredTags
+
     private val _bannedTags = mutableStateListOf<SearchQuery.Tag>()
 
     val bannedTags: List<SearchQuery.Tag> get() = _bannedTags
@@ -38,6 +42,7 @@ object DefaultQuery {
     val signature: String
         get() = buildList {
             languages.forEach { add("language:$it") }
+            requiredTags.forEach { add(it.toString()) }
             bannedTags.forEach { add("-$it") }
         }.joinToString(" ")
 
@@ -62,6 +67,8 @@ object DefaultQuery {
                 }
             }
 
+            requiredTags.forEach { add(it) }
+
             bannedTags.forEach { add(SearchQuery.Not(it)) }
         }
 
@@ -84,6 +91,21 @@ object DefaultQuery {
         if (_languages.isEmpty()) return
 
         _languages.clear()
+        save()
+    }
+
+    fun isRequired(tag: SearchQuery.Tag) = _requiredTags.contains(tag)
+
+    fun addRequired(tag: SearchQuery.Tag) {
+        if (_requiredTags.contains(tag)) return
+
+        _requiredTags.add(tag)
+        save()
+    }
+
+    fun removeRequired(tag: SearchQuery.Tag) {
+        if (!_requiredTags.remove(tag)) return
+
         save()
     }
 
@@ -118,6 +140,12 @@ object DefaultQuery {
             .map { it.tag }
             .distinct()
             .let { _languages.addAll(it) }
+
+        _requiredTags.clear()
+        tags.filter { !it.isNegative && it.area != "language" }
+            .map { SearchQuery.Tag(it.area, it.tag) }
+            .distinct()
+            .let { _requiredTags.addAll(it) }
 
         _bannedTags.clear()
         tags.filter { it.isNegative }

@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -38,8 +38,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,7 +66,7 @@ fun rememberLanguageOptions(): List<Pair<String, String>> {
 }
 
 @Composable
-fun SearchCardFooter(onBannedTagsClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchCardFooter(onFiltersClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -79,17 +77,15 @@ fun SearchCardFooter(onBannedTagsClick: () -> Unit, modifier: Modifier = Modifie
     ) {
         LanguageSelector(Modifier.weight(1f))
 
-        val bannedCount = DefaultQuery.bannedTags.size
+        val filterCount = DefaultQuery.bannedTags.size + DefaultQuery.requiredTags.size
 
-        IconButton(onClick = onBannedTagsClick) {
+        IconButton(onClick = onFiltersClick) {
             Icon(
-                imageVector = Icons.Default.Block,
+                imageVector = Icons.Default.FilterAlt,
                 contentDescription =
-                    if (bannedCount > 0)
-                        stringResource(R.string.search_banned_tags_action_count, bannedCount)
-                    else stringResource(R.string.search_banned_tags_title),
-                tint = if (bannedCount > 0) MaterialTheme.colorScheme.error
-                else LocalContentColor.current,
+                    if (filterCount > 0)
+                        stringResource(R.string.search_filters_action_count, filterCount)
+                    else stringResource(R.string.search_filters_title),
             )
         }
     }

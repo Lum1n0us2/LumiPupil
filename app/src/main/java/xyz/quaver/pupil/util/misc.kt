@@ -160,7 +160,7 @@ operator fun JsonElement.get(tag: String) =
     this.jsonObject[tag]
 
 fun JsonElement.getOrNull(tag: String) = kotlin.runCatching {
-    this.jsonObject.getOrDefault(tag, null)
+    this.jsonObject[tag]
 }.getOrNull()
 
 val JsonElement.content
