@@ -67,9 +67,8 @@ private val bannedTagPresets = listOf(
     ),
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchFilterEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scrollState = rememberScrollState()
 
     Column(modifier) {
@@ -82,11 +81,11 @@ fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.search_banned_tags_back),
+                    contentDescription = stringResource(R.string.search_filters_back),
                 )
             }
             Text(
-                text = stringResource(R.string.search_banned_tags_title),
+                text = stringResource(R.string.search_filters_title),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -100,62 +99,99 @@ fun BannedTagEditor(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.search_banned_tags_description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            TagSection(
+                title = stringResource(R.string.search_banned_tags_title),
+                description = stringResource(R.string.search_banned_tags_description),
+                tags = DefaultQuery.bannedTags,
+                removeDescription = stringResource(R.string.search_banned_tags_remove),
+                onRemove = DefaultQuery::unban,
+                onAdd = DefaultQuery::ban,
+            ) {
+                bannedTagPresets.forEach { preset ->
+                    val checked = preset.tags.all { DefaultQuery.isBanned(it) }
 
-            bannedTagPresets.forEach { preset ->
-                val checked = preset.tags.all { DefaultQuery.isBanned(it) }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (checked) preset.tags.forEach(DefaultQuery::unban)
-                            else preset.tags.forEach(DefaultQuery::ban)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = checked, onCheckedChange = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(preset.labelRes))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (checked) preset.tags.forEach(DefaultQuery::unban)
+                                else preset.tags.forEach(DefaultQuery::ban)
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(preset.labelRes))
+                    }
                 }
             }
 
             HorizontalDivider()
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                DefaultQuery.bannedTags.forEach { tag ->
-                    TagChip(
-                        tag = tag.toString(),
-                        enabled = false,
-                        rightIcon = { _, _ ->
-                            Icon(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(16.dp)
-                                    .clickable { DefaultQuery.unban(tag) },
-                                imageVector = Icons.Default.Cancel,
-                                contentDescription = stringResource(
-                                    R.string.search_banned_tags_remove,
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-
-            TagInputField(
-                onCommit = DefaultQuery::ban,
-                modifier = Modifier.fillMaxWidth(),
-                autoFocus = false,
+            TagSection(
+                title = stringResource(R.string.search_required_tags_title),
+                description = stringResource(R.string.search_required_tags_description),
+                tags = DefaultQuery.requiredTags,
+                removeDescription = stringResource(R.string.search_required_tags_remove),
+                onRemove = DefaultQuery::removeRequired,
+                onAdd = DefaultQuery::addRequired,
             )
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagSection(
+    title: String,
+    description: String,
+    tags: List<SearchQuery.Tag>,
+    removeDescription: String,
+    onRemove: (SearchQuery.Tag) -> Unit,
+    onAdd: (SearchQuery.Tag) -> Unit,
+    presets: @Composable () -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+        )
+
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        presets()
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tags.forEach { tag ->
+                TagChip(
+                    tag = tag.toString(),
+                    enabled = false,
+                    rightIcon = { _, _ ->
+                        Icon(
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(16.dp)
+                                .clickable { onRemove(tag) },
+                            imageVector = Icons.Default.Cancel,
+                            contentDescription = removeDescription,
+                        )
+                    },
+                )
+            }
+        }
+
+        TagInputField(
+            onCommit = onAdd,
+            modifier = Modifier.fillMaxWidth(),
+            autoFocus = false,
+        )
     }
 }

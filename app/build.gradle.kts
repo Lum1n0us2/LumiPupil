@@ -130,7 +130,6 @@ dependencies {
     implementation(libs.frescoimageviewfactory)
     implementation(libs.imagepipeline.okhttp3)
 
-    //noinspection GradleDependency
     implementation(libs.okhttp)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

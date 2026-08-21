@@ -234,10 +234,8 @@
     <string name="search_bar_edit_tag">編輯標籤</string>
     <string name="search_remove_query_item_description">移除查詢項目</string>
     <string name="search_banned_tags_title">封鎖標籤</string>
-    <string name="search_banned_tags_back">返回查詢</string>
     <string name="search_banned_tags_description">含有其中任一標籤的相簿將從所有搜尋中隱藏。</string>
     <string name="search_banned_tags_remove">解除封鎖標籤</string>
-    <string name="search_banned_tags_action_count">封鎖標籤，已封鎖 %d 個</string>
     <string name="search_error_title">發生錯誤</string>
     <string name="search_error_detail">詳細資料</string>
     <string name="search_bar_close_tag_editor">關閉標籤編輯器</string>
@@ -249,4 +247,11 @@
     <string name="main_menu_sort_popular_month">熱門：本月</string>
     <string name="main_menu_sort_popular_year">熱門：今年</string>
     <string name="main_menu_sort_random">隨機</string>
+    <string name="search_language_more">%1$s 等 %2$d 個</string>
+    <string name="search_filters_title">搜尋篩選</string>
+    <string name="search_filters_back">返回查詢</string>
+    <string name="search_filters_action_count">搜尋篩選，已套用 %d 個</string>
+    <string name="search_required_tags_title">必要標籤</string>
+    <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
+    <string name="search_required_tags_remove">移除必要標籤</string>
 </resources>
