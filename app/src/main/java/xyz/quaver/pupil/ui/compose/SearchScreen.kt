@@ -91,13 +91,13 @@ import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
 private val sortModeLabels = listOf(
-    SortMode.DATE_ADDED to "Date Added",
-    SortMode.DATE_PUBLISHED to "Date Published",
-    SortMode.POPULAR_TODAY to "Popular: Today",
-    SortMode.POPULAR_WEEK to "Popular: Week",
-    SortMode.POPULAR_MONTH to "Popular: Month",
-    SortMode.POPULAR_YEAR to "Popular: Year",
-    SortMode.RANDOM to "Random",
+    SortMode.DATE_ADDED to R.string.main_menu_sort_date_added,
+    SortMode.DATE_PUBLISHED to R.string.main_menu_sort_date_published,
+    SortMode.POPULAR_TODAY to R.string.main_menu_sort_popular_today,
+    SortMode.POPULAR_WEEK to R.string.main_menu_sort_popular_week,
+    SortMode.POPULAR_MONTH to R.string.main_menu_sort_popular_month,
+    SortMode.POPULAR_YEAR to R.string.main_menu_sort_popular_year,
+    SortMode.RANDOM to R.string.main_menu_sort_random,
 )
 
 @Composable
@@ -183,7 +183,7 @@ fun SearchScreen(
                         modifier = Modifier.align(Alignment.Center),
                         kaomoji = "(ﾟoﾟ;;",
                     ) {
-                        Text("No result")
+                        Text(stringResource(R.string.main_no_result))
                     }
 
                     else -> LazyColumn(
@@ -219,13 +219,16 @@ fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
 
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(painterResource(R.drawable.sort_variant), contentDescription = "Sort")
+            Icon(
+                painterResource(R.drawable.sort_variant),
+                contentDescription = stringResource(R.string.main_menu_sort),
+            )
         }
 
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            sortModeLabels.forEachIndexed { index, (mode, label) ->
+            sortModeLabels.forEachIndexed { index, (mode, labelRes) ->
                 DropdownMenuItem(
-                    text = { Text(label) },
+                    text = { Text(stringResource(labelRes)) },
                     trailingIcon = {
                         RadioButton(
                             selected = sortMode == mode,
@@ -432,10 +435,14 @@ private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> 
     var showDetail by remember { mutableStateOf(false) }
 
     ErrorMessage(modifier = modifier, kaomoji = "(×_×)⌒☆") {
-        Text("An Error occurred")
+        Text(stringResource(R.string.search_error_title))
         Row {
-            TextButton(onClick = { showDetail = true }) { Text("Detail") }
-            TextButton(onClick = onRetry) { Text("Retry") }
+            TextButton(onClick = { showDetail = true }) {
+                Text(stringResource(R.string.search_error_detail))
+            }
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.reader_fab_retry))
+            }
         }
     }
 
@@ -460,7 +467,7 @@ private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> 
                     TextButton(
                         modifier = Modifier.align(Alignment.End),
                         onClick = { showDetail = false },
-                    ) { Text("OK") }
+                    ) { Text(stringResource(android.R.string.ok)) }
                 }
             }
         }

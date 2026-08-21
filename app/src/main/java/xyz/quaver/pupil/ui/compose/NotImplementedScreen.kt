@@ -28,9 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import xyz.quaver.pupil.R
 
 /**
  * Shared placeholder for destinations that have not been ported yet.
@@ -61,7 +63,7 @@ fun NotImplementedScreen(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "Not implemented yet — coming soon!",
+                text = stringResource(R.string.not_implemented_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

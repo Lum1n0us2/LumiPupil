@@ -231,6 +231,22 @@
     <string name="import_old_galleries_notification_done">匯入完畢</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">喔靠，重試一次吧</string>
 
+    <string name="search_bar_edit_tag">編輯標籤</string>
+    <string name="search_remove_query_item_description">移除查詢項目</string>
+    <string name="search_banned_tags_title">封鎖標籤</string>
+    <string name="search_banned_tags_description">含有其中任一標籤的相簿將從所有搜尋中隱藏。</string>
+    <string name="search_banned_tags_remove">解除封鎖標籤</string>
+    <string name="search_error_title">發生錯誤</string>
+    <string name="search_error_detail">詳細資料</string>
+    <string name="search_bar_close_tag_editor">關閉標籤編輯器</string>
+    <string name="not_implemented_message">尚未實作 — 敬請期待!</string>
+    <string name="main_menu_sort_date_added">加入日期</string>
+    <string name="main_menu_sort_date_published">發布日期</string>
+    <string name="main_menu_sort_popular_today">熱門：今日</string>
+    <string name="main_menu_sort_popular_week">熱門：本週</string>
+    <string name="main_menu_sort_popular_month">熱門：本月</string>
+    <string name="main_menu_sort_popular_year">熱門：今年</string>
+    <string name="main_menu_sort_random">隨機</string>
     <string name="search_filters_title">搜尋篩選</string>
     <string name="search_filters_back">返回查詢</string>
     <string name="search_filters_action_count">搜尋篩選，已套用 %d 個</string>

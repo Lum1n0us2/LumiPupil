@@ -233,6 +233,15 @@
     <string name="import_old_galleries_notification">Mengimpor galeri lama…</string>
     <string name="import_old_galleries_notification_done">Impor selesai</string>
 
+    <string name="search_bar_edit_tag">Ubah tag</string>
+    <string name="search_remove_query_item_description">Hapus item kueri</string>
+    <string name="search_banned_tags_title">Tag yang diblokir</string>
+    <string name="search_banned_tags_description">Galeri yang memuat salah satu tag ini disembunyikan dari semua pencarian.</string>
+    <string name="search_banned_tags_remove">Batalkan blokir tag</string>
+    <string name="search_error_title">Terjadi kesalahan</string>
+    <string name="search_error_detail">Detail</string>
+    <string name="search_bar_close_tag_editor">Tutup editor tag</string>
+    <string name="not_implemented_message">Belum diimplementasikan — segera hadir!</string>
     <string name="search_filters_title">Filter pencarian</string>
     <string name="search_filters_back">Kembali ke kueri</string>
     <string name="search_filters_action_count">Filter pencarian, %d aktif</string>
