@@ -25,10 +25,12 @@ data class Tag(val area: String?, val tag: String, val isNegative: Boolean = fal
     companion object {
         fun parse(tag: String) : Tag {
             if (tag.firstOrNull() == '-') {
-                tag.substring(1).split(Regex(":"), 2).let {
+                val negated = tag.substring(1)
+
+                negated.split(Regex(":"), 2).let {
                     return when(it.size) {
                         2 -> Tag(it[0], it[1], true)
-                        else -> Tag(null, tag, true)
+                        else -> Tag(null, negated, true)
                     }
                 }
             }
