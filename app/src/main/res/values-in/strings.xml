@@ -233,4 +233,10 @@
     <string name="import_old_galleries_notification">Mengimpor galeri lama…</string>
     <string name="import_old_galleries_notification_done">Impor selesai</string>
 
+    <string name="search_filters_title">Filter pencarian</string>
+    <string name="search_filters_back">Kembali ke kueri</string>
+    <string name="search_filters_action_count">Filter pencarian, %d aktif</string>
+    <string name="search_required_tags_title">Tag yang diwajibkan</string>
+    <string name="search_required_tags_description">Hanya galeri yang memuat seluruh tag ini yang ditampilkan.</string>
+    <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
 </resources>
