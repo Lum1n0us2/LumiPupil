@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.hitomi.Gallery
 import xyz.quaver.pupil.hitomi.getGallery
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.adapters.GalleryBlockAdapter
 import xyz.quaver.pupil.adapters.ThumbnailPageAdapter
@@ -80,7 +81,7 @@ class GalleryDialog(context: Context, private val galleryID: Int) : AlertDialog(
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val gallery = getGallery(galleryID)
+                val gallery = hitomiClient.getGallery(galleryID)
 
                 launch (Dispatchers.Main) {
                     binding.progressbar.visibility = View.GONE

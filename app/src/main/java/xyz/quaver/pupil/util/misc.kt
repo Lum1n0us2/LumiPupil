@@ -36,6 +36,7 @@ import okhttp3.Request
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.GalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import java.util.*
 import kotlin.collections.ArrayList
@@ -115,7 +116,7 @@ suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
         Request.Builder()
             .url(
                 runCatching {
-                    imageUrlFromImage(galleryID, it, false)
+                    hitomiClient.imageUrlFromImage(galleryID, it, false)
                 }
                 .onFailure {
                     FirebaseCrashlytics.getInstance().recordException(it)

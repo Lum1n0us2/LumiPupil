@@ -20,7 +20,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.LinkedList
 
-suspend fun doSearch(query: String, sortMode: SortMode): IntArray = coroutineScope {
+suspend fun HitomiClient.doSearch(query: String, sortMode: SortMode): IntArray = coroutineScope {
     val terms = query
         .trim()
         .replace(Regex("""^\?"""), "")

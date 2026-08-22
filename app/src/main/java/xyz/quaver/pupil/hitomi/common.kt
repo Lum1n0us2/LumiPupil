@@ -17,23 +17,12 @@
 package xyz.quaver.pupil.hitomi
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.Request
-import okhttp3.Response
-import xyz.quaver.pupil.client
-import java.io.IOException
-import java.net.URL
-import kotlin.coroutines.resumeWithException
-import kotlin.time.ExperimentalTime
 
 const val protocol = "https:"
 
@@ -104,9 +93,9 @@ val json = Json {
 }
 
 @Suppress("EXPERIMENTAL_API_USAGE")
-suspend fun getGalleryInfo(galleryID: Int) =
+suspend fun HitomiClient.getGalleryInfo(galleryID: Int) =
     json.decodeFromString<GalleryInfo>(
-        httpGetText("$protocol//$domain/galleries/$galleryID.js")
+        getText("$protocol//$domain/galleries/$galleryID.js")
             .replace("var galleryinfo = ", "")
     )
 
@@ -118,7 +107,7 @@ const val nozomiextension = ".nozomi"
 
 val evaluationContext = Dispatchers.Main + Job()
 
-object gg {
+internal class Gg(private val client: HitomiClient) {
     private var lastRetrieval: Long? = null
 
     private val mutex = Mutex()
@@ -128,12 +117,10 @@ object gg {
 
     private var b = ""
 
-    @OptIn(ExperimentalTime::class, ExperimentalCoroutinesApi::class)
     private suspend fun refresh() = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (lastRetrieval == null || (lastRetrieval!! + 60000) < System.currentTimeMillis()) {
-                val ggjs: String =
-                    httpGetText("https://ltn.gold-usergeneratedcontent.net/gg.js")
+                val ggjs = client.getText("$protocol//$domain/gg.js")
 
                 mDefault = Regex("var o = (\\d)").find(ggjs)!!.groupValues[1].toInt()
                 val o = Regex("o = (\\d); break;").find(ggjs)!!.groupValues[1].toInt()
@@ -168,7 +155,11 @@ object gg {
     }
 }
 
-suspend fun subdomainFromURL(url: String, base: String? = null, dir: String? = null): String {
+suspend fun HitomiClient.subdomainFromURL(
+    url: String,
+    base: String? = null,
+    dir: String? = null,
+): String {
     var retval = ""
 
     if (base.isNullOrBlank()) {
@@ -196,20 +187,20 @@ suspend fun subdomainFromURL(url: String, base: String? = null, dir: String? = n
     return retval
 }
 
-suspend fun urlFromUrl(url: String, base: String? = null, dir: String? = null): String {
+suspend fun HitomiClient.urlFromUrl(url: String, base: String? = null, dir: String? = null): String {
     return url.replace(
         Regex("""//..?\.(?:gold-usergeneratedcontent\.net|hitomi\.la)/"""),
         "//${subdomainFromURL(url, base, dir)}.gold-usergeneratedcontent.net/"
     )
 }
 
-suspend fun fullPathFromHash(hash: String): String =
+suspend fun HitomiClient.fullPathFromHash(hash: String): String =
     "${gg.b()}${gg.s(hash)}/$hash"
 
 fun realFullPathFromHash(hash: String): String =
     hash.replace(Regex("""^.*(..)(.)$"""), "$2/$1/$hash")
 
-suspend fun urlFromHash(
+suspend fun HitomiClient.urlFromHash(
     galleryID: Int,
     image: GalleryFiles,
     dir: String? = null,
@@ -228,7 +219,7 @@ suspend fun urlFromHash(
     }
 }
 
-suspend fun urlFromUrlFromHash(
+suspend fun HitomiClient.urlFromUrlFromHash(
     galleryID: Int,
     image: GalleryFiles,
     dir: String? = null,
@@ -243,7 +234,11 @@ suspend fun urlFromUrlFromHash(
     else
         urlFromUrl(urlFromHash(galleryID, image, dir, ext), base, dir)
 
-suspend fun imageUrlFromImage(galleryID: Int, image: GalleryFiles, noWebp: Boolean): String {
+suspend fun HitomiClient.imageUrlFromImage(
+    galleryID: Int,
+    image: GalleryFiles,
+    noWebp: Boolean,
+): String {
     return urlFromUrlFromHash(galleryID, image, "webp")
 //    return when {
 //        noWebp ->

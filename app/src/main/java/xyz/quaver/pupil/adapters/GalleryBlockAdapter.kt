@@ -42,6 +42,7 @@ import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.getGallery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.view.ProgressCard
 import xyz.quaver.pupil.util.Preferences
@@ -156,7 +157,7 @@ class GalleryBlockAdapter(private val galleries: List<Int>) : RecyclerSwipeAdapt
 
                         CoroutineScope(Dispatchers.IO).launch {
                             val gallery = runCatching {
-                                getGallery(galleryID)
+                                hitomiClient.getGallery(galleryID)
                             }.getOrNull()
 
                             if (gallery?.groups?.isNotEmpty() != true)
@@ -228,7 +229,7 @@ class GalleryBlockAdapter(private val galleries: List<Int>) : RecyclerSwipeAdapt
                     binding.galleryblockPagecount.text = "-"
                     CoroutineScope(Dispatchers.IO).launch {
                         val pageCount = kotlin.runCatching {
-                            getGalleryInfo(galleryBlock.id).files.size
+                            hitomiClient.getGalleryInfo(galleryBlock.id).files.size
                         }.getOrNull() ?: return@launch
                         withContext(Dispatchers.Main) {
                             binding.galleryblockPagecount.text = itemView.context.getString(R.string.galleryblock_pagecount, pageCount)

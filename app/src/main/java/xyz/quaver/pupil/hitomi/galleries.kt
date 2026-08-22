@@ -34,7 +34,7 @@ data class Gallery(
     val thumbnails: List<String>
 )
 
-suspend fun getGallery(galleryID: Int) : Gallery {
+suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
     val info = getGalleryInfo(galleryID)
 
     return Gallery(
