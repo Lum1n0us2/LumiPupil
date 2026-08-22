@@ -82,6 +82,9 @@ android {
     buildFeatures {
         viewBinding = true
     }
+    lint {
+        ignoreTestSources = true
+    }
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_11.toString()
     }
