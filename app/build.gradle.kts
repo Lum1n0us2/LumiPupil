@@ -148,8 +148,6 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.network)
 
-    implementation(libs.dotsindicator)
-
     implementation(libs.pinlockview)
     implementation(libs.patternlockview)
 
@@ -161,7 +159,6 @@ dependencies {
     implementation(libs.jsoup)
 
     implementation(libs.documentfilex)
-    implementation(libs.floatingsearchview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
