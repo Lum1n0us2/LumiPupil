@@ -20,19 +20,87 @@ package xyz.quaver.pupil.ui
 
 import android.os.Bundle
 import android.view.MenuItem
+import android.view.View
+import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.preference.PreferenceFragmentCompat
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.ui.fragment.SettingsFragment
 
 class SettingsActivity : BaseActivity() {
 
+    private var systemBars = Insets.NONE
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings_activity)
+
+        // Every preference screen is swapped into the same container, so the
+        // insets are applied here rather than repeated in all four fragments.
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    f: Fragment,
+                    v: View,
+                    savedInstanceState: Bundle?,
+                ) {
+                    if (f is PreferenceFragmentCompat) insetPreferenceList(f)
+                }
+            },
+            true,
+        )
+
         supportFragmentManager
             .beginTransaction()
             .replace(R.id.settings, SettingsFragment())
             .commit()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        applyWindowInsets()
+    }
+
+    // AppCompat offsets the action bar for the status bar but leaves the strip
+    // above it transparent, so the first preference would sit on the clock.
+    private fun applyWindowInsets() {
+        val scrim = findViewById<View>(R.id.status_bar_scrim)
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
+            systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            // The insets handed to the content already include the action bar's
+            // own height, so the status bar has to be read off the window.
+            val statusBar = ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+
+            scrim.updateLayoutParams { height = statusBar }
+
+            supportFragmentManager.fragments
+                .filterIsInstance<PreferenceFragmentCompat>()
+                .forEach(::insetPreferenceList)
+
+            insets
+        }
+    }
+
+    // Padding is written straight from the last dispatch rather than through a
+    // listener on the list itself. A screen opened later is built long after
+    // the window's insets have settled, and nothing dispatches them again —
+    // not even requestApplyInsets — so a listener there would never fire.
+    private fun insetPreferenceList(fragment: PreferenceFragmentCompat) {
+        val list = fragment.listView ?: return
+
+        // clipToPadding is off so the list still scrolls under the bars; the
+        // padding is what lets the first and last preference clear them.
+        list.clipToPadding = false
+        list.updatePadding(top = systemBars.top, bottom = systemBars.bottom)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
