@@ -30,7 +30,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -220,7 +219,7 @@ class DownloadService : Service() {
 
         override fun onFailure(call: Call, e: IOException) {
             Log.d("PUPILD", "ONFAILURE ${call.request().tag()}, ${e}")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            Crashlytics.recordException(e)
 
             if (e.message?.contains("cancel", true) == false) {
                 val galleryID = (call.request().tag() as Tag).galleryID
@@ -251,7 +250,7 @@ class DownloadService : Service() {
                         startId?.let { stopSelf(it) }
                     }
                 }.onFailure {
-                    FirebaseCrashlytics.getInstance().recordException(it)
+                    Crashlytics.recordException(it)
                 }
             }
         }

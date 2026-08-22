@@ -36,8 +36,6 @@ import com.github.piasy.biv.loader.fresco.FrescoImageLoader
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
-import com.google.firebase.FirebaseApp
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.*
 import okhttp3.Dispatcher
 import okhttp3.Interceptor
@@ -163,8 +161,7 @@ class Pupil : Application() {
             else userID
         }
 
-        FirebaseApp.initializeApp(this)
-        FirebaseCrashlytics.getInstance().setUserId(userID)
+        Crashlytics.init(this, userID)
 
         val proxyInfo = getProxyInfo()
 
