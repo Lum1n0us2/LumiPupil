@@ -95,6 +95,7 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
 
 private val Blue300 = Color(0xFF64B5F6)
@@ -273,7 +274,7 @@ private fun TagSuggestionList(
 
         suggestionList = withContext(Dispatchers.IO) {
             runCatching {
-                getSuggestionsForQuery(query)
+                hitomiClient.getSuggestionsForQuery(query)
                     .map { SearchQuery.Tag(it.n.ifEmpty { null }, it.s) }
                     .filterNot { it.namespace == namespace && it.tag == tag }
             }.getOrDefault(emptyList())

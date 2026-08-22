@@ -67,6 +67,7 @@ import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.searchHistory
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.FavoriteHistorySwitch
@@ -622,7 +623,7 @@ class MainActivity :
 
                 suggestionJob = CoroutineScope(Dispatchers.IO).launch {
                     val suggestions = kotlin.runCatching {
-                        getSuggestionsForQuery(currentQuery).map { TagSuggestion(it) }
+                        hitomiClient.getSuggestionsForQuery(currentQuery).map { TagSuggestion(it) }
                             .toMutableList()
                     }.getOrElse { mutableListOf() }
 
@@ -851,7 +852,7 @@ class MainActivity :
         galleryIDs = CoroutineScope(Dispatchers.IO).async {
             when (mode) {
                 Mode.SEARCH -> {
-                    doSearch(
+                    hitomiClient.doSearch(
                         "$defaultQuery $query",
                         sortMode
                     ).asList().also {
@@ -868,7 +869,7 @@ class MainActivity :
                         }
 
                         else -> {
-                            val result = doSearch(query, SortMode.DATE_ADDED).sorted()
+                            val result = hitomiClient.doSearch(query, SortMode.DATE_ADDED).sorted()
                             histories.reversed().filter { result.binarySearch(it) >= 0 }.also {
                                 totalItems = it.size
                             }
@@ -886,7 +887,7 @@ class MainActivity :
                         }
 
                         else -> {
-                            val result = doSearch(query, SortMode.DATE_ADDED).sorted()
+                            val result = hitomiClient.doSearch(query, SortMode.DATE_ADDED).sorted()
                             downloads.reversed().filter { result.binarySearch(it) >= 0 }.also {
                                 totalItems = it.size
                             }
@@ -901,7 +902,7 @@ class MainActivity :
                         }
 
                         else -> {
-                            val result = doSearch(query, SortMode.DATE_ADDED).sorted()
+                            val result = hitomiClient.doSearch(query, SortMode.DATE_ADDED).sorted()
                             favorites.reversed().filter { result.binarySearch(it) >= 0 }.also {
                                 totalItems = it.size
                             }

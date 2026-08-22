@@ -84,6 +84,7 @@ import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 import xyz.quaver.pupil.util.DefaultQuery
@@ -277,7 +278,7 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
     // Not part of GalleryBlock, so master shows "-" until the info request lands.
     val pageCount by produceState<Int?>(null, galleryBlock.id) {
         value = withContext(Dispatchers.IO) {
-            runCatching { getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+            runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
         }
     }
 
