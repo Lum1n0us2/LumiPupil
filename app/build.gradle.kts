@@ -4,10 +4,20 @@ plugins {
     alias(libs.plugins.kotlinx.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.gms.oss.licenses)
-    alias(libs.plugins.gms.google.services)
-    alias(libs.plugins.firebase.crashlytics)
-    alias(libs.plugins.firebase.perf)
+    alias(libs.plugins.gms.google.services) apply false
+    alias(libs.plugins.firebase.crashlytics) apply false
+    alias(libs.plugins.firebase.perf) apply false
     id("kotlin-parcelize")
+}
+
+val hasGoogleServices = file("google-services.json").exists()
+
+if (hasGoogleServices) {
+    apply(plugin = libs.plugins.gms.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+    apply(plugin = libs.plugins.firebase.perf.get().pluginId)
+} else {
+    logger.lifecycle("app/google-services.json not found — Firebase plugins disabled; this build cannot report to Firebase at runtime.")
 }
 
 android {
@@ -71,6 +81,9 @@ android {
     }
     buildFeatures {
         viewBinding = true
+    }
+    lint {
+        ignoreTestSources = true
     }
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_11.toString()
