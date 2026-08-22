@@ -27,6 +27,9 @@ import xyz.quaver.pupil.util.downloader.DownloadManager
 class TransferServerService : Service() {
     private val selectorManager = SelectorManager(Dispatchers.IO)
     private var serverSocket: ServerSocket? = null
+
+    private var binding = false
+
     private val job = Job()
 
     private fun startForeground() = runCatching {
@@ -85,17 +88,19 @@ class TransferServerService : Service() {
             return START_STICKY
         }
 
-        if (serverSocket != null) {
+        if (serverSocket != null || binding) {
             return START_STICKY
         }
 
         startForeground()
 
-        val serverSocket = aSocket(selectorManager).tcp().bind(address, 12221).also {
-            this@TransferServerService.serverSocket = it
-        }
+        binding = true
 
         CoroutineScope(Dispatchers.IO + job).launch {
+            val serverSocket = aSocket(selectorManager).tcp().bind(address, 12221).also {
+                this@TransferServerService.serverSocket = it
+            }
+
             while (true) {
                 Log.d("PUPILD", "Waiting for connection")
                 val socket = serverSocket.accept()
@@ -110,6 +115,7 @@ class TransferServerService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         job.cancel()
+        binding = false
         serverSocket?.close()
     }
 
