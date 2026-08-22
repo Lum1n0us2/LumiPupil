@@ -33,7 +33,7 @@ kotlinxCoroutinesAndroid = "1.8.0"
 kotlinxCoroutinesTest = "1.6.1"
 kotlinxDatetime = "0.4.0"
 kotlinxSerializationJson = "1.5.1"
-ktorNetwork = "2.3.10"
+ktor = "2.3.10"
 library = "1.2.0"
 libraryVersion = "3.2"
 material = "1.12.0"
@@ -87,7 +87,9 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
-ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktorNetwork" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 library = { module = "com.daimajia.swipelayout:library", version.ref = "library" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
