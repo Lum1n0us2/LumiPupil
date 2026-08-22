@@ -38,10 +38,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "GOOGLE_SERVICES_JSON is unset or empty."
-            echo "The google-services plugin fails every variant without it, and"
-            echo "pull requests opened from a fork are not given repository secrets."
-            exit 1
+            echo "GOOGLE_SERVICES_JSON is unset or empty — building without Firebase."
+            echo "Pull requests opened from a fork are not given repository secrets;"
+            echo "the build skips the Firebase plugins when the file is absent."
+            exit 0
           fi
           echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
 
