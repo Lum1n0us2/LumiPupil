@@ -70,6 +70,16 @@ class ReaderActivity : BaseActivity() {
     private var galleryID = 0
     private var currentPage = 0
 
+    private var touchX = 0F
+
+    //-1 when the tap lands on the side the reading starts from
+    private val turn: Int
+        get() {
+            val layoutManager = binding.recyclerview.layoutManager as? LinearLayoutManager ?: return 1
+
+            return if (touchX < binding.recyclerview.width/2 != layoutManager.reverseLayout) -1 else 1
+        }
+
     private var isScroll = true
     private var isFullscreen = false
     set(value) {
@@ -342,10 +352,19 @@ class ReaderActivity : BaseActivity() {
                         scrollMode(false)
                         fullscreen(true)
                     } else {
-                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage, 0) //Moves to next page because currentPage is 1-based indexing
+                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage-1+turn, 0) //currentPage is 1-based indexing
                     }
                 }
             }
+
+            addOnItemTouchListener(object: RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(recyclerView: RecyclerView, event: MotionEvent): Boolean {
+                    if (event.action == MotionEvent.ACTION_DOWN)
+                        touchX = event.x
+
+                    return false
+                }
+            })
 
             addOnScrollListener(object: RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {

@@ -74,7 +74,7 @@
         <activity android:name=".ui.LockActivity" />
         <activity
             android:name=".ui.ReaderActivity"
-            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
             android:parentActivityName=".ui.MainActivity"
             android:exported="true">
             <intent-filter android:autoVerify="true">

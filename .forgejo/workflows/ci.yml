@@ -38,10 +38,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "GOOGLE_SERVICES_JSON is unset or empty."
-            echo "The google-services plugin fails every variant without it, and"
-            echo "pull requests opened from a fork are not given repository secrets."
-            exit 1
+            echo "GOOGLE_SERVICES_JSON is unset or empty — building without Firebase."
+            echo "Pull requests opened from a fork are not given repository secrets;"
+            echo "the build skips the Firebase plugins when the file is absent."
+            exit 0
           fi
           echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
 
@@ -55,11 +55,14 @@ jobs:
           sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" \
             || sdkmanager "platforms;android-$SDK"
 
-      - name: Build, test and lint
+      - name: Compile, test and lint
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+          # No assembleDebug: dexing and packaging an APK nothing installs cost
+          # over half the run. Compile, resource and manifest errors still fail
+          # here, and release.yml assembles for real.
+          ./gradlew --no-daemon testDebugUnitTest lintDebug
 
       - name: Report failing tests
         if: failure()
