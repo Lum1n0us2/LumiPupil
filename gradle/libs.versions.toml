@@ -1,6 +1,6 @@
 [versions]
-agp = "8.8.1"
-kotlin = "2.0.0"
+agp = "9.3.1"
+kotlin = "2.4.10"
 activityKtx = "1.10.0"
 androidxCollection = "1.5.0"
 androidxDatastore = "1.1.7"
@@ -17,9 +17,9 @@ documentfilex = "0.7.2"
 espressoCore = "3.6.1"
 fab = "1.6.4"
 firebaseBom = "33.9.0"
-firebaseCrashlyticsGradle = "3.0.3"
+firebaseCrashlyticsGradle = "3.0.8"
 fragmentKtx = "1.8.5"
-googleServices = "4.4.2"
+googleServices = "4.5.0"
 gradle = "8.8.0"
 gridlayout = "1.0.0"
 imagepipelineOkhttp3 = "2.6.0"
@@ -38,9 +38,9 @@ library = "1.2.0"
 libraryVersion = "3.2"
 material = "1.12.0"
 okhttp = "4.12.0"
-ossLicensesPlugin = "0.10.6"
+ossLicensesPlugin = "0.13.0"
 patternlockview = "a90b0d4bf0"
-perfPlugin = "1.4.2"
+perfPlugin = "2.0.2"
 playServicesMlkitFaceDetection = "17.1.0"
 playServicesOssLicenses = "17.1.0"
 preferenceKtx = "1.2.1"
@@ -120,7 +120,6 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinx-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 gms-oss-licenses = { id = "com.google.android.gms.oss-licenses-plugin", version.ref = "ossLicensesPlugin" }
