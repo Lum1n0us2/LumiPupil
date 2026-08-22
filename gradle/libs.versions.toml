@@ -17,7 +17,6 @@ espressoCore = "3.6.1"
 fab = "1.6.4"
 firebaseBom = "33.9.0"
 firebaseCrashlyticsGradle = "3.0.3"
-floatingsearchview = "1.1.7"
 fragmentKtx = "1.8.5"
 googleServices = "4.4.2"
 gradle = "8.8.0"
@@ -48,7 +47,6 @@ recyclerview = "1.4.0"
 rules = "1.6.1"
 runner = "1.6.2"
 skyfishjyLibrary = "1.0.1"
-dotsindicator = "5.1.0"
 workRuntimeKtx = "2.10.0"
 
 [libraries]
@@ -69,7 +67,6 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-crashlytics-gradle = { module = "com.google.firebase:firebase-crashlytics-gradle", version.ref = "firebaseCrashlyticsGradle" }
 firebase-crashlytics-ktx = { module = "com.google.firebase:firebase-crashlytics-ktx" }
 firebase-perf-ktx = { module = "com.google.firebase:firebase-perf-ktx" }
-floatingsearchview = { module = "xyz.quaver:floatingsearchview", version.ref = "floatingsearchview" }
 fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
 frescoimageloader = { module = "com.github.piasy:FrescoImageLoader", version.ref = "bigimageviewer" }
 frescoimageviewfactory = { module = "com.github.piasy:FrescoImageViewFactory", version.ref = "bigimageviewer" }
@@ -103,7 +100,6 @@ recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "r
 ripplebackground-library = { module = "com.skyfishjy.ripplebackground:library", version.ref = "skyfishjyLibrary" }
 rules = { module = "androidx.test:rules", version.ref = "rules" }
 runner = { module = "androidx.test:runner", version.ref = "runner" }
-dotsindicator = { module = "com.tbuonomo:dotsindicator", version.ref = "dotsindicator" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workRuntimeKtx" }
 recyclerview-fastscroller = { module = "com.quiph.ui:recyclerviewfastscroller", version = "1.0.0" }
 pinlockview = { module = "com.github.aritraroy:pinlockview", version = "2.1.0" }

@@ -71,9 +71,9 @@ private val RippleGive = 4.dp
 private const val PageTurnAnimDuration = 500
 
 /**
- * Compose port of [xyz.quaver.pupil.ui.view.MainView]: overscrolling past either
- * end of [content] drags it aside to reveal a "move to page N" label, ripples
- * once the pull is far enough to commit, and turns the page on release.
+ * Overscrolling past either end of [content] drags it aside to reveal a
+ * "move to page N" label, ripples once the pull is far enough to commit, and
+ * turns the page on release.
  */
 @Composable
 fun PageTurnBox(

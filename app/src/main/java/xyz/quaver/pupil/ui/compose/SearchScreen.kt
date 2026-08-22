@@ -262,8 +262,7 @@ private fun rememberLanguageNames(): Map<String, String> {
 }
 
 /**
- * Ported from `galleryblock_item.xml` / [xyz.quaver.pupil.adapters.GalleryBlockAdapter]:
- * a 150dp thumbnail stretched to the height of the detail column, then a divider
+ * A 150dp thumbnail stretched to the height of the detail column, then a divider
  * and a footer holding the gallery ID, page count and favourite toggle.
  */
 @OptIn(ExperimentalLayoutApi::class)

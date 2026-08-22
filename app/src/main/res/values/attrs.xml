@@ -18,10 +18,6 @@
   -->
 
 <resources>
-    <declare-styleable name="TagChipGroup">
-        <attr name="maxTag" format="integer"/>
-    </declare-styleable>
-
     <declare-styleable name="RippleCircleStatus">
         <attr name="half" format="enum">
             <enum name="top" value="1"/>
