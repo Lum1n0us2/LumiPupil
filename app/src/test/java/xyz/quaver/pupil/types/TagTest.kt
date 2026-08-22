@@ -16,6 +16,25 @@ class TagTest {
     }
 
     @Test
+    fun `spells out the implicit tag namespace`() {
+        assertEquals(Tag("tag", "guro", false), Tag.parseNamespaced("guro"))
+    }
+
+    @Test
+    fun `leaves an explicit namespace alone`() {
+        assertEquals(Tag("female", "guro", false), Tag.parseNamespaced("female:guro"))
+    }
+
+    @Test
+    fun `keeps the minus while spelling out the namespace`() {
+        val tag = Tag.parseNamespaced("-guro")
+
+        assertEquals("tag", tag.area)
+        assertEquals("guro", tag.tag)
+        assertEquals(true, tag.isNegative)
+    }
+
+    @Test
     fun `parses a namespaced negative`() {
         val tag = Tag.parse("-female:guro")
 

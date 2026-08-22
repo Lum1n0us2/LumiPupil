@@ -351,7 +351,7 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
                     // Favourites first, then female / male / everything else.
                     val tags = remember(galleryBlock.id) {
                         galleryBlock.relatedTags.sortedBy { tag ->
-                            val parsed = Tag.parse(tag)
+                            val parsed = Tag.parseNamespaced(tag)
 
                             when {
                                 favoriteTags.contains(parsed) -> -1
@@ -372,10 +372,10 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
                         val shown = if (expanded) tags else tags.take(MAX_CHIPS)
 
                         shown.forEach { tag ->
-                            // Disabled so the tap falls through to the card.
-                            TagChip(
+                            // Disabled so the tap falls through to the card;
+                            // only the star swallows it.
+                            FavoritableTagChip(
                                 tag = tag,
-                                isFavorite = favoriteTags.contains(Tag.parse(tag)),
                                 enabled = false,
                                 content = { _, label ->
                                     Text((translations[label] ?: label).wordCapitalize())
