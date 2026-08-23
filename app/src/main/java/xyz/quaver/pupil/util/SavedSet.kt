@@ -18,7 +18,6 @@
 
 package xyz.quaver.pupil.util
 
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -49,7 +48,7 @@ class SavedSet <T: Any> (private val file: File, private val any: T, private val
         }.onSuccess {
             set.addAll(it)
         }.onFailure {
-            FirebaseCrashlytics.getInstance().recordException(it)
+            Crashlytics.recordException(it)
         }
     }
 

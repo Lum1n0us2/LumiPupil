@@ -29,7 +29,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -119,7 +118,7 @@ suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
                     hitomiClient.imageUrlFromImage(galleryID, it, false)
                 }
                 .onFailure {
-                    FirebaseCrashlytics.getInstance().recordException(it)
+                    Crashlytics.recordException(it)
                 }
                 .getOrDefault("https://a/")
             )
