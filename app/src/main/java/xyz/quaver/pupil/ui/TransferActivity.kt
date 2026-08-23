@@ -19,12 +19,17 @@ import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
 import android.os.Bundle
 import android.os.IBinder
+import android.view.View
 import android.util.Log
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
@@ -156,9 +161,33 @@ class TransferActivity : AppCompatActivity(R.layout.transfer_activity) {
     }
 
     @SuppressLint("SourceLockedOrientationActivity")
+    // This screen hides the action bar, so the top inset is the status bar on
+    // its own. None of the six steps scroll, and they all swap into the one
+    // container, so padding it holds every one of them inside the bars — the
+    // receive-data card otherwise ran off the bottom edge under the gesture bar.
+    private fun applyWindowInsets() {
+        val container = findViewById<View>(R.id.fragment_container_view)
+
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            view.updatePadding(
+                left = bars.left,
+                top = bars.top,
+                right = bars.right,
+                bottom = bars.bottom,
+            )
+
+            insets
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
+
+        applyWindowInsets()
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
         manager = getSystemService(WIFI_P2P_SERVICE) as WifiP2pManager
