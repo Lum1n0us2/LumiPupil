@@ -270,9 +270,7 @@ private fun rememberLanguageNames(): Map<String, String> {
 private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
     val languageNames = rememberLanguageNames()
 
-    var isFavorite by remember(galleryBlock.id) {
-        mutableStateOf(favorites.contains(galleryBlock.id))
-    }
+    val isFavorite = favorites.contains(galleryBlock.id)
 
     // Not part of GalleryBlock, so master shows "-" until the info request lands.
     val pageCount by produceState<Int?>(null, galleryBlock.id) {
@@ -419,12 +417,7 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(32.dp)
-                    .clickable {
-                        if (isFavorite) favorites.remove(galleryBlock.id)
-                        else favorites.add(galleryBlock.id)
-
-                        isFavorite = !isFavorite
-                    },
+                    .clickable { favorites.toggle(galleryBlock.id) },
             )
         }
     }
