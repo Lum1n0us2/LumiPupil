@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
-import xyz.quaver.pupil.client
+import xyz.quaver.pupil.okHttpClient
 import java.util.Locale
 
 private val filesURL = "https://codeberg.org/api/v1/repos/pupil/Pupil/git/trees/tags"
@@ -41,7 +41,7 @@ var translations: Map<String, String> = run {
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
     translations = emptyMap()
     kotlin.runCatching {
-        val body = client.newCall(
+        val body = okHttpClient.newCall(
             Request.Builder()
                 .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
                 .header("User-Agent", "Pupil")
@@ -62,7 +62,7 @@ fun getAvailableLanguages(): List<String> {
 
     Log.i("PUPILD", "INIT")
 
-    val body = client.newCall(
+    val body = okHttpClient.newCall(
         Request.Builder()
             .url(filesURL)
             .header("User-Agent", "Pupil")

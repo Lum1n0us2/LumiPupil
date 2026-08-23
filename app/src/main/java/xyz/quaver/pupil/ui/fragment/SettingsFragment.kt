@@ -34,9 +34,8 @@ import okhttp3.Dispatcher
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.client
 import xyz.quaver.pupil.clientBuilder
-import xyz.quaver.pupil.clientHolder
+import xyz.quaver.pupil.resetClient
 import xyz.quaver.pupil.types.SendLogException
 import xyz.quaver.pupil.ui.LockActivity
 import xyz.quaver.pupil.ui.SettingsActivity
@@ -179,8 +178,7 @@ class SettingsFragment :
                     else
                         clientBuilder.dispatcher((Dispatcher(Executors.newFixedThreadPool(newValue))))
 
-                    clientHolder = null
-                    client
+                    resetClient()
                 }
                 else -> return
             }
