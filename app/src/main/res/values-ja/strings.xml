@@ -217,4 +217,6 @@
     <string name="search_required_tags_remove">必須タグを解除</string>
     <string name="tag_add_favorite">お気に入りのタグに追加</string>
     <string name="tag_remove_favorite">お気に入りのタグから削除</string>
+    <string name="gallery_open">ビューアで開く</string>
+    <string name="gallery_close">閉じる</string>
 </resources>
