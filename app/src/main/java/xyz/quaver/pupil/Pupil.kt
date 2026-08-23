@@ -37,6 +37,7 @@ import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
 import kotlinx.coroutines.*
+import kotlinx.serialization.builtins.serializer
 import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -62,10 +63,16 @@ typealias PupilInterceptor = (Interceptor.Chain) -> Response
 
 lateinit var histories: SavedSet<Int>
     private set
-lateinit var favorites: SavedSet<Int>
-    private set
-lateinit var favoriteTags: SavedSet<Tag>
-    private set
+val favorites = FavoriteStore(
+    fileName = "favorites.json",
+    legacyFileName = "favorites.json",
+    elementSerializer = Int.serializer(),
+)
+val favoriteTags = FavoriteStore(
+    fileName = "favorite_tags.json",
+    legacyFileName = "favorites_tags.json",
+    elementSerializer = Tag.serializer(),
+)
 lateinit var searchHistory: SavedSet<String>
     private set
 
@@ -213,13 +220,12 @@ class Pupil : Application() {
         }
 
         histories = SavedSet(File(ContextCompat.getDataDir(this), "histories.json"), 0)
-        favorites = SavedSet(File(ContextCompat.getDataDir(this), "favorites.json"), 0)
-        favoriteTags = SavedSet(File(ContextCompat.getDataDir(this), "favorites_tags.json"), Tag.parse(""))
         searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
 
-        favoriteTags.filter { it.tag.contains('_') }.forEach {
-            favoriteTags.remove(it)
-        }
+        favorites.init(this)
+        favoriteTags.init(this)
+
+        favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 
         /*
         if (BuildConfig.DEBUG)

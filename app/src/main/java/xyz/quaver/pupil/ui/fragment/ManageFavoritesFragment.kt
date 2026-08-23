@@ -30,7 +30,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.preference.Preference
@@ -43,6 +42,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.*
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.readText
@@ -94,20 +94,9 @@ class ManageFavoritesFragment : PreferenceFragmentCompat() {
         val context = context ?: return
 
         findPreference<Preference>("backup")?.setOnPreferenceClickListener {
-            val favorites = runCatching {
-                Json.parseToJsonElement(File(ContextCompat.getDataDir(context), "favorites.json").readText())
-            }.getOrNull()
-            val favoriteTags = kotlin.runCatching {
-                Json.parseToJsonElement(File(ContextCompat.getDataDir(context), "favorites_tags.json").readText())
-            }.getOrNull()
-
             val favoriteJson = buildJsonObject {
-                favorites?.let {
-                    put("favorites", it)
-                }
-                favoriteTags?.let {
-                    put("favorite_tags", it)
-                }
+                put("favorites", Json.encodeToJsonElement(favorites.items))
+                put("favorite_tags", Json.encodeToJsonElement(favoriteTags.items))
             }
 
             val backupFile = File(context.filesDir, "pupil-backup.json").also {
