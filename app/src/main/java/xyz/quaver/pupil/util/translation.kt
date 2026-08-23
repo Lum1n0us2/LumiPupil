@@ -41,14 +41,19 @@ var translations: Map<String, String> = run {
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
     translations = emptyMap()
     kotlin.runCatching {
-        translations = Json.decodeFromString<Map<String, String>>(
-            client.newCall(
-                Request.Builder()
-                    .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
-                    .header("User-Agent", "Pupil")
-                    .build()
-            ).execute().also { if (it.code != 200) return@launch }.body?.use { it.string() }
-                ?: return@launch).filterValues { it.isNotEmpty() }
+        val body = client.newCall(
+            Request.Builder()
+                .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
+                .header("User-Agent", "Pupil")
+                .build()
+        ).execute().use { response ->
+            if (response.code != 200) return@launch
+
+            response.body?.string()
+        } ?: return@launch
+
+        translations = Json.decodeFromString<Map<String, String>>(body)
+            .filterValues { it.isNotEmpty() }
     }
 }
 
@@ -57,21 +62,21 @@ fun getAvailableLanguages(): List<String> {
 
     Log.i("PUPILD", "INIT")
 
-    val response = client.newCall(
+    val body = client.newCall(
         Request.Builder()
             .url(filesURL)
             .header("User-Agent", "Pupil")
             .build()
-    ).execute()
+    ).execute().use { response ->
+        Log.i("PUPILD", "GOT RESPONSE")
 
-    Log.i("PUPILD", "GOT RESPONSE")
+        if (response.code != 200) {
+            Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code}")
+            return emptyList()
+        }
 
-    if (response.code != 200) {
-        Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code}")
-        return emptyList()
-    }
-
-    val body = response.body?.use { it.string() } ?: return emptyList()
+        response.body?.string()
+    } ?: return emptyList()
 
     val json = Json.parseToJsonElement(body)
 
