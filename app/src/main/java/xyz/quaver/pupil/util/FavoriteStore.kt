@@ -30,7 +30,6 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,7 +71,7 @@ class FavoriteStore<T : Any>(
         store = DataStoreFactory.create(
             serializer = JsonListSerializer(serializer),
             corruptionHandler = ReplaceFileCorruptionHandler {
-                FirebaseCrashlytics.getInstance().recordException(it)
+                Crashlytics.recordException(it)
                 emptyList()
             },
             migrations = listOf(

@@ -254,4 +254,6 @@
     <string name="search_required_tags_title">必要標籤</string>
     <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
     <string name="search_required_tags_remove">移除必要標籤</string>
+    <string name="tag_add_favorite">加入收藏的標籤</string>
+    <string name="tag_remove_favorite">從收藏的標籤移除</string>
 </resources>

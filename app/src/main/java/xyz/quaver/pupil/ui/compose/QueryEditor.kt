@@ -93,6 +93,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -258,15 +259,14 @@ private fun TagSuggestionList(
     tag: String,
     onPick: (SearchQuery.Tag) -> Unit,
 ) {
+    val showFavorites = namespace == null && tag.isBlank()
+
     var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
 
-        if (tag.isBlank() && namespace == null) {
-            suggestionList = emptyList()
-            return@LaunchedEffect
-        }
+        if (showFavorites) return@LaunchedEffect
 
         delay(200) // debounce keystrokes
 
@@ -281,7 +281,12 @@ private fun TagSuggestionList(
         }
     }
 
-    when (val snapshot = suggestionList) {
+    val suggestions = if (showFavorites)
+        favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
+    else
+        suggestionList
+
+    when (suggestions) {
         null -> Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -291,12 +296,15 @@ private fun TagSuggestionList(
             Text(stringResource(R.string.reader_loading))
         }
 
-        else -> if (snapshot.isNotEmpty()) Column(
+        else -> if (suggestions.isNotEmpty()) Column(
             modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            snapshot.forEach { suggestion ->
-                TagChip(tag = suggestion.toString(), onClick = { onPick(suggestion) })
+            suggestions.forEach { suggestion ->
+                FavoritableTagChip(
+                    tag = suggestion.toString(),
+                    onClick = { onPick(suggestion) },
+                )
             }
         }
     }
