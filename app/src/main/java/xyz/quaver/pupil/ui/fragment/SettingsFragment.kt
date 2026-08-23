@@ -40,7 +40,6 @@ import xyz.quaver.pupil.clientHolder
 import xyz.quaver.pupil.types.SendLogException
 import xyz.quaver.pupil.ui.LockActivity
 import xyz.quaver.pupil.ui.SettingsActivity
-import xyz.quaver.pupil.ui.TransferActivity
 import xyz.quaver.pupil.ui.dialog.*
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -113,9 +112,6 @@ class SettingsFragment :
                         ClipData.newPlainText("user_id", Preferences.get<String>("user_id"))
                     )
                     Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
-                }
-                "transfer_data" -> {
-                    activity?.startActivity(Intent(activity, TransferActivity::class.java))
                 }
                 else -> return false
             }
@@ -303,9 +299,6 @@ class SettingsFragment :
                                 context.startActivity(Intent(context, OssLicensesMenuActivity::class.java))
                                 true
                             }
-                        }
-                        "transfer_data" -> {
-                            onPreferenceClickListener = this@SettingsFragment
                         }
                     }
 

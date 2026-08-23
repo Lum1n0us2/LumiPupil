@@ -13,8 +13,6 @@
     <string name="channel_downloader_description">ダウンローダの状態を表示</string>
     <string name="channel_update">アップデート</string>
     <string name="channel_update_description">アップデートの進行状況を表示</string>
-    <string name="channel_transfer">転送</string>
-    <string name="channel_transfer_description">他の機器へのデータ転送の進行状況を表示</string>
 
     <string name="unable_to_connect">hitomi.laに接続できません</string>
     <string name="lock_corrupted">ロックファイルが破損されています。Pupilを再インストールしてください。</string>
@@ -135,7 +133,6 @@
     <string name="settings_nomedia_title">画像を隠す</string>
     <string name="settings_low_quality">低解像度の画像</string>
     <string name="settings_low_quality_summary">読込速度とデータ使用料を改善するため低解像度の画像を読み込む</string>
-    <string name="settings_transfer_data">他の機器にデータを転送</string>
 
     <string name="settings_app_lock">アプリをロック</string>
     <string name="settings_app_lock_type">アップをロックする方法</string>

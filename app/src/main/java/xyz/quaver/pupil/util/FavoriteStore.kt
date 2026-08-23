@@ -48,7 +48,7 @@ import java.io.OutputStream
  * into snapshot state so Compose recomposes on every change.
  *
  * Writes are atomic and leave the caller's thread; reads never do, because the
- * reader and the transfer service both want an answer the moment they start.
+ * reader wants an answer the moment it starts.
  * DataStore stays the source of truth -- every write goes to it and comes back
  * through [items].
  */
