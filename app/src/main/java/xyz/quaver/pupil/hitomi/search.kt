@@ -16,15 +16,12 @@
 
 package xyz.quaver.pupil.hitomi
 
-import kotlinx.serialization.json.jsonArray
-import okhttp3.Request
-import xyz.quaver.pupil.client
-import xyz.quaver.pupil.util.content
-import java.net.URL
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.jsonArray
+import xyz.quaver.pupil.util.content
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import kotlin.math.min
 
@@ -85,19 +82,14 @@ const val max_node_size = 464
 const val B = 16
 const val compressed_nozomi_prefix = "n"
 
-private class IndexVersion(private val name: String) {
+internal class IndexVersion(private val client: HitomiClient, private val name: String) {
     private val mutex = Mutex()
     private var value: String? = null
 
     suspend fun get(): String =
-        value ?: mutex.withLock { value ?: getIndexVersion(name).also { value = it } }
+        value ?: mutex.withLock { value ?: client.getIndexVersion(name).also { value = it } }
 }
 
-private val tagIndexVersionHolder = IndexVersion("tagindex")
-private val galleriesIndexVersionHolder = IndexVersion("galleriesindex")
-
-suspend fun tagIndexVersion(): String = tagIndexVersionHolder.get()
-suspend fun galleriesIndexVersion(): String = galleriesIndexVersionHolder.get()
 val tagIndexDomain = "tagindex.hitomi.la"
 
 fun sha256(data: ByteArray): ByteArray {
@@ -113,11 +105,11 @@ fun sanitize(input: String): String {
     return input.replace(Regex("[/#]"), "")
 }
 
-suspend fun getIndexVersion(name: String) =
-    httpGetText("$protocol//$domain/$name/version?_=${System.currentTimeMillis()}")
+suspend fun HitomiClient.getIndexVersion(name: String) =
+    getText("$protocol//$domain/$name/version?_=${System.currentTimeMillis()}")
 
 //search.js
-suspend fun getGalleryIDsForQuery(query: String, sortMode: SortMode): IntArray {
+suspend fun HitomiClient.getGalleryIDsForQuery(query: String, sortMode: SortMode): IntArray {
     val sanitizedQuery = query.replace("_", " ")
 
     val args = SearchArgs.fromQuery(sanitizedQuery)
@@ -147,7 +139,7 @@ fun encodeSearchQueryForUrl(s: Char) =
         else -> s.toString()
     }
 
-suspend fun getSuggestionsForQuery(query: String): List<Suggestion> {
+suspend fun HitomiClient.getSuggestionsForQuery(query: String): List<Suggestion> {
     query.replace('_', ' ').let {
         var field = "global"
         var term = it
@@ -162,7 +154,7 @@ suspend fun getSuggestionsForQuery(query: String): List<Suggestion> {
         val url =
             "https://$tagIndexDomain/$field${if (chars.isNotEmpty()) "/${chars.joinToString("/")}" else ""}.json"
 
-        val suggestions = json.parseToJsonElement(httpGetText(url))
+        val suggestions = json.parseToJsonElement(getText(url))
 
         return buildList {
             suggestions.jsonArray.forEach { suggestionRaw ->
@@ -194,8 +186,8 @@ suspend fun getSuggestionsForQuery(query: String): List<Suggestion> {
 
 data class Suggestion(val s: String, val t: Int, val u: String, val n: String)
 
-suspend fun getSuggestionsFromData(field: String, data: Pair<Long, Int>): List<Suggestion> {
-    val url = "$protocol//$domain/$index_dir/$field.${tagIndexVersion()}.data"
+suspend fun HitomiClient.getSuggestionsFromData(field: String, data: Pair<Long, Int>): List<Suggestion> {
+    val url = "$protocol//$domain/$index_dir/$field.${tagIndexVersion.get()}.data"
     val (offset, length) = data
     if (length > 10000 || length <= 0)
         throw Exception("length $length is too long")
@@ -250,10 +242,10 @@ fun nozomiAddressFromArgs(args: SearchArgs, sortMode: SortMode) = when {
     else -> "$protocol//$domain/$compressed_nozomi_prefix/${args.area}/${args.tag}-${args.language}$nozomiextension"
 }
 
-suspend fun getGalleryIDsFromNozomi(args: SearchArgs, sortMode: SortMode): IntArray {
+suspend fun HitomiClient.getGalleryIDsFromNozomi(args: SearchArgs, sortMode: SortMode): IntArray {
     val nozomiAddress = nozomiAddressFromArgs(args, sortMode)
 
-    val bytes = httpGetBytes(nozomiAddress)
+    val bytes = getBytes(nozomiAddress)
 
     val arrayBuffer = ByteBuffer
         .wrap(bytes)
@@ -262,8 +254,8 @@ suspend fun getGalleryIDsFromNozomi(args: SearchArgs, sortMode: SortMode): IntAr
     return IntArray(bytes.size / Int.SIZE_BYTES) { arrayBuffer.int }
 }
 
-suspend fun getGalleryIDsFromData(data: Pair<Long, Int>): IntArray {
-    val url = "$protocol//$domain/$galleries_index_dir/galleries.${galleriesIndexVersion()}.data"
+suspend fun HitomiClient.getGalleryIDsFromData(data: Pair<Long, Int>): IntArray {
+    val url = "$protocol//$domain/$galleries_index_dir/galleries.${galleriesIndexVersion.get()}.data"
     val (offset, length) = data
     if (length > 100000000 || length <= 0)
         throw Exception("length $length is too long")
@@ -286,13 +278,13 @@ suspend fun getGalleryIDsFromData(data: Pair<Long, Int>): IntArray {
     return IntArray(numberOfGalleryIDs) { buffer.int }
 }
 
-suspend fun getNodeAtAddress(field: String, address: Long): Node {
+suspend fun HitomiClient.getNodeAtAddress(field: String, address: Long): Node {
     val url =
         when (field) {
-            "galleries" -> "$protocol//$domain/$galleries_index_dir/galleries.${galleriesIndexVersion()}.index"
-            "languages" -> "$protocol//$domain/$galleries_index_dir/languages.${galleriesIndexVersion()}.index"
-            "nozomiurl" -> "$protocol//$domain/$galleries_index_dir/nozomiurl.${galleriesIndexVersion()}.index"
-            else -> "$protocol//$domain/$index_dir/$field.${tagIndexVersion()}.index"
+            "galleries" -> "$protocol//$domain/$galleries_index_dir/galleries.${galleriesIndexVersion.get()}.index"
+            "languages" -> "$protocol//$domain/$galleries_index_dir/languages.${galleriesIndexVersion.get()}.index"
+            "nozomiurl" -> "$protocol//$domain/$galleries_index_dir/nozomiurl.${galleriesIndexVersion.get()}.index"
+            else -> "$protocol//$domain/$index_dir/$field.${tagIndexVersion.get()}.index"
         }
 
     val nodedata = getURLAtRange(url, address.until(address + max_node_size))
@@ -300,8 +292,8 @@ suspend fun getNodeAtAddress(field: String, address: Long): Node {
     return decodeNode(nodedata)
 }
 
-suspend fun getURLAtRange(url: String, range: LongRange): ByteArray =
-    httpGetRange(url, range)
+suspend fun HitomiClient.getURLAtRange(url: String, range: LongRange): ByteArray =
+    getBytes(url, range)
 
 @OptIn(ExperimentalUnsignedTypes::class)
 data class Node(
@@ -353,7 +345,7 @@ fun decodeNode(data: ByteArray): Node {
 }
 
 @OptIn(ExperimentalUnsignedTypes::class)
-suspend fun bSearch(field: String, key: UByteArray, node: Node): Pair<Long, Int>? {
+suspend fun HitomiClient.bSearch(field: String, key: UByteArray, node: Node): Pair<Long, Int>? {
     fun compareArrayBuffers(dv1: UByteArray, dv2: UByteArray): Int {
         val top = min(dv1.size, dv2.size)
 

@@ -59,6 +59,7 @@ fun PupilApp(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     onGalleryClick: (Int) -> Unit = {},
+    onSettingsClick: () -> Unit = {},
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -71,6 +72,11 @@ fun PupilApp(
                     NavigationBarItem(
                         selected = currentRoute == destination.route,
                         onClick = {
+                            if (destination == Destination.Settings) {
+                                onSettingsClick()
+                                return@NavigationBarItem
+                            }
+
                             if (currentRoute == destination.route) return@NavigationBarItem
 
                             navController.navigate(destination.route) {
@@ -106,11 +112,13 @@ fun PupilApp(
             }
 
             // Not ported yet -- each renders the shared placeholder.
-            Destination.entries.filter { it != Destination.Home }.forEach { destination ->
-                composable(destination.route) {
-                    NotImplementedScreen(label = stringResource(destination.labelRes))
+            Destination.entries
+                .filter { it != Destination.Home && it != Destination.Settings }
+                .forEach { destination ->
+                    composable(destination.route) {
+                        NotImplementedScreen(label = stringResource(destination.labelRes))
+                    }
                 }
-            }
         }
     }
 }

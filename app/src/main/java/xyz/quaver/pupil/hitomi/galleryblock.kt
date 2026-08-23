@@ -16,29 +16,24 @@
 
 package xyz.quaver.pupil.hitomi
 
-import kotlinx.serialization.Serializable
-import org.jsoup.Jsoup
-import io.ktor.client.request.get
-import io.ktor.client.request.header
 import io.ktor.client.call.body
-import java.net.URLDecoder
+import kotlinx.serialization.Serializable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.io.readText
 
 //galleryblock.js
-suspend fun fetchNozomi(area: String? = null, tag: String = "index", language: String = "all", start: Int = -1, count: Int = -1) : Pair<List<Int>, Int> {
+suspend fun HitomiClient.fetchNozomi(area: String? = null, tag: String = "index", language: String = "all", start: Int = -1, count: Int = -1) : Pair<List<Int>, Int> {
     val url = when(area) {
         null -> "$protocol//$domain/$tag-$language$nozomiextension"
         else -> "$protocol//$domain/$area/$tag-$language$nozomiextension"
     }
 
-    val response = if (start != -1 && count != -1)
-        hitomiClient.get(url) {
-            header("Range", "bytes=${start * 4}-${(start + count) * 4 - 1}")
-        }
+    val range = if (start != -1 && count != -1)
+        (start.toLong() * 4)..((start + count).toLong() * 4 - 1)
     else
-        hitomiClient.get(url)
+        null
+
+    val response = get(url, range)
 
     val totalItems = response.headers["Content-Range"]
         ?.replace(Regex("^[Bb]ytes \\d+-\\d+/"), "")?.toInt()?.div(4) ?: 0
@@ -69,7 +64,7 @@ data class GalleryBlock(
     val groups: List<String> = emptyList()
 )
 
-suspend fun getGalleryBlock(galleryID: Int) : GalleryBlock {
+suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
     val info = getGalleryInfo(galleryID)
 
     return GalleryBlock(

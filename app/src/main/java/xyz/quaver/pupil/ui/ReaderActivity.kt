@@ -42,7 +42,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.vectordrawable.graphics.drawable.Animatable2Compat
 import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import com.google.android.material.snackbar.Snackbar
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.mlkit.vision.face.Face
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +54,7 @@ import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.camera
 import xyz.quaver.pupil.util.checkNotificationEnabled
@@ -69,6 +69,16 @@ class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
     private var currentPage = 0
+
+    private var touchX = 0F
+
+    //-1 when the tap lands on the side the reading starts from
+    private val turn: Int
+        get() {
+            val layoutManager = binding.recyclerview.layoutManager as? LinearLayoutManager ?: return 1
+
+            return if (touchX < binding.recyclerview.width/2 != layoutManager.reverseLayout) -1 else 1
+        }
 
     private var isScroll = true
     private var isFullscreen = false
@@ -136,7 +146,7 @@ class ReaderActivity : BaseActivity() {
 
         handleIntent(intent)
         cache = Cache.getInstance(this, galleryID)
-        FirebaseCrashlytics.getInstance().setCustomKey("GalleryID", galleryID)
+        Crashlytics.setCustomKey("GalleryID", galleryID)
 
         if (galleryID == 0) {
             onBackPressed()
@@ -342,10 +352,19 @@ class ReaderActivity : BaseActivity() {
                         scrollMode(false)
                         fullscreen(true)
                     } else {
-                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage, 0) //Moves to next page because currentPage is 1-based indexing
+                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage-1+turn, 0) //currentPage is 1-based indexing
                     }
                 }
             }
+
+            addOnItemTouchListener(object: RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(recyclerView: RecyclerView, event: MotionEvent): Boolean {
+                    if (event.action == MotionEvent.ACTION_DOWN)
+                        touchX = event.x
+
+                    return false
+                }
+            })
 
             addOnScrollListener(object: RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {

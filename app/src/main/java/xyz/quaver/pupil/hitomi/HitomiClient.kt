@@ -17,43 +17,49 @@
 package xyz.quaver.pupil.hitomi
 
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.cache.storage.FileStorage
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import xyz.quaver.pupil.Pupil
 import xyz.quaver.pupil.client
 import java.io.File
 import java.io.IOException
 
-val hitomiClient: HttpClient by lazy {
-    HttpClient(OkHttp) {
-        engine { preconfigured = client }
+class HitomiClient(private val http: HttpClient) {
+    internal val gg = Gg(this)
+    internal val tagIndexVersion = IndexVersion(this, index_dir)
+    internal val galleriesIndexVersion = IndexVersion(this, galleries_index_dir)
 
-        expectSuccess = false
-
-        install(HttpCache) {
-            publicStorage(FileStorage(File(Pupil.instance.cacheDir, "hitomi-http")))
+    internal suspend fun get(url: String, range: LongRange? = null): HttpResponse =
+        http.get(url) {
+            range?.let { header(HttpHeaders.Range, "bytes=${it.first}-${it.last}") }
+        }.also {
+            if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
         }
-    }
+
+    internal suspend fun getText(url: String): String = get(url).bodyAsText()
+
+    internal suspend fun getBytes(url: String, range: LongRange? = null): ByteArray =
+        get(url, range).body()
 }
 
-private suspend fun request(url: String, range: LongRange? = null): HttpResponse =
-    hitomiClient.get(url) {
-        range?.let { header("Range", "bytes=${it.first}-${it.last}") }
-    }
+val hitomiClient: HitomiClient by lazy {
+    HitomiClient(
+        HttpClient(OkHttp) {
+            engine { preconfigured = client }
 
-private fun HttpResponse.orThrow(): HttpResponse =
-    also { if (!status.isSuccess()) throw IOException("CODE ${status.value}") }
+            expectSuccess = false
 
-suspend fun httpGetText(url: String): String = request(url).orThrow().bodyAsText()
-
-suspend fun httpGetBytes(url: String): ByteArray = request(url).orThrow().body<ByteArray>()
-
-suspend fun httpGetRange(url: String, range: LongRange): ByteArray =
-    request(url, range).orThrow().body<ByteArray>()
+            install(HttpCache) {
+                publicStorage(FileStorage(File(Pupil.instance.cacheDir, "hitomi-http")))
+            }
+        }
+    )
+}

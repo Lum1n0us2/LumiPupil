@@ -29,13 +29,13 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.GalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import java.util.*
 import kotlin.collections.ArrayList
@@ -115,10 +115,10 @@ suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
         Request.Builder()
             .url(
                 runCatching {
-                    imageUrlFromImage(galleryID, it, false)
+                    hitomiClient.imageUrlFromImage(galleryID, it, false)
                 }
                 .onFailure {
-                    FirebaseCrashlytics.getInstance().recordException(it)
+                    Crashlytics.recordException(it)
                 }
                 .getOrDefault("https://a/")
             )
@@ -160,7 +160,7 @@ operator fun JsonElement.get(tag: String) =
     this.jsonObject[tag]
 
 fun JsonElement.getOrNull(tag: String) = kotlin.runCatching {
-    this.jsonObject.getOrDefault(tag, null)
+    this.jsonObject[tag]
 }.getOrNull()
 
 val JsonElement.content

@@ -102,7 +102,7 @@ enum class HitomiSearchBarState {
     NORMAL,
     SEARCH,
 
-    BANNED_TAGS,
+    FILTERS,
 }
 
 private val iconMap: Map<String, ImageVector> = mapOf(
@@ -336,7 +336,7 @@ fun HitomiSearchBar(
 
     BackHandler(isFocused) {
         onStateChange(
-            if (state == HitomiSearchBarState.BANNED_TAGS) HitomiSearchBarState.SEARCH
+            if (state == HitomiSearchBarState.FILTERS) HitomiSearchBarState.SEARCH
             else HitomiSearchBarState.NORMAL
         )
     }
@@ -379,7 +379,7 @@ fun HitomiSearchBar(
                     when (state) {
                         HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
                         HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
-                        HitomiSearchBarState.BANNED_TAGS -> Unit
+                        HitomiSearchBarState.FILTERS -> Unit
                     }
                 },
             elevation = CardDefaults.cardElevation(if (isFocused) 16.dp else 8.dp),
@@ -398,13 +398,13 @@ fun HitomiSearchBar(
                     HorizontalDivider()
 
                     SearchCardFooter(
-                        onBannedTagsClick = {
-                            onStateChange(HitomiSearchBarState.BANNED_TAGS)
+                        onFiltersClick = {
+                            onStateChange(HitomiSearchBarState.FILTERS)
                         },
                     )
                 }
 
-                HitomiSearchBarState.BANNED_TAGS -> BannedTagEditor(
+                HitomiSearchBarState.FILTERS -> SearchFilterEditor(
                     onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
                     modifier = Modifier.fillMaxSize(),
                 )

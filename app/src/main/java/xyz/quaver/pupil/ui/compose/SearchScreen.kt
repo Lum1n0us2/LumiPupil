@@ -84,6 +84,7 @@ import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 import xyz.quaver.pupil.util.DefaultQuery
@@ -261,8 +262,7 @@ private fun rememberLanguageNames(): Map<String, String> {
 }
 
 /**
- * Ported from `galleryblock_item.xml` / [xyz.quaver.pupil.adapters.GalleryBlockAdapter]:
- * a 150dp thumbnail stretched to the height of the detail column, then a divider
+ * A 150dp thumbnail stretched to the height of the detail column, then a divider
  * and a footer holding the gallery ID, page count and favourite toggle.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -270,14 +270,12 @@ private fun rememberLanguageNames(): Map<String, String> {
 private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
     val languageNames = rememberLanguageNames()
 
-    var isFavorite by remember(galleryBlock.id) {
-        mutableStateOf(favorites.contains(galleryBlock.id))
-    }
+    val isFavorite = favorites.contains(galleryBlock.id)
 
     // Not part of GalleryBlock, so master shows "-" until the info request lands.
     val pageCount by produceState<Int?>(null, galleryBlock.id) {
         value = withContext(Dispatchers.IO) {
-            runCatching { getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+            runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
         }
     }
 
@@ -419,12 +417,7 @@ private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(32.dp)
-                    .clickable {
-                        if (isFavorite) favorites.remove(galleryBlock.id)
-                        else favorites.add(galleryBlock.id)
-
-                        isFavorite = !isFavorite
-                    },
+                    .clickable { favorites.toggle(galleryBlock.id) },
             )
         }
     }
