@@ -277,4 +277,6 @@
     <string name="search_required_tags_title">Required tags</string>
     <string name="search_required_tags_description">Only galleries carrying every one of these tags are shown.</string>
     <string name="search_required_tags_remove">Remove required tag</string>
+    <string name="tag_add_favorite">Add to favorite tags</string>
+    <string name="tag_remove_favorite">Remove from favorite tags</string>
 </resources>
