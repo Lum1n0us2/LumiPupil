@@ -165,7 +165,7 @@ fun FavoritableTagChip(
                     if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
                 ),
                 modifier = Modifier
-                    .padding(horizontal = 4.dp)
+                    .padding(start = 4.dp, end = 8.dp)
                     .size(20.dp)
                     .clickable { favoriteTags.toggle(parsed) },
             )
