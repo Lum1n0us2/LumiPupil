@@ -16,7 +16,7 @@ jobs:
       # Node, so we clone manually instead of the JS `checkout` action. The
       # build platform is installed from the project's compileSdk below, so
       # this tag does NOT cap which SDK you can build against.
-      image: ghcr.io/cirruslabs/android-sdk:35
+      image: ghcr.io/cirruslabs/android-sdk:36
     steps:
       - name: Install tooling
         run: |
@@ -70,8 +70,14 @@ jobs:
           # Install the exact platform (+ matching build-tools if published) so
           # bumping compileSdk in build.gradle.kts needs no workflow change. No
           # `yes |` here — with licenses accepted, install doesn't prompt.
+          # From API 37 on, platforms are published per minor version
+          # (platforms;android-37.0); before that the name carries no minor
+          # part (platforms;android-36). Try both. If this image's sdkmanager
+          # knows neither, leave it: AGP downloads a missing platform itself,
+          # and Gradle fails loudly if it cannot.
           sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" \
-            || sdkmanager "platforms;android-$SDK"
+            || sdkmanager "platforms;android-$SDK.0" "build-tools;$SDK.0.0" \
+            || echo "sdkmanager has no platform for API $SDK; leaving it to AGP."
 
       - name: Build release APK
         env:
