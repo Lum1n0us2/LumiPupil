@@ -170,6 +170,16 @@ class Pupil : Application() {
 
         Crashlytics.init(this, userID)
 
+        // Ahead of the client: the SSLContext below binds whichever security provider
+        // is current, so the upgraded one has to be in place first.
+        try {
+            ProviderInstaller.installIfNeeded(this)
+        } catch (e: GooglePlayServicesRepairableException) {
+            e.printStackTrace()
+        } catch (e: GooglePlayServicesNotAvailableException) {
+            e.printStackTrace()
+        }
+
         val proxyInfo = getProxyInfo()
 
         clientBuilder = OkHttpClient.Builder()
@@ -230,14 +240,6 @@ class Pupil : Application() {
         /*
         if (BuildConfig.DEBUG)
             FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false)*/
-
-        try {
-            ProviderInstaller.installIfNeeded(this)
-        } catch (e: GooglePlayServicesRepairableException) {
-            e.printStackTrace()
-        } catch (e: GooglePlayServicesNotAvailableException) {
-            e.printStackTrace()
-        }
 
         BigImageViewer.initialize(
             FrescoImageLoader.with(

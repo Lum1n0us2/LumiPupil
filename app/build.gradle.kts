@@ -1,6 +1,7 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlinx.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.gms.oss.licenses)
@@ -22,12 +23,12 @@ if (hasGoogleServices) {
 
 android {
     namespace = "xyz.quaver.pupil"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "xyz.quaver.pupil"
         minSdk = 21
-        targetSdk = 35
+        targetSdk = 37
         // Derived from git in CI (no commit-back); falls back to these for local builds.
         versionCode = (System.getenv("PUPIL_VERSION_CODE") ?: "70").toInt()
         versionName = System.getenv("PUPIL_VERSION_NAME") ?: "5.3.24"
@@ -85,12 +86,15 @@ android {
     lint {
         ignoreTestSources = true
     }
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_11
     }
 }
 
