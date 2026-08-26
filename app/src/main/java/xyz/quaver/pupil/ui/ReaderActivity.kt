@@ -33,6 +33,7 @@ import android.view.animation.Animation
 import android.view.animation.AnticipateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.TranslateAnimation
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -159,13 +160,31 @@ class ReaderActivity : BaseActivity() {
         Crashlytics.setCustomKey("GalleryID", galleryID)
 
         if (galleryID == 0) {
-            onBackPressed()
+            finish()
             return
         }
 
         initDownloadListener()
         initView()
         applyWindowInsets()
+
+        onBackPressedDispatcher.addCallback(this) {
+            if (isScroll && !isFullscreen) {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                return@addCallback
+            }
+
+            if (isFullscreen) {
+                isFullscreen = false
+                fullscreen(false)
+            }
+
+            if (!isScroll) {
+                isScroll = true
+                scrollMode(true)
+            }
+        }
     }
 
     // The pages stay edge to edge; only the chrome drawn over them is inset.
@@ -317,21 +336,6 @@ class ReaderActivity : BaseActivity() {
 
         if (!DownloadManager.getInstance(this).isDownloading(galleryID))
             DownloadService.cancel(this, galleryID)
-    }
-
-    override fun onBackPressed() {
-        if (isScroll and !isFullscreen)
-            super.onBackPressed()
-
-        if (isFullscreen) {
-            isFullscreen = false
-            fullscreen(false)
-        }
-
-        if (!isScroll) {
-            isScroll = true
-            scrollMode(true)
-        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
