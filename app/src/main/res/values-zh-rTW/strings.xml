@@ -20,8 +20,6 @@
     <string name="channel_update">更新</string>
     <string name="channel_update_description">顯示更新狀態</string>
 
-    <string name="channel_transfer">轉送</string>
-    <string name="channel_transfer_description">顯示轉送數據到其他裝置的進度</string>
 
     <string name="unable_to_connect">沒法與hitomi.la建立連線</string>
 
@@ -152,7 +150,6 @@
     <string name="settings_nomedia_title">在相簿中隱藏影像</string>
     <string name="settings_low_quality">低質影像</string>
     <string name="settings_low_quality_summary">載入低質影像以改善載入速度和流量用量。</string>
-    <string name="settings_transfer_data">轉移數據到其他裝置</string>
 
     <!-- SETTINGS/APP LOCK -->
 

@@ -17,8 +17,6 @@
     <string name="channel_update">Perbarui</string>
     <string name="channel_update_description">Tampilkan kemajuan pembaruan</string>
 
-    <string name="channel_transfer">Transfer</string>
-    <string name="channel_transfer_description">Tampilkan kemajuan transfer data ke perangkat lain</string>
 
     <string name="unable_to_connect">Gagal tersambung ke hitomi.la</string>
 
@@ -155,7 +153,6 @@
     <string name="settings_nomedia_title">Sembunyikan gambar dari galeri</string>
     <string name="settings_low_quality">Gambar kualitas rendah</string>
     <string name="settings_low_quality_summary">Muat versi gambar kualitas rendah untuk menghemat waktu muat dan penggunaan data</string>
-    <string name="settings_transfer_data">Transfer data ke perangkat lain</string>
 
     <!-- SETTINGS/APP LOCK -->
 
