@@ -191,10 +191,9 @@ class DownloadService : Service() {
         if (response == null)
             response = chain.proceed(request)
 
-        response!!.newBuilder()
-            .body(response.body?.let {
-                ProgressResponseBody(request.tag(), it, progressListener)
-            }).build()
+        response.newBuilder()
+            .body(ProgressResponseBody(request.tag(), response.body, progressListener))
+            .build()
     }
     //endregion
 
