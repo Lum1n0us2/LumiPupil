@@ -30,7 +30,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
-import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -165,7 +164,7 @@ class DownloadService : Service() {
         val image = fetchImage(galleryID, index, url)
 
         val padding = ceil(progress[galleryID]?.size?.let { log10(it.toFloat()) } ?: 0F).toInt()
-        val ext = Url(url).encodedPath.substringAfterLast('.')
+        val ext = url.substringBefore('?').substringAfterLast('.')
 
         Cache.getInstance(this, galleryID)
             .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
