@@ -41,9 +41,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.*
 import kotlinx.serialization.builtins.serializer
 import okhttp3.Dispatcher
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Response
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.types.Tag
@@ -59,9 +57,6 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
-import kotlin.reflect.KClass
-
-typealias PupilInterceptor = (Interceptor.Chain) -> Response
 
 lateinit var histories: SavedSet<Int>
     private set
@@ -77,8 +72,6 @@ val favoriteTags = FavoriteStore(
 )
 lateinit var searchHistory: SavedSet<String>
     private set
-
-val interceptors = mutableMapOf<KClass<out Any>, PupilInterceptor>()
 
 lateinit var clientBuilder: OkHttpClient.Builder
 
@@ -219,11 +212,7 @@ class Pupil : Application() {
                 if (chain.request().header("User-Agent") == null)
                     requestBuilder.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36")
 
-                val request = requestBuilder.build()
-
-                val tag = request.tag() ?: return@addInterceptor chain.proceed(request)
-
-                interceptors[tag::class]?.invoke(chain) ?: chain.proceed(request)
+                chain.proceed(requestBuilder.build())
             }.apply {
                 (Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0).let {
                     if (it != 0)
