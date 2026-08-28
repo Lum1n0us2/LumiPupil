@@ -18,7 +18,6 @@ package xyz.quaver.pupil.hitomi
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.cache.storage.FileStorage
 import io.ktor.client.request.get
@@ -52,11 +51,7 @@ class HitomiClient(private val http: HttpClient) {
 
 val hitomiClient: HitomiClient by lazy {
     HitomiClient(
-        HttpClient(OkHttp) {
-            engine { preconfigured = client }
-
-            expectSuccess = false
-
+        client.config {
             install(HttpCache) {
                 publicStorage(FileStorage(File(Pupil.instance.cacheDir, "hitomi-http")))
             }

@@ -31,7 +31,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.Request
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.*
-import xyz.quaver.pupil.client
+import xyz.quaver.pupil.okHttpClient
 import xyz.quaver.pupil.hitomi.*
 import java.io.File
 import java.io.IOException
@@ -190,7 +190,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                         .header("Referer", "https://hitomi.la/")
                         .build()
 
-                    client.newCall(request).execute().also { if (it.code != 200) throw IOException() }.body?.use { it.bytes() }
+                    okHttpClient.newCall(request).execute().also { if (it.code != 200) throw IOException() }.body?.use { it.bytes() }
                 }.getOrNull()?.let { thumbnail -> kotlin.runCatching {
                     cacheFolder.getChild(".thumbnail").also {
                         if (!it.exists())

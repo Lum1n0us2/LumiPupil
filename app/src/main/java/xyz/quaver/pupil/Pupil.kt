@@ -36,6 +36,8 @@ import com.github.piasy.biv.loader.fresco.FrescoImageLoader
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.*
 import kotlinx.serialization.builtins.serializer
 import okhttp3.Dispatcher
@@ -81,10 +83,30 @@ val interceptors = mutableMapOf<KClass<out Any>, PupilInterceptor>()
 lateinit var clientBuilder: OkHttpClient.Builder
 
 var clientHolder: OkHttpClient? = null
-val client: OkHttpClient
+val okHttpClient: OkHttpClient
     get() = clientHolder ?: clientBuilder.build().also {
         clientHolder = it
     }
+
+private var ktorHolder: HttpClient? = null
+
+/**
+ * Ktor over the same okhttp engine, so both see one connection pool, the proxy and
+ * the Referer/User-Agent interceptor. Call sites move onto this one at a time; when
+ * the last one has, [okHttpClient] stops being anything but the engine.
+ */
+val client: HttpClient
+    get() = ktorHolder ?: HttpClient(OkHttp) {
+        engine { preconfigured = okHttpClient }
+
+        expectSuccess = false
+    }.also { ktorHolder = it }
+
+/** Drops both clients so the next access rebuilds them from [clientBuilder]. */
+fun resetClient() {
+    clientHolder = null
+    ktorHolder = null
+}
 
 fun trustManagerFor(context: Context): X509TrustManager =
     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
@@ -245,7 +267,7 @@ class Pupil : Application() {
             FrescoImageLoader.with(
                 this,
                 OkHttpImagePipelineConfigFactory
-                    .newBuilder(this, client)
+                    .newBuilder(this, okHttpClient)
                     .build()
             )
         )
