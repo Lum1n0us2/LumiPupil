@@ -1,0 +1,243 @@
+/*
+ *     Pupil, Hitomi.la viewer for Android
+ *     Copyright (C) 2019  tom5079
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package xyz.quaver.pupil.ui.compose
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import xyz.quaver.pupil.R
+import xyz.quaver.pupil.favoriteTags
+import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.types.Tag
+import xyz.quaver.pupil.util.translations
+import xyz.quaver.pupil.util.wordCapitalize
+
+/** Master caps the chip group and hides the rest behind a "..." chip. */
+private const val MAX_CHIPS = 10
+
+/** Language code -> display name, straight from the `languages` string-array. */
+@Composable
+internal fun rememberLanguageNames(): Map<String, String> {
+    val options = rememberLanguageOptions()
+
+    return remember(options) { options.toMap() }
+}
+
+/**
+ * A 150dp thumbnail stretched to the height of the detail column, then a divider
+ * and a footer holding the gallery ID, page count and favourite toggle.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+fun GalleryBlockCard(
+    galleryBlock: GalleryBlock,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val languageNames = rememberLanguageNames()
+
+    val isFavorite = favorites.contains(galleryBlock.id)
+
+    // Not part of GalleryBlock, so master shows "-" until the info request lands.
+    val pageCount by produceState<Int?>(null, galleryBlock.id) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        shape = RoundedCornerShape(4.dp),
+    ) {
+        Row {
+            // Keeps its own aspect ratio and sits centred beside the details,
+            // the way adjustViewBounds leaves it in the ConstraintLayout.
+            RemoteImage(
+                url = galleryBlock.thumbnails.firstOrNull(),
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .width(150.dp)
+                    .heightIn(min = 200.dp),
+                contentScale = ContentScale.Fit,
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+            ) {
+                Text(
+                    text = galleryBlock.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+
+                if (galleryBlock.artists.isNotEmpty()) {
+                    val artists = galleryBlock.artists.joinToString { it.wordCapitalize() }
+
+                    Text(
+                        text = if (galleryBlock.groups.isEmpty())
+                            artists
+                        else
+                            stringResource(
+                                R.string.galleryblock_artist_with_group,
+                                artists,
+                                galleryBlock.groups.joinToString { it.wordCapitalize() },
+                            ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+
+                if (galleryBlock.series.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.galleryblock_series,
+                            galleryBlock.series.joinToString { it.wordCapitalize() },
+                        )
+                    )
+                }
+
+                Text(
+                    stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
+                )
+
+                if (galleryBlock.language.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.galleryblock_language,
+                            languageNames[galleryBlock.language] ?: galleryBlock.language,
+                        )
+                    )
+                }
+
+                if (galleryBlock.relatedTags.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    // Favourites first, then female / male / everything else.
+                    val tags = remember(galleryBlock.id) {
+                        galleryBlock.relatedTags.sortedBy { tag ->
+                            val parsed = Tag.parseNamespaced(tag)
+
+                            when {
+                                favoriteTags.contains(parsed) -> -1
+                                parsed.area == "female" -> 0
+                                parsed.area == "male" -> 1
+                                else -> 2
+                            }
+                        }
+                    }
+
+                    var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
+                    FlowRow(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val shown = if (expanded) tags else tags.take(MAX_CHIPS)
+
+                        shown.forEach { tag ->
+                            // Disabled so the tap falls through to the card;
+                            // only the star swallows it.
+                            FavoritableTagChip(
+                                tag = tag,
+                                enabled = false,
+                                content = { _, label ->
+                                    Text((translations[label] ?: label).wordCapitalize())
+                                },
+                            )
+                        }
+
+                        if (shown.size != tags.size)
+                            TagChip(tag = "\u2026", onClick = { expanded = true })
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(8.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = galleryBlock.id.toString(),
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+
+            Text(
+                text = pageCount
+                    ?.let { stringResource(R.string.galleryblock_pagecount, it) }
+                    ?: "-",
+            )
+
+            Icon(
+                painter = painterResource(
+                    if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
+                ),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(32.dp)
+                    .clickable { favorites.toggle(galleryBlock.id) },
+            )
+        }
+    }
+}
+

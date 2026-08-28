@@ -276,4 +276,11 @@
     <string name="search_required_tags_remove">Remove required tag</string>
     <string name="tag_add_favorite">Add to favorite tags</string>
     <string name="tag_remove_favorite">Remove from favorite tags</string>
+    <string name="gallery_open">Open in the reader</string>
+    <string name="gallery_close">Close</string>
+    <string name="doujinshi">Doujinshi</string>
+    <string name="manga">Manga</string>
+    <string name="artist_cg">Artist CG</string>
+    <string name="game_cg">Game CG</string>
+    <string name="image_set">Image Set</string>
 </resources>
