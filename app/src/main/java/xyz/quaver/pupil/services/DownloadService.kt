@@ -256,13 +256,13 @@ class DownloadService : Service() {
     }
 
     fun cancel(startId: Int? = null) {
-        client.dispatcher.queuedCalls().filter {
+        okHttpClient.dispatcher.queuedCalls().filter {
             it.request().tag() is Tag
         }.forEach {
             (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
             it.cancel()
         }
-        client.dispatcher.runningCalls().filter {
+        okHttpClient.dispatcher.runningCalls().filter {
             it.request().tag() is Tag
         }.forEach {
             (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
@@ -277,13 +277,13 @@ class DownloadService : Service() {
     }
 
     fun cancel(galleryID: Int, startId: Int? = null) {
-        client.dispatcher.queuedCalls().filter {
+        okHttpClient.dispatcher.queuedCalls().filter {
             (it.request().tag() as? Tag)?.galleryID == galleryID
         }.forEach {
             (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
             it.cancel()
         }
-        client.dispatcher.runningCalls().filter {
+        okHttpClient.dispatcher.runningCalls().filter {
             (it.request().tag() as? Tag)?.galleryID == galleryID
         }.forEach {
             (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
@@ -349,7 +349,7 @@ class DownloadService : Service() {
         val queued = mutableSetOf<Int>()
 
         if (priority) {
-            client.dispatcher.queuedCalls().forEach {
+            okHttpClient.dispatcher.queuedCalls().forEach {
                 val queuedID = (it.request().tag() as? Tag)?.galleryID ?: return@forEach
 
                 if (queued.add(queuedID))
@@ -360,7 +360,7 @@ class DownloadService : Service() {
         galleryInfo.getRequestBuilders().forEachIndexed { index, it ->
             if (progress[galleryID]?.get(index)?.isInfinite() == false) {
                 val request = it.tag(Tag(galleryID, index, startId)).build()
-                client.newCall(request).enqueue(callback)
+                okHttpClient.newCall(request).enqueue(callback)
             }
         }
 
