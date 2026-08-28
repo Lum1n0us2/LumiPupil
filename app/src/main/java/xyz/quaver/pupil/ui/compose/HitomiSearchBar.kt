@@ -86,6 +86,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -125,20 +126,76 @@ object TagColors {
     val Favorite = Color(0xFFFF9800)
 }
 
+/** Hitomi's language names to the flag that stands in for the Translate icon. */
+private val languageIconMap: Map<String, Int> = mapOf(
+    "albanian" to R.drawable.language_albanian,
+    "catalan" to R.drawable.language_catalan,
+    "cebuano" to R.drawable.language_philippines,
+    "chinese" to R.drawable.language_chinese,
+    "czech" to R.drawable.language_czech,
+    "danish" to R.drawable.language_danish,
+    "dutch" to R.drawable.language_dutch,
+    "english" to R.drawable.language_english,
+    "estonian" to R.drawable.language_estonian,
+    "finnish" to R.drawable.language_finnish,
+    "french" to R.drawable.language_french,
+    "german" to R.drawable.language_german,
+    "greek" to R.drawable.language_greek,
+    "hebrew" to R.drawable.language_hebrew,
+    "hungarian" to R.drawable.language_hungarian,
+    "indonesian" to R.drawable.language_indonesian,
+    "italian" to R.drawable.language_italian,
+    "japanese" to R.drawable.language_japanese,
+    "javanese" to R.drawable.language_javanese,
+    "korean" to R.drawable.language_korean,
+    "latin" to R.drawable.language_latin,
+    "mongolian" to R.drawable.language_mongolian,
+    "norwegian" to R.drawable.language_norwegian,
+    "persian" to R.drawable.language_persian,
+    "polish" to R.drawable.language_polish,
+    "portuguese" to R.drawable.language_portuguese,
+    "romanian" to R.drawable.language_romanian,
+    "russian" to R.drawable.language_russian,
+    "slovak" to R.drawable.language_slovak,
+    "spanish" to R.drawable.language_spanish,
+    "swedish" to R.drawable.language_swedish,
+    "tagalog" to R.drawable.language_philippines,
+    "thai" to R.drawable.language_thai,
+    "turkish" to R.drawable.language_turkish,
+    "ukrainian" to R.drawable.language_ukrainian,
+    "vietnamese" to R.drawable.language_vietnamese,
+)
+
 @Composable
-fun TagChipIcon(area: String) {
+fun languageIcon(language: String): Int? = languageIconMap[language]
+
+@Composable
+fun TagChipIcon(area: String, tag: String = "") {
+    val flag = if (area == "language") languageIconMap[tag] else null
+
     val icon = iconMap[area]
 
-    if (icon != null)
-        Icon(
+    when {
+        flag != null -> Icon(
+            painterResource(flag),
+            contentDescription = null,
+            modifier = Modifier
+                .padding(4.dp)
+                .size(24.dp),
+            // Flags carry their own colours.
+            tint = Color.Unspecified,
+        )
+
+        icon != null -> Icon(
             icon,
             contentDescription = null,
             modifier = Modifier
                 .padding(4.dp)
                 .size(24.dp),
         )
-    else
-        Spacer(Modifier.width(16.dp))
+
+        else -> Spacer(Modifier.width(16.dp))
+    }
 }
 
 /** [TagChip] that paints itself as a favourite and toggles it from a trailing star. */
@@ -183,7 +240,7 @@ fun TagChip(
     isFavorite: Boolean = false,
     enabled: Boolean = true,
     onClick: (String) -> Unit = { },
-    leftIcon: @Composable (String, String) -> Unit = { area, _ -> TagChipIcon(area) },
+    leftIcon: @Composable (String, String) -> Unit = { area, tagPart -> TagChipIcon(area, tagPart) },
     rightIcon: @Composable (String, String) -> Unit = { _, _ -> Spacer(Modifier.width(16.dp)) },
     content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
 ) {

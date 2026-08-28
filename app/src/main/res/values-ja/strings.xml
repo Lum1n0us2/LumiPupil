@@ -216,4 +216,9 @@
     <string name="tag_remove_favorite">お気に入りのタグから削除</string>
     <string name="gallery_open">ビューアで開く</string>
     <string name="gallery_close">閉じる</string>
+    <string name="doujinshi">同人誌</string>
+    <string name="manga">漫画</string>
+    <string name="artist_cg">アーティストCG</string>
+    <string name="game_cg">ゲームCG</string>
+    <string name="image_set">イメージまとめ</string>
 </resources>

@@ -26,9 +26,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,15 +39,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,9 +58,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
@@ -100,11 +111,11 @@ fun GalleryDetailDialog(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            floatingActionButton = {
-                FloatingActionButton(onClick = { onOpen(galleryID) }) {
+            topBar = {
+                IconButton(onClick = onDismiss) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = stringResource(R.string.gallery_open),
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.gallery_close),
                     )
                 }
             },
@@ -120,6 +131,7 @@ fun GalleryDetailDialog(
                     else -> result.fold(
                         onSuccess = { galleryDetail ->
                             GalleryDetail(
+                                galleryID = galleryID,
                                 gallery = galleryDetail,
                                 onOpen = onOpen,
                                 onTagClick = onTagClick,
@@ -134,16 +146,6 @@ fun GalleryDetailDialog(
                         },
                     )
                 }
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.gallery_close),
-                    )
-                }
             }
         }
     }
@@ -151,13 +153,12 @@ fun GalleryDetailDialog(
 
 @Composable
 private fun GalleryDetail(
+    galleryID: Int,
     gallery: Gallery,
     onOpen: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
     onRelatedLongClick: (Int) -> Unit,
 ) {
-    val languageNames = rememberLanguageNames()
-
     val related by produceState(emptyList<GalleryBlock>(), gallery.related) {
         value = withContext(Dispatchers.IO) {
             coroutineScope {
@@ -171,27 +172,25 @@ private fun GalleryDetail(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        // Clear of the reader button.
-        contentPadding = PaddingValues(bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item { Header(gallery) }
+
         item {
-            RemoteImage(
-                url = gallery.cover,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp),
-                contentScale = ContentScale.Fit,
-            )
+            Button(
+                onClick = { onOpen(galleryID) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.gallery_open))
+            }
         }
 
-        item { Header(gallery, languageNames, onTagClick) }
+        item { GalleryTypeIndicator(gallery.type, onTagClick) }
 
-        item { SectionTitle(stringResource(R.string.gallery_details)) }
+        item { TagGroup(gallery.creditTags(), onTagClick) }
 
-        items(gallery.detailRows()) { (labelRes, tags) ->
-            TagRow(stringResource(labelRes), tags, languageNames, onTagClick)
-        }
+        if (gallery.tags.isNotEmpty()) item { TagGroup(gallery.contentTags(), onTagClick) }
 
         if (gallery.thumbnails.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.gallery_thumbnails)) }
@@ -201,52 +200,142 @@ private fun GalleryDetail(
         if (gallery.related.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.gallery_related)) }
 
-            if (related.isEmpty()) item {
-                CircularProgressIndicator(Modifier.padding(horizontal = 16.dp))
-            }
+            if (related.isEmpty()) item { CircularProgressIndicator() }
 
             items(related, key = { it.id }) { block ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    GalleryBlockCard(
-                        galleryBlock = block,
-                        onClick = { onOpen(block.id) },
-                        onLongClick = { onRelatedLongClick(block.id) },
-                    )
-                }
+                GalleryBlockCard(
+                    galleryBlock = block,
+                    onClick = { onOpen(block.id) },
+                    onLongClick = { onRelatedLongClick(block.id) },
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A landscape cover takes the full width and the title sits under it; a portrait
+ * one stands beside the title, the way the reference implementation had it.
+ */
 @Composable
-private fun Header(
-    gallery: Gallery,
-    languageNames: Map<String, String>,
-    onTagClick: (SearchQuery.Tag) -> Unit,
-) {
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(gallery.title, style = MaterialTheme.typography.headlineSmall)
+private fun Header(gallery: Gallery) {
+    val cover = @Composable { modifier: Modifier ->
+        RemoteImage(
+            url = gallery.cover,
+            modifier = modifier.clip(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Fit,
+        )
+    }
 
-        if (gallery.artists.isNotEmpty())
-            Text(
-                text = gallery.artists.joinToString { it.wordCapitalize() },
-                style = MaterialTheme.typography.titleMedium,
+    if (gallery.coverAspectRatio > 1f)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            cover(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(gallery.coverAspectRatio)
             )
+            Title(gallery)
+        }
+    else
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            cover(
+                Modifier
+                    .height(200.dp)
+                    .aspectRatio(gallery.coverAspectRatio)
+            )
+            Column(Modifier.heightIn(min = 200.dp)) { Title(gallery) }
+        }
+}
 
-        if (gallery.type.isNotEmpty()) {
-            val type = gallery.typeTag()
+@Composable
+private fun Title(gallery: Gallery) {
+    val flag = languageIcon(gallery.language)
 
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TagChip(
-                    tag = type.toString(),
-                    onClick = { onTagClick(SearchQuery.Tag(type.area, type.tag)) },
-                    content = { _, label -> Text(label.wordCapitalize()) },
-                )
-            }
+    if (flag == null)
+        Text(gallery.title, style = MaterialTheme.typography.headlineSmall)
+    else
+        Text(
+            text = buildAnnotatedString {
+                appendInlineContent("language", "<language>")
+                append(' ')
+                append(gallery.title)
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            inlineContent = mapOf(
+                "language" to InlineTextContent(
+                    Placeholder(
+                        width = 20.sp,
+                        height = 20.sp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                    )
+                ) {
+                    Icon(
+                        painterResource(flag),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                    )
+                },
+            ),
+        )
+
+    val credits = buildString {
+        if (gallery.artists.isNotEmpty()) append(gallery.artists.joinToString { it.wordCapitalize() })
+
+        if (gallery.groups.isNotEmpty()) {
+            if (isNotEmpty()) append(' ')
+            append('(')
+            append(gallery.groups.joinToString { it.wordCapitalize() })
+            append(')')
+        }
+    }
+
+    if (credits.isNotEmpty()) Text(credits, style = MaterialTheme.typography.labelLarge)
+}
+
+private val galleryTypeStrings = mapOf(
+    "doujinshi" to R.string.doujinshi,
+    "manga" to R.string.manga,
+    "artistcg" to R.string.artist_cg,
+    "gamecg" to R.string.game_cg,
+    "imageset" to R.string.image_set,
+)
+
+private val galleryTypeColors = mapOf(
+    "doujinshi" to Color(0xFFEF4444),
+    "manga" to Color(0xFFF59E0B),
+    "artistcg" to Color(0xFF8B5CF6),
+    "gamecg" to Color(0xFF10B981),
+    "imageset" to Color(0xFF3B82F6),
+)
+
+@Composable
+private fun GalleryTypeIndicator(type: String, onTagClick: (SearchQuery.Tag) -> Unit) {
+    // Hitomi searches these two by a name that is not the one it displays.
+    val searchName = when (type) {
+        "artist CG" -> "artistcg"
+        "game CG" -> "gamecg"
+        else -> type
+    }
+
+    Surface(
+        onClick = { onTagClick(SearchQuery.Tag("type", searchName)) },
+        modifier = Modifier.height(32.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = galleryTypeColors[searchName] ?: MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Box(Modifier.fillMaxHeight()) {
+            Text(
+                text = galleryTypeStrings[searchName]?.let { stringResource(it) }
+                    ?: type.wordCapitalize(),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .align(Alignment.Center),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+            )
         }
     }
 }
@@ -255,7 +344,6 @@ private fun Header(
 private fun SectionTitle(title: String) {
     Text(
         text = title,
-        modifier = Modifier.padding(horizontal = 16.dp),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
     )
@@ -263,37 +351,48 @@ private fun SectionTitle(title: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagRow(
-    label: String,
-    tags: List<Tag>,
-    languageNames: Map<String, String>,
-    onTagClick: (SearchQuery.Tag) -> Unit,
-) {
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
+private fun TagGroup(tags: List<Tag>, onTagClick: (SearchQuery.Tag) -> Unit) {
+    val languageNames = rememberLanguageNames()
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            tags.forEach { tag ->
-                FavoritableTagChip(
-                    tag = tag.toString(),
-                    onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
-                    content = { area, tagPart ->
-                        Text(
-                            if (area == "language") languageNames[tagPart] ?: tagPart
-                            else (translations[tagPart] ?: tagPart).wordCapitalize()
-                        )
-                    },
-                )
-            }
+        tags.forEach { tag ->
+            FavoritableTagChip(
+                tag = tag.toString(),
+                onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
+                content = { area, tagPart ->
+                    Text(
+                        if (area == "language") languageNames[tagPart] ?: tagPart
+                        else (translations[tagPart] ?: tagPart).wordCapitalize()
+                    )
+                },
+            )
         }
     }
 }
+
+/** Who made it and where it came from: everything but the content tags. */
+private fun Gallery.creditTags(): List<Tag> = buildList {
+    artists.forEach { add(Tag("artist", it)) }
+    groups.forEach { add(Tag("group", it)) }
+    series.forEach { add(Tag("series", it)) }
+    characters.forEach { add(Tag("character", it)) }
+    if (language.isNotEmpty()) add(Tag("language", language))
+}
+
+/** Favourites first, then female / male / everything else. */
+private fun Gallery.contentTags(): List<Tag> = tags
+    .map { Tag.parseNamespaced(it) }
+    .sortedBy { tag ->
+        when {
+            favoriteTags.contains(tag) -> -1
+            tag.area == "female" -> 0
+            tag.area == "male" -> 1
+            else -> 2
+        }
+    }
 
 @Composable
 private fun ThumbnailPager(thumbnails: List<String>) {

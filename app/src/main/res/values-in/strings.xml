@@ -251,4 +251,9 @@
     <string name="tag_remove_favorite">Hapus dari tag favorit</string>
     <string name="gallery_open">Buka di pembaca</string>
     <string name="gallery_close">Tutup</string>
+    <string name="doujinshi">Doujinshi</string>
+    <string name="manga">Manga</string>
+    <string name="artist_cg">CG Artis</string>
+    <string name="game_cg">CG Game</string>
+    <string name="image_set">Kumpulan Gambar</string>
 </resources>

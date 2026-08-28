@@ -255,4 +255,9 @@
     <string name="tag_remove_favorite">從收藏的標籤移除</string>
     <string name="gallery_open">在閱讀器中開啟</string>
     <string name="gallery_close">關閉</string>
+    <string name="doujinshi">同人誌</string>
+    <string name="manga">漫畫</string>
+    <string name="artist_cg">畫師CG</string>
+    <string name="game_cg">遊戲CG</string>
+    <string name="image_set">圖集</string>
 </resources>
