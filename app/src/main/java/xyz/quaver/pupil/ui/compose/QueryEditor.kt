@@ -336,7 +336,7 @@ private fun TagTextField(
             autoCorrectEnabled = false,
             imeAction = ImeAction.Done,
         ),
-        leadingIcon = { TagChipIcon(namespace.orEmpty()) },
+        leadingIcon = { TagChipIcon(namespace.orEmpty(), tag) },
         modifier = modifier
             .onKeyEvent { event ->
                 // Backspace on an empty tag drops back into the namespace.
@@ -511,7 +511,7 @@ fun EditableTagChip(
                             .clickable { expanded = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TagChipIcon(namespace.orEmpty())
+                        TagChipIcon(namespace.orEmpty(), tag)
                         Text(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             text = tag.ifBlank { stringResource(R.string.search_bar_edit_tag) },

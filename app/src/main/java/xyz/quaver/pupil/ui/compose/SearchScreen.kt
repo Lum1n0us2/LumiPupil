@@ -54,10 +54,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -139,6 +144,9 @@ fun SearchScreen(
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
+    // A detail opened from another detail stacks, the way the dialogs did.
+    val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf() }
+
     // A page turn replaces the whole list, so start it back at the top the way
     // rebinding the RecyclerView did.
     val listState = rememberLazyListState()
@@ -205,6 +213,7 @@ fun SearchScreen(
                             GalleryBlockCard(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
+                                onLongClick = { detailStack.add(galleryBlock.id) },
                             )
                         }
                     }
@@ -212,7 +221,29 @@ fun SearchScreen(
             }
         }
     }
+
+    // Keyed, so a detail opened from a detail starts at its own top instead of
+    // inheriting the scroll position of the one underneath it.
+    detailStack.lastOrNull()?.let { galleryID ->
+        key(galleryID) {
+            GalleryDetailDialog(
+                galleryID = galleryID,
+                onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
+                onOpen = onGalleryClick,
+                onTagClick = { tag ->
+                    viewModel.onQueryChange(tag)
+                    detailStack.clear()
+                },
+                onRelatedLongClick = { detailStack.add(it) },
+            )
+        }
+    }
 }
+
+private val detailStackSaver = listSaver<SnapshotStateList<Int>, Int>(
+    save = { it.toList() },
+    restore = { it.toMutableStateList() },
+)
 
 @Composable
 fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
@@ -246,179 +277,6 @@ fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
                 )
                 if (index != sortModeLabels.lastIndex) HorizontalDivider()
             }
-        }
-    }
-}
-
-/** Master caps the chip group and hides the rest behind a "..." chip. */
-private const val MAX_CHIPS = 10
-
-/** Language code -> display name, straight from the `languages` string-array. */
-@Composable
-private fun rememberLanguageNames(): Map<String, String> {
-    val options = rememberLanguageOptions()
-
-    return remember(options) { options.toMap() }
-}
-
-/**
- * A 150dp thumbnail stretched to the height of the detail column, then a divider
- * and a footer holding the gallery ID, page count and favourite toggle.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun GalleryBlockCard(galleryBlock: GalleryBlock, onClick: () -> Unit) {
-    val languageNames = rememberLanguageNames()
-
-    val isFavorite = favorites.contains(galleryBlock.id)
-
-    // Not part of GalleryBlock, so master shows "-" until the info request lands.
-    val pageCount by produceState<Int?>(null, galleryBlock.id) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
-        }
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(4.dp),
-    ) {
-        Row {
-            // Keeps its own aspect ratio and sits centred beside the details,
-            // the way adjustViewBounds leaves it in the ConstraintLayout.
-            RemoteImage(
-                url = galleryBlock.thumbnails.firstOrNull(),
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .width(150.dp)
-                    .heightIn(min = 200.dp),
-                contentScale = ContentScale.Fit,
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
-            ) {
-                Text(
-                    text = galleryBlock.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-
-                if (galleryBlock.artists.isNotEmpty()) {
-                    val artists = galleryBlock.artists.joinToString { it.wordCapitalize() }
-
-                    Text(
-                        text = if (galleryBlock.groups.isEmpty())
-                            artists
-                        else
-                            stringResource(
-                                R.string.galleryblock_artist_with_group,
-                                artists,
-                                galleryBlock.groups.joinToString { it.wordCapitalize() },
-                            ),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                if (galleryBlock.series.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            R.string.galleryblock_series,
-                            galleryBlock.series.joinToString { it.wordCapitalize() },
-                        )
-                    )
-                }
-
-                Text(
-                    stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
-                )
-
-                if (galleryBlock.language.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            R.string.galleryblock_language,
-                            languageNames[galleryBlock.language] ?: galleryBlock.language,
-                        )
-                    )
-                }
-
-                if (galleryBlock.relatedTags.isEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                } else {
-                    // Favourites first, then female / male / everything else.
-                    val tags = remember(galleryBlock.id) {
-                        galleryBlock.relatedTags.sortedBy { tag ->
-                            val parsed = Tag.parseNamespaced(tag)
-
-                            when {
-                                favoriteTags.contains(parsed) -> -1
-                                parsed.area == "female" -> 0
-                                parsed.area == "male" -> 1
-                                else -> 2
-                            }
-                        }
-                    }
-
-                    var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
-
-                    FlowRow(
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val shown = if (expanded) tags else tags.take(MAX_CHIPS)
-
-                        shown.forEach { tag ->
-                            // Disabled so the tap falls through to the card;
-                            // only the star swallows it.
-                            FavoritableTagChip(
-                                tag = tag,
-                                enabled = false,
-                                content = { _, label ->
-                                    Text((translations[label] ?: label).wordCapitalize())
-                                },
-                            )
-                        }
-
-                        if (shown.size != tags.size)
-                            TagChip(tag = "\u2026", onClick = { expanded = true })
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(Modifier.padding(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = galleryBlock.id.toString(),
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
-
-            Text(
-                text = pageCount
-                    ?.let { stringResource(R.string.galleryblock_pagecount, it) }
-                    ?: "-",
-            )
-
-            Icon(
-                painter = painterResource(
-                    if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
-                ),
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(32.dp)
-                    .clickable { favorites.toggle(galleryBlock.id) },
-            )
         }
     }
 }
