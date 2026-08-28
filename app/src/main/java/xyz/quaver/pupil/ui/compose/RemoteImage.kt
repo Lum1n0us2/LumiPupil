@@ -41,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.client
+import xyz.quaver.pupil.okHttpClient
 
 /**
  * Thumbnail loader built on the app's existing OkHttp [client].
@@ -82,7 +82,7 @@ private suspend fun loadThumbnail(url: String): ImageState = withContext(Dispatc
             .header("Referer", "https://hitomi.la/")
             .build()
 
-        val bytes = client.newCall(request).execute().use { response ->
+        val bytes = okHttpClient.newCall(request).execute().use { response ->
             if (response.code != 200) error("CODE ${response.code}")
             response.body?.bytes() ?: error("Empty body")
         }

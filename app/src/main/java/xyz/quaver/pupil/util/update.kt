@@ -186,7 +186,7 @@ fun restore(url: String, onFailure: ((Throwable) -> Unit)? = null, onSuccess: ((
         .get()
         .build()
 
-    client.newCall(request).enqueue(object: Callback {
+    okHttpClient.newCall(request).enqueue(object: Callback {
         override fun onFailure(call: Call, e: IOException) {
             onFailure?.invoke(e)
         }

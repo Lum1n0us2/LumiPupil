@@ -29,9 +29,8 @@ import androidx.fragment.app.DialogFragment
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.client
 import xyz.quaver.pupil.clientBuilder
-import xyz.quaver.pupil.clientHolder
+import xyz.quaver.pupil.resetClient
 import xyz.quaver.pupil.databinding.ProxyDialogBinding
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ProxyInfo
@@ -122,8 +121,7 @@ class ProxyDialogFragment : DialogFragment() {
 
                 clientBuilder
                     .proxyInfo(it)
-                clientHolder = null
-                client
+                resetClient()
             }
 
             dismiss()
