@@ -31,6 +31,8 @@ import xyz.quaver.pupil.client
 import java.io.File
 import java.io.IOException
 
+class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
+
 class HitomiClient(private val http: HttpClient) {
     internal val gg = Gg(this)
     internal val tagIndexVersion = IndexVersion(this, index_dir)
@@ -40,7 +42,7 @@ class HitomiClient(private val http: HttpClient) {
         http.get(url) {
             range?.let { header(HttpHeaders.Range, "bytes=${it.first}-${it.last}") }
         }.also {
-            if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
+            if (!it.status.isSuccess()) throw HitomiResponseException(it.status.value)
         }
 
     internal suspend fun getText(url: String): String = get(url).bodyAsText()
