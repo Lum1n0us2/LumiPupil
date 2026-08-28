@@ -25,6 +25,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -68,6 +70,14 @@ class PupilClient(private val http: HttpClient) {
             languages.firstOrNull { it.equals(name, ignoreCase = true) }
         }
     }
+
+    /** The release feed, whose URL is a string resource so forks can point elsewhere. */
+    suspend fun getReleases(url: String): JsonArray =
+        Json.parseToJsonElement(getText(url)).jsonArray
+
+    /** A favourites backup, from wherever the user says it lives. */
+    suspend fun getBackup(url: String): JsonElement =
+        Json.parseToJsonElement(getText(url).ifEmpty { "[]" })
 }
 
 val pupilClient: PupilClient by lazy { PupilClient(client) }

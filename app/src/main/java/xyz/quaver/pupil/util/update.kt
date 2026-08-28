@@ -28,29 +28,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.Request
-import okhttp3.Response
 import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
+import xyz.quaver.pupil.network.pupilClient
 import xyz.quaver.pupil.types.Tag
 import java.io.File
-import java.io.IOException
-import java.net.URL
 import java.util.*
 
-fun getReleases(url: String) : JsonArray {
+suspend fun getReleases(url: String) : JsonArray {
     return try {
-        URL(url).readText().let {
-            Json.parseToJsonElement(it).jsonArray
-        }
+        pupilClient.getReleases(url)
     } catch (e: Exception) {
         JsonArray(emptyList())
     }
 }
 
-fun checkUpdate(url: String) : JsonObject? {
+suspend fun checkUpdate(url: String) : JsonObject? {
     val releases = getReleases(url)
 
     if (releases.isEmpty())
@@ -181,40 +174,21 @@ fun restore(url: String, onFailure: ((Throwable) -> Unit)? = null, onSuccess: ((
         return
     }
 
-    val request = Request.Builder()
-        .url(url)
-        .get()
-        .build()
+    CoroutineScope(Dispatchers.IO).launch {
+        kotlin.runCatching {
+            when (val data = pupilClient.getBackup(url)) {
+                is JsonArray -> favorites.addAll(data.map { it.jsonPrimitive.int })
+                is JsonObject -> {
+                    val newFavorites = data["favorites"]?.let { Json.decodeFromJsonElement<List<Int>>(it) }.orEmpty()
+                    val newFavoriteTags = data["favorite_tags"]?.let { Json.decodeFromJsonElement<List<Tag>>(it) }.orEmpty()
 
-    okHttpClient.newCall(request).enqueue(object: Callback {
-        override fun onFailure(call: Call, e: IOException) {
-            onFailure?.invoke(e)
-        }
+                    favorites.addAll(newFavorites)
+                    favoriteTags.addAll(newFavoriteTags)
 
-        override fun onResponse(call: Call, response: Response) {
-            kotlin.runCatching {
-                val data = Json.parseToJsonElement(
-                    response.use {
-                        if (it.code != 200) throw IOException()
-
-                        it.body?.string()
-                    } ?: "[]"
-                )
-
-                when (data) {
-                    is JsonArray -> favorites.addAll(data.map { it.jsonPrimitive.int })
-                    is JsonObject -> {
-                        val newFavorites = data["favorites"]?.let { Json.decodeFromJsonElement<List<Int>>(it) }.orEmpty()
-                        val newFavoriteTags = data["favorite_tags"]?.let { Json.decodeFromJsonElement<List<Tag>>(it) }.orEmpty()
-
-                        favorites.addAll(newFavorites)
-                        favoriteTags.addAll(newFavoriteTags)
-
-                        onSuccess?.invoke(favorites.size + favoriteTags.size)
-                    }
-                    else -> error("data is neither JsonArray or JsonObject")
+                    onSuccess?.invoke(favorites.size + favoriteTags.size)
                 }
-            }.onFailure { onFailure?.invoke(it) }
-        }
-    })
+                else -> error("data is neither JsonArray or JsonObject")
+            }
+        }.onFailure { onFailure?.invoke(it) }
+    }
 }
