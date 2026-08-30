@@ -68,6 +68,7 @@
     <string name="search_all">搜尋所有相簿</string>
     <string name="search_show_histories">顯示歷史</string>
     <string name="search_show_tags">顯示收藏的標籤</string>
+    <string name="search_favorite_artists">收藏的作者</string>
 
     <string name="gallery_details">詳情</string>
     <string name="gallery_thumbnails">縮圖</string>

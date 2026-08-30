@@ -230,6 +230,30 @@ fun FavoritableTagChip(
     )
 }
 
+/** Chip standing for [SearchQuery.FavoriteArtists]. */
+@Composable
+fun FavoriteArtistsChip(
+    onClick: (() -> Unit)? = null,
+    rightIcon: @Composable (String, String) -> Unit = { _, _ -> Spacer(Modifier.width(16.dp)) },
+) {
+    TagChip(
+        tag = stringResource(R.string.search_favorite_artists),
+        isFavorite = true,
+        enabled = onClick != null,
+        onClick = { onClick?.invoke() },
+        leftIcon = { _, _ ->
+            Icon(
+                imageVector = Icons.Default.Star,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+        },
+        rightIcon = rightIcon,
+    )
+}
+
 /**
  * Namespace-coloured chip: male is blue, female is pink, a favourited tag is
  * orange, everything else takes the surface colour.
@@ -346,6 +370,8 @@ fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
 
         is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
 
+        is SearchQuery.FavoriteArtists -> FavoriteArtistsChip()
+
         is SearchQuery.And -> Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -408,6 +434,7 @@ fun HitomiSearchBar(
     onTopOffsetChange: (Int) -> Unit,
     state: HitomiSearchBarState,
     onStateChange: (HitomiSearchBarState) -> Unit,
+    onOpenGallery: (Int) -> Unit,
     actions: @Composable RowScope.() -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -481,6 +508,7 @@ fun HitomiSearchBar(
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
                     QueryEditor(
                         controller = controller,
+                        onOpenGallery = onOpenGallery,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),

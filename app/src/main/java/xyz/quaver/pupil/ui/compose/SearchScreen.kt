@@ -160,6 +160,10 @@ fun SearchScreen(
         onTopOffsetChange = { viewModel.searchBarOffset = it },
         state = searchBarState,
         onStateChange = { searchBarState = it },
+        onOpenGallery = { galleryID ->
+            searchBarState = HitomiSearchBarState.NORMAL
+            detailStack.add(galleryID)
+        },
         actions = {
             SortModeMenu(
                 sortMode = viewModel.sortMode,
