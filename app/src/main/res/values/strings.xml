@@ -98,6 +98,7 @@
     <string name="search_all">Search all galleries</string>
     <string name="search_show_histories">Show histories</string>
     <string name="search_show_tags">Show favorite tags</string>
+    <string name="search_favorite_artists">Favorite Artists</string>
 
     <string name="gallery_details">Details</string>
     <string name="gallery_thumbnails">Thumbnails</string>

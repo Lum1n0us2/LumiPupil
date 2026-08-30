@@ -135,6 +135,8 @@ sealed interface EditableSearchQueryState {
         val query = mutableStateOf(query)
     }
 
+    class FavoriteArtists : EditableSearchQueryState
+
     class Root(query: EditableSearchQueryState? = null) {
         val query = mutableStateOf(query)
     }
@@ -145,6 +147,7 @@ private fun SearchQuery.toEditableStateInternal(): EditableSearchQueryState = wh
     is SearchQuery.And -> EditableSearchQueryState.And(queries.map { it.toEditableStateInternal() })
     is SearchQuery.Or -> EditableSearchQueryState.Or(queries.map { it.toEditableStateInternal() })
     is SearchQuery.Not -> EditableSearchQueryState.Not(query.toEditableStateInternal())
+    is SearchQuery.FavoriteArtists -> EditableSearchQueryState.FavoriteArtists()
 }
 
 fun SearchQuery?.toEditableState(): EditableSearchQueryState.Root =
@@ -166,6 +169,8 @@ private fun EditableSearchQueryState.toSearchQueryInternal(): SearchQuery? = whe
 
     is EditableSearchQueryState.Not ->
         query.value?.toSearchQueryInternal()?.let { SearchQuery.Not(it) }
+
+    is EditableSearchQueryState.FavoriteArtists -> SearchQuery.FavoriteArtists
 }
 
 fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
@@ -195,8 +200,12 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         notMode = !notMode
     }
 
-    fun commit(tag: SearchQuery.Tag) {
-        val leaf = EditableSearchQueryState.Tag(tag.namespace, tag.tag)
+    fun commit(tag: SearchQuery.Tag) =
+        commitLeaf(EditableSearchQueryState.Tag(tag.namespace, tag.tag))
+
+    fun commitFavoriteArtists() = commitLeaf(EditableSearchQueryState.FavoriteArtists())
+
+    private fun commitLeaf(leaf: EditableSearchQueryState) {
         val term: EditableSearchQueryState =
             if (notMode) EditableSearchQueryState.Not(leaf) else leaf
 
@@ -264,6 +273,7 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
 private fun TagSuggestionList(
     namespace: String?,
     tag: String,
+    onPickFavoriteArtists: (() -> Unit)? = null,
     onPick: (SearchQuery.Tag) -> Unit,
 ) {
     val showFavorites = namespace == null && tag.isBlank()
@@ -296,15 +306,21 @@ private fun TagSuggestionList(
     when (suggestions) {
         null -> LoadingRow()
 
-        else -> if (suggestions.isNotEmpty()) Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            suggestions.forEach { suggestion ->
-                FavoritableTagChip(
-                    tag = suggestion.toString(),
-                    onClick = { onPick(suggestion) },
-                )
+        else -> {
+            val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showFavorites }
+
+            if (suggestions.isNotEmpty() || pickFavoriteArtists != null) Column(
+                modifier = Modifier.padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (pickFavoriteArtists != null) FavoriteArtistsChip(onClick = pickFavoriteArtists)
+
+                suggestions.forEach { suggestion ->
+                    FavoritableTagChip(
+                        tag = suggestion.toString(),
+                        onClick = { onPick(suggestion) },
+                    )
+                }
             }
         }
     }
@@ -446,6 +462,7 @@ fun TagInputField(
     // Only the search bar opens galleries; the filter editor just collects tags.
     onOpenGallery: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onCommitFavoriteArtists: (() -> Unit)? = null,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
@@ -460,17 +477,20 @@ fun TagInputField(
         if (autoFocus) runCatching { focusRequester.requestFocus() }
     }
 
-    fun commit(newNamespace: String?, newTag: String) {
-        val trimmed = newTag.lowercase().trim()
-        if (trimmed.isBlank()) return
-
-        onCommit(SearchQuery.Tag(newNamespace, trimmed))
-
+    fun reset() {
         namespace = null
         tag = ""
 
         runCatching { focusRequester.requestFocus() }
         keyboard?.show()
+    }
+
+    fun commit(newNamespace: String?, newTag: String) {
+        val trimmed = newTag.lowercase().trim()
+        if (trimmed.isBlank()) return
+
+        onCommit(SearchQuery.Tag(newNamespace, trimmed))
+        reset()
     }
 
     val galleryID = tag.trim()
@@ -553,7 +573,14 @@ fun TagInputField(
                 GalleryLookup.Loading -> LoadingRow()
 
                 // A number nothing answers to is just another tag to search for.
-                else -> TagSuggestionList(namespace, tag) { commit(it.namespace, it.tag) }
+                else -> TagSuggestionList(
+                    namespace = namespace,
+                    tag = tag,
+                    onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
+                        { commitFavorites(); reset() }
+                    },
+                    onPick = { commit(it.namespace, it.tag) },
+                )
             }
         }
     }
@@ -783,6 +810,19 @@ fun QueryEditorQueryView(
             },
         )
 
+        is EditableSearchQueryState.FavoriteArtists -> FavoriteArtistsChip(
+            rightIcon = { _, _ ->
+                Icon(
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .size(16.dp)
+                        .clickable { onQueryRemove(state) },
+                    imageVector = Icons.Default.RemoveCircleOutline,
+                    contentDescription = stringResource(R.string.search_remove_query_item_description),
+                )
+            },
+        )
+
         is EditableSearchQueryState.Or -> GroupCard(
             label = "OR",
             containerColor = Blue300,
@@ -895,6 +935,7 @@ fun QueryEditor(
             onCommit = controller::commit,
             onOpenGallery = onOpenGallery,
             modifier = Modifier.fillMaxWidth(),
+            onCommitFavoriteArtists = controller::commitFavoriteArtists,
             leading = {
                 ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
             },

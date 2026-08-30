@@ -72,6 +72,7 @@
     <string name="search_all">Mencari seluruh galeri</string>
     <string name="search_show_histories">Tampilkan riwayat</string>
     <string name="search_show_tags">Tampilkan tag favorit</string>
+    <string name="search_favorite_artists">Artis Favorit</string>
 
     <string name="gallery_details">Rincian</string>
     <string name="gallery_thumbnails">Thumbnail</string>
