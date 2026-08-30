@@ -64,6 +64,7 @@
     <string name="search_all">すべての作品を対象に検索</string>
     <string name="search_show_histories">履歴を見る</string>
     <string name="search_show_tags">お気に入りのタグを見る</string>
+    <string name="search_favorite_artists">お気に入りの作家</string>
 
     <string name="gallery_details">作品情報</string>
     <string name="gallery_thumbnails">サムネイル</string>
