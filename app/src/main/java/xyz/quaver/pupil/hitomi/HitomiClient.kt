@@ -31,16 +31,24 @@ import xyz.quaver.pupil.client
 import java.io.File
 import java.io.IOException
 
-class HitomiClient(private val http: HttpClient) {
+class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
+
+class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpClient) {
     internal val gg = Gg(this)
     internal val tagIndexVersion = IndexVersion(this, index_dir)
     internal val galleriesIndexVersion = IndexVersion(this, galleries_index_dir)
 
+    // Ktor's HttpCache keys entries by URL alone, so it hands the first range
+    // fetched from a file back for every later range of that same file. Ranged
+    // reads have to skip the cache entirely.
     internal suspend fun get(url: String, range: LongRange? = null): HttpResponse =
-        http.get(url) {
-            range?.let { header(HttpHeaders.Range, "bytes=${it.first}-${it.last}") }
+        when (range) {
+            null -> http.get(url)
+            else -> uncachedHttp.get(url) {
+                header(HttpHeaders.Range, "bytes=${range.first}-${range.last}")
+            }
         }.also {
-            if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
+            if (!it.status.isSuccess()) throw HitomiResponseException(it.status.value)
         }
 
     internal suspend fun getText(url: String): String = get(url).bodyAsText()
@@ -51,10 +59,11 @@ class HitomiClient(private val http: HttpClient) {
 
 val hitomiClient: HitomiClient by lazy {
     HitomiClient(
-        client.config {
+        http = client.config {
             install(HttpCache) {
                 publicStorage(FileStorage(File(Pupil.instance.cacheDir, "hitomi-http")))
             }
-        }
+        },
+        uncachedHttp = client,
     )
 }

@@ -31,7 +31,8 @@ data class Gallery(
     val series: List<String>,
     val characters: List<String>,
     val tags: List<String>,
-    val thumbnails: List<String>
+    val thumbnails: List<String>,
+    val coverAspectRatio: Float,
 )
 
 suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
@@ -49,6 +50,7 @@ suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
         info.parodys?.map { it.parody }.orEmpty(),
         info.characters?.map { it.character }.orEmpty(),
         info.tags?.map { "${if (it.female.isNullOrEmpty()) "" else "female:"}${if (it.male.isNullOrEmpty()) "" else "male:"}${it.tag}" }.orEmpty(),
-        info.files.map { urlFromUrlFromHash(galleryID, it, "webpsmalltn", "webp", "tn") }
+        info.files.map { urlFromUrlFromHash(galleryID, it, "webpsmalltn", "webp", "tn") },
+        info.files.first().let { it.width / it.height.toFloat() }
     )
 }
