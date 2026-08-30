@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -65,6 +66,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -77,6 +79,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -84,6 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -94,7 +99,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
+import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
@@ -287,14 +294,7 @@ private fun TagSuggestionList(
         suggestionList
 
     when (suggestions) {
-        null -> Row(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator(Modifier.size(24.dp))
-            Text(stringResource(R.string.reader_loading))
-        }
+        null -> LoadingRow()
 
         else -> if (suggestions.isNotEmpty()) Column(
             modifier = Modifier.padding(8.dp),
@@ -304,6 +304,65 @@ private fun TagSuggestionList(
                 FavoritableTagChip(
                     tag = suggestion.toString(),
                     onClick = { onPick(suggestion) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingRow() {
+    Row(
+        Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(24.dp))
+        Text(stringResource(R.string.reader_loading))
+    }
+}
+
+/** What a gallery ID resolves to while the search field holds one. */
+private sealed interface GalleryLookup {
+    data object Loading : GalleryLookup
+    data class Found(val block: GalleryBlock) : GalleryLookup
+    data object NotFound : GalleryLookup
+}
+
+/** The gallery a typed ID names, offered in place of the tag suggestions. */
+@Composable
+private fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RemoteImage(
+                url = block.thumbnails.firstOrNull(),
+                modifier = Modifier.size(width = 48.dp, height = 64.dp),
+            )
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.main_open_gallery_by_id),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = block.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = block.id.toString(),
+                    style = MaterialTheme.typography.labelSmall,
                 )
             }
         }
@@ -339,15 +398,28 @@ private fun TagTextField(
         leadingIcon = { TagChipIcon(namespace.orEmpty(), tag) },
         modifier = modifier
             .onKeyEvent { event ->
-                // Backspace on an empty tag drops back into the namespace.
-                if (event.key == Key.Backspace && tag.isEmpty()) {
-                    val newTag = namespace?.dropLast(1) ?: ""
-                    onNamespaceChange(null)
-                    onTagChange(newTag)
-                    selection = TextRange(newTag.length)
-                    composition = null
-                    true
-                } else false
+                when {
+                    // Backspace on an empty tag drops back into the namespace.
+                    event.key == Key.Backspace && tag.isEmpty() -> {
+                        val newTag = namespace?.dropLast(1) ?: ""
+                        onNamespaceChange(null)
+                        onTagChange(newTag)
+                        selection = TextRange(newTag.length)
+                        composition = null
+                        true
+                    }
+
+                    // A hardware Enter never reaches the IME action, and both
+                    // halves of the press have to be swallowed here: the search
+                    // card's click activates on the key up and would collapse
+                    // the bar out from under the commit.
+                    event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+                        if (event.type == KeyEventType.KeyDown) onDone()
+                        true
+                    }
+
+                    else -> false
+                }
             }
             .focusRequester(focusRequester)
             .onFocusChanged { onFocusChanged(it.isFocused) },
@@ -371,6 +443,8 @@ private fun TagTextField(
 @Composable
 fun TagInputField(
     onCommit: (SearchQuery.Tag) -> Unit,
+    // Only the search bar opens galleries; the filter editor just collects tags.
+    onOpenGallery: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
@@ -399,6 +473,47 @@ fun TagInputField(
         keyboard?.show()
     }
 
+    val galleryID = tag.trim()
+        .takeIf { onOpenGallery != null && namespace == null && it.isNotEmpty() && it.all(Char::isDigit) }
+        ?.toIntOrNull()
+
+    val lookup by produceState<GalleryLookup?>(null, galleryID) {
+        value = null
+
+        val id = galleryID ?: return@produceState
+
+        value = GalleryLookup.Loading
+
+        delay(200) // debounce keystrokes
+
+        value = withContext(Dispatchers.IO) {
+            runCatching { hitomiClient.getGalleryBlock(id) }
+                .fold({ GalleryLookup.Found(it) }, { GalleryLookup.NotFound })
+        }
+    }
+
+    // Enter on a number opens the gallery it names, so a press that lands
+    // before the lookup does waits for it rather than searching for the digits.
+    var openRequested by remember { mutableStateOf(false) }
+
+    fun open(id: Int) {
+        openRequested = false
+        namespace = null
+        tag = ""
+
+        onOpenGallery?.invoke(id)
+    }
+
+    LaunchedEffect(openRequested, lookup) {
+        if (!openRequested) return@LaunchedEffect
+
+        when (val current = lookup) {
+            is GalleryLookup.Found -> open(current.block.id)
+            GalleryLookup.NotFound -> { openRequested = false; commit(namespace, tag) }
+            else -> Unit
+        }
+    }
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
@@ -421,7 +536,10 @@ fun TagInputField(
                     tag = tag,
                     onNamespaceChange = { namespace = it },
                     onTagChange = { tag = it },
-                    onDone = { commit(namespace, tag) },
+                    onDone = {
+                        if (galleryID == null) commit(namespace, tag)
+                        else openRequested = true
+                    },
                     modifier = Modifier.weight(1f),
                     focusRequester = focusRequester,
                 )
@@ -429,7 +547,14 @@ fun TagInputField(
                 trailing?.invoke()
             }
 
-            TagSuggestionList(namespace, tag) { commit(it.namespace, it.tag) }
+            when (val current = lookup) {
+                is GalleryLookup.Found -> GalleryHit(current.block) { open(current.block.id) }
+
+                GalleryLookup.Loading -> LoadingRow()
+
+                // A number nothing answers to is just another tag to search for.
+                else -> TagSuggestionList(namespace, tag) { commit(it.namespace, it.tag) }
+            }
         }
     }
 }
@@ -718,6 +843,7 @@ fun QueryEditorQueryView(
 @Composable
 fun QueryEditor(
     controller: QueryEditorController,
+    onOpenGallery: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -767,6 +893,7 @@ fun QueryEditor(
 
         TagInputField(
             onCommit = controller::commit,
+            onOpenGallery = onOpenGallery,
             modifier = Modifier.fillMaxWidth(),
             leading = {
                 ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)

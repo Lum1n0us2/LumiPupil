@@ -408,6 +408,7 @@ fun HitomiSearchBar(
     onTopOffsetChange: (Int) -> Unit,
     state: HitomiSearchBarState,
     onStateChange: (HitomiSearchBarState) -> Unit,
+    onOpenGallery: (Int) -> Unit,
     actions: @Composable RowScope.() -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -481,6 +482,7 @@ fun HitomiSearchBar(
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
                     QueryEditor(
                         controller = controller,
+                        onOpenGallery = onOpenGallery,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
