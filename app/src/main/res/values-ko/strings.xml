@@ -146,6 +146,7 @@
     <string name="settings_oss">오픈 소스 라이선스</string>
     <string name="search_show_histories">검색 기록 보기</string>
     <string name="search_show_tags">즐겨찾기 태그 보기</string>
+    <string name="search_favorite_artists">즐겨찾기 작가</string>
     <string name="reader_fab_auto_cancel">눈 깜빡임 감지 중지</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>
     <string name="no_camera">이 장치에는 전면 카메라가 없습니다</string>
