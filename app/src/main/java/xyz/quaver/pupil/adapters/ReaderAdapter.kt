@@ -52,7 +52,7 @@ import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
-import xyz.quaver.pupil.util.isPortrait
+import xyz.quaver.pupil.util.fitsSpread
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -142,15 +142,23 @@ class ReaderAdapter(
 
     @Suppress("BlockingMethodInNonBlockingContext")
     private fun merge(pages: List<Int>, name: String, target: FileX) {
-        val files = galleryInfo!!.files
+        val uris = pages.map { cache!!.getImage(it)?.uri ?: throw IOException("Page $it is missing") }
+
+        //The served image is smaller than the gallery says, so measure it
+        val bounds = uris.map { uri ->
+            BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                activity.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, this) }
+            }
+        }
 
         //Caps the merged size, however large the source is
         var sample = 1
-        while (pages.sumOf { files[it].width/sample } * pages.maxOf { files[it].height/sample } > 12000000)
+        while (bounds.sumOf { it.outWidth/sample } * bounds.maxOf { it.outHeight/sample } > 12000000)
             sample *= 2
 
-        val width = pages.sumOf { files[it].width/sample }
-        val height = pages.maxOf { files[it].height/sample }
+        val width = bounds.sumOf { it.outWidth/sample }
+        val height = bounds.maxOf { it.outHeight/sample }
 
         if (width <= 0 || height <= 0)
             throw IOException("Gallery $galleryID has no size for pages $name")
@@ -172,11 +180,10 @@ class ReaderAdapter(
             var left = 0
 
             //One page at a time keeps the spread out of memory twice
-            pages.forEach { page ->
-                val uri = cache!!.getImage(page)?.uri ?: throw IOException("Page $page is missing")
+            uris.forEachIndexed { i, uri ->
                 val bitmap = activity.contentResolver.openInputStream(uri).use {
                     BitmapFactory.decodeStream(it, null, options)
-                } ?: throw IOException("Page $page could not be read")
+                } ?: throw IOException("Page ${pages[i]} could not be read")
 
                 try {
                     //Pages of unequal height meet on their middle
@@ -217,10 +224,10 @@ class ReaderAdapter(
                 } else 0
 
                 while (page < files.size) {
-                    if (page+1 < files.size && files[page].isPortrait && files[page+1].isPortrait) {
+                    if (page+1 < files.size && files[page].fitsSpread && files[page+1].fitsSpread) {
                         add(listOf(page, page+1))
                         page += 2
-                    } else {    //Landscape page goes alone
+                    } else {    //Landscape and strip pages go alone
                         add(listOf(page))
                         page++
                     }

@@ -127,8 +127,9 @@ suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
     }
 }
 
-val GalleryFiles.isPortrait: Boolean
-    get() = width <= height
+//Neither landscape nor a webtoon strip
+val GalleryFiles.fitsSpread: Boolean
+    get() = height in width..width*2
 
 fun byteCount(codePoint: Int): Int = when (codePoint) {
     in 0 ..< 0x80 -> 1
