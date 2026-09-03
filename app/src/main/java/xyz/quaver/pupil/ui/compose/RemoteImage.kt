@@ -39,16 +39,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.okHttpClient
+import xyz.quaver.pupil.hitomi.hitomiClient
 
 /**
- * Thumbnail loader built on the app's existing OkHttp [client].
- *
- * Deliberately not Coil: Coil 2.x requires OkHttp 4, and this project is still on
- * 3.12.x, which the rest of the networking code is written against. Using the
- * shared client also means proxy, TLS and User-Agent settings apply for free.
+ * Thumbnail loader over [hitomiClient], which owns the Referer and User-Agent the
+ * image hosts require.
  */
 private object ThumbnailCache {
     // Roughly 1/8 of the heap, the conventional bitmap cache budget.
@@ -76,16 +72,7 @@ private suspend fun loadThumbnail(url: String): ImageState = withContext(Dispatc
     ThumbnailCache[url]?.let { return@withContext ImageState.Success(it) }
 
     runCatching {
-        val request = Request.Builder()
-            .url(url)
-            // Hitomi's image hosts answer 403 without this.
-            .header("Referer", "https://hitomi.la/")
-            .build()
-
-        val bytes = okHttpClient.newCall(request).execute().use { response ->
-            if (response.code != 200) error("CODE ${response.code}")
-            response.body?.bytes() ?: error("Empty body")
-        }
+        val bytes = hitomiClient.getImage(url)
 
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?.asImageBitmap()
