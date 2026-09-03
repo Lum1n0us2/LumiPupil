@@ -16,6 +16,7 @@
 
 package xyz.quaver.pupil.hitomi
 
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.jsonArray
@@ -115,7 +116,12 @@ suspend fun HitomiClient.getGalleryIDsForQuery(query: String, sortMode: SortMode
     val args = SearchArgs.fromQuery(sanitizedQuery)
 
     return if (args != null) {
-        getGalleryIDsFromNozomi(args, sortMode)
+        // Hitomi does not serve a nozomi file for a tag no gallery is tagged with.
+        try {
+            getGalleryIDsFromNozomi(args, sortMode)
+        } catch (e: HitomiResponseException) {
+            if (e.statusCode == HttpStatusCode.NotFound.value) IntArray(0) else throw e
+        }
     } else {
         val key = hashTerm(sanitizedQuery)
         val field = "galleries"
