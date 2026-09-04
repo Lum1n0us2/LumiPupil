@@ -57,15 +57,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -113,6 +108,7 @@ private val sortModeLabels = listOf(
 fun SearchScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
+    onShowDetail: (Int) -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
     // Kick off the first page once, rather than on every recomposition.
@@ -149,9 +145,6 @@ fun SearchScreen(
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
-    // A detail opened from another detail stacks, the way the dialogs did.
-    val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf() }
-
     // A page turn replaces the whole list, so start it back at the top the way
     // rebinding the RecyclerView did.
     val listState = rememberLazyListState()
@@ -167,7 +160,7 @@ fun SearchScreen(
         onStateChange = { searchBarState = it },
         onOpenGallery = { galleryID ->
             searchBarState = HitomiSearchBarState.NORMAL
-            detailStack.add(galleryID)
+            onShowDetail(galleryID)
         },
         actions = {
             SortModeMenu(
@@ -222,7 +215,7 @@ fun SearchScreen(
                             GalleryBlockCard(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
-                                onLongClick = { detailStack.add(galleryBlock.id) },
+                                onLongClick = { onShowDetail(galleryBlock.id) },
                             )
                         }
                     }
@@ -230,29 +223,7 @@ fun SearchScreen(
             }
         }
     }
-
-    // Keyed, so a detail opened from a detail starts at its own top instead of
-    // inheriting the scroll position of the one underneath it.
-    detailStack.lastOrNull()?.let { galleryID ->
-        key(galleryID) {
-            GalleryDetailDialog(
-                galleryID = galleryID,
-                onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
-                onOpen = onGalleryClick,
-                onTagClick = { tag ->
-                    viewModel.onQueryChange(tag)
-                    detailStack.clear()
-                },
-                onRelatedLongClick = { detailStack.add(it) },
-            )
-        }
-    }
 }
-
-private val detailStackSaver = listSaver<SnapshotStateList<Int>, Int>(
-    save = { it.toList() },
-    restore = { it.toMutableStateList() },
-)
 
 @Composable
 fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
