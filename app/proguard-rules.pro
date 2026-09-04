@@ -35,3 +35,5 @@
 -keep class xyz.quaver.pupil.ui.fragment.ManageStorageFragment
 -keep class xyz.quaver.pupil.** { *; }
 -keep class app.cash.zipline.** { *; }
+# Ktor's JVM logging looks for an slf4j binding that Android never provides.
+-dontwarn org.slf4j.impl.StaticLoggerBinder

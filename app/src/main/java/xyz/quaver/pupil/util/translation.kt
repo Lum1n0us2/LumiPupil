@@ -22,15 +22,8 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.Request
-import xyz.quaver.pupil.client
+import xyz.quaver.pupil.network.pupilClient
 import java.util.Locale
-
-private val filesURL = "https://codeberg.org/api/v1/repos/pupil/Pupil/git/trees/tags"
-private val contentURL = "https://codeberg.org/pupil/Pupil/raw/branch/tags/"
 
 var translations: Map<String, String> = run {
     updateTranslations()
@@ -40,46 +33,18 @@ var translations: Map<String, String> = run {
 
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
     translations = emptyMap()
+    translations = kotlin.runCatching {
+        pupilClient.getTranslations(
+            Preferences["tag_translation", ""]
+                .let { if (it.isEmpty()) Locale.getDefault().language else it }
+        )
+    }.getOrElse { emptyMap() }
+}
+
+suspend fun getAvailableLanguages(): List<String> =
     kotlin.runCatching {
-        translations = Json.decodeFromString<Map<String, String>>(
-            client.newCall(
-                Request.Builder()
-                    .url(contentURL + "${Preferences["tag_translation", ""].let { if (it.isEmpty()) Locale.getDefault().language else it }}.json")
-                    .header("User-Agent", "Pupil")
-                    .build()
-            ).execute().also { if (it.code != 200) return@launch }.body?.use { it.string() }
-                ?: return@launch).filterValues { it.isNotEmpty() }
+        pupilClient.getAvailableLanguages()
+    }.getOrElse {
+        Log.e("PUPILD", "FAILED TO GET LANGUAGES", it)
+        emptyList()
     }
-}
-
-fun getAvailableLanguages(): List<String> {
-    val languages = Locale.getISOLanguages()
-
-    Log.i("PUPILD", "INIT")
-
-    val response = client.newCall(
-        Request.Builder()
-            .url(filesURL)
-            .header("User-Agent", "Pupil")
-            .build()
-    ).execute()
-
-    Log.i("PUPILD", "GOT RESPONSE")
-
-    if (response.code != 200) {
-        Log.e("PUPILD", "FAILED TO GET LANGUAGES: ${response.code}")
-        return emptyList()
-    }
-
-    val body = response.body?.use { it.string() } ?: return emptyList()
-
-    val json = Json.parseToJsonElement(body)
-
-    Log.i("PUPILD", "GOT JSON")
-
-    return listOf("en") + (json["tree"]?.jsonArray?.mapNotNull {
-        val name = it["path"]?.jsonPrimitive?.content?.takeWhile { c -> c != '.' }
-
-        languages.firstOrNull { code -> code.equals(name, ignoreCase = true) }
-    } ?: emptyList())
-}

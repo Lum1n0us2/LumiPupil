@@ -36,16 +36,14 @@ import com.github.piasy.biv.loader.fresco.FrescoImageLoader
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
-import com.google.firebase.FirebaseApp
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.*
+import kotlinx.serialization.builtins.serializer
 import okhttp3.Dispatcher
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Response
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.evaluationContext
-import xyz.quaver.pupil.hitomi.readText
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
 import java.io.File
@@ -59,28 +57,49 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
-import kotlin.reflect.KClass
-
-typealias PupilInterceptor = (Interceptor.Chain) -> Response
 
 lateinit var histories: SavedSet<Int>
     private set
-lateinit var favorites: SavedSet<Int>
-    private set
-lateinit var favoriteTags: SavedSet<Tag>
-    private set
+val favorites = FavoriteStore(
+    fileName = "favorites.json",
+    legacyFileName = "favorites.json",
+    elementSerializer = Int.serializer(),
+)
+val favoriteTags = FavoriteStore(
+    fileName = "favorite_tags.json",
+    legacyFileName = "favorites_tags.json",
+    elementSerializer = Tag.serializer(),
+)
 lateinit var searchHistory: SavedSet<String>
     private set
-
-val interceptors = mutableMapOf<KClass<out Any>, PupilInterceptor>()
 
 lateinit var clientBuilder: OkHttpClient.Builder
 
 var clientHolder: OkHttpClient? = null
-val client: OkHttpClient
+val okHttpClient: OkHttpClient
     get() = clientHolder ?: clientBuilder.build().also {
         clientHolder = it
     }
+
+private var ktorHolder: HttpClient? = null
+
+/**
+ * Ktor over the same okhttp engine, so both see one connection pool, the proxy and
+ * the Referer/User-Agent interceptor. Call sites move onto this one at a time; when
+ * the last one has, [okHttpClient] stops being anything but the engine.
+ */
+val client: HttpClient
+    get() = ktorHolder ?: HttpClient(OkHttp) {
+        engine { preconfigured = okHttpClient }
+
+        expectSuccess = false
+    }.also { ktorHolder = it }
+
+/** Drops both clients so the next access rebuilds them from [clientBuilder]. */
+fun resetClient() {
+    clientHolder = null
+    ktorHolder = null
+}
 
 fun trustManagerFor(context: Context): X509TrustManager =
     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
@@ -164,8 +183,17 @@ class Pupil : Application() {
             else userID
         }
 
-        FirebaseApp.initializeApp(this)
-        FirebaseCrashlytics.getInstance().setUserId(userID)
+        Crashlytics.init(this, userID)
+
+        // Ahead of the client: the SSLContext below binds whichever security provider
+        // is current, so the upgraded one has to be in place first.
+        try {
+            ProviderInstaller.installIfNeeded(this)
+        } catch (e: GooglePlayServicesRepairableException) {
+            e.printStackTrace()
+        } catch (e: GooglePlayServicesNotAvailableException) {
+            e.printStackTrace()
+        }
 
         val proxyInfo = getProxyInfo()
 
@@ -184,11 +212,7 @@ class Pupil : Application() {
                 if (chain.request().header("User-Agent") == null)
                     requestBuilder.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36")
 
-                val request = requestBuilder.build()
-
-                val tag = request.tag() ?: return@addInterceptor chain.proceed(request)
-
-                interceptors[tag::class]?.invoke(chain) ?: chain.proceed(request)
+                chain.proceed(requestBuilder.build())
             }.apply {
                 (Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0).let {
                     if (it != 0)
@@ -217,31 +241,22 @@ class Pupil : Application() {
         }
 
         histories = SavedSet(File(ContextCompat.getDataDir(this), "histories.json"), 0)
-        favorites = SavedSet(File(ContextCompat.getDataDir(this), "favorites.json"), 0)
-        favoriteTags = SavedSet(File(ContextCompat.getDataDir(this), "favorites_tags.json"), Tag.parse(""))
         searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
 
-        favoriteTags.filter { it.tag.contains('_') }.forEach {
-            favoriteTags.remove(it)
-        }
+        favorites.init(this)
+        favoriteTags.init(this)
+
+        favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 
         /*
         if (BuildConfig.DEBUG)
             FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false)*/
 
-        try {
-            ProviderInstaller.installIfNeeded(this)
-        } catch (e: GooglePlayServicesRepairableException) {
-            e.printStackTrace()
-        } catch (e: GooglePlayServicesNotAvailableException) {
-            e.printStackTrace()
-        }
-
         BigImageViewer.initialize(
             FrescoImageLoader.with(
                 this,
                 OkHttpImagePipelineConfigFactory
-                    .newBuilder(this, client)
+                    .newBuilder(this, okHttpClient)
                     .build()
             )
         )
@@ -272,13 +287,6 @@ class Pupil : Application() {
 
             manager.createNotificationChannel(NotificationChannel("import", getString(R.string.channel_update), NotificationManager.IMPORTANCE_LOW).apply {
                 description = getString(R.string.channel_update_description)
-                enableLights(false)
-                enableVibration(false)
-                lockscreenVisibility = Notification.VISIBILITY_SECRET
-            })
-
-            manager.createNotificationChannel(NotificationChannel("transfer", getString(R.string.channel_transfer), NotificationManager.IMPORTANCE_LOW).apply {
-                description = getString(R.string.channel_transfer_description)
                 enableLights(false)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_SECRET

@@ -16,7 +16,7 @@ jobs:
       # Same base toolchain as release.yml: JDK, sdkmanager, accepted licenses,
       # git. Has NO Node, so the JS actions (checkout, cache, upload-artifact)
       # are unavailable and each step below does its own work in shell.
-      image: ghcr.io/cirruslabs/android-sdk:35
+      image: ghcr.io/cirruslabs/android-sdk:36
     steps:
       - name: Checkout (manual — image has no Node for JS actions)
         run: |
@@ -38,10 +38,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "GOOGLE_SERVICES_JSON is unset or empty."
-            echo "The google-services plugin fails every variant without it, and"
-            echo "pull requests opened from a fork are not given repository secrets."
-            exit 1
+            echo "GOOGLE_SERVICES_JSON is unset or empty — building without Firebase."
+            echo "Pull requests opened from a fork are not given repository secrets;"
+            echo "the build skips the Firebase plugins when the file is absent."
+            exit 0
           fi
           echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
 
@@ -52,14 +52,23 @@ jobs:
           SDK="$(sed -n 's/.*compileSdk[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' app/build.gradle.kts | head -1)"
           echo "Project compileSdk = $SDK"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          # From API 37 on, platforms are published per minor version
+          # (platforms;android-37.0); before that the name carries no minor
+          # part (platforms;android-36). Try both. If this image's sdkmanager
+          # knows neither, leave it: AGP downloads a missing platform itself,
+          # and Gradle fails loudly if it cannot.
           sdkmanager "platforms;android-$SDK" "build-tools;$SDK.0.0" \
-            || sdkmanager "platforms;android-$SDK"
+            || sdkmanager "platforms;android-$SDK.0" "build-tools;$SDK.0.0" \
+            || echo "sdkmanager has no platform for API $SDK; leaving it to AGP."
 
-      - name: Build, test and lint
+      - name: Compile, test and lint
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+          # No assembleDebug: dexing and packaging an APK nothing installs cost
+          # over half the run. Compile, resource and manifest errors still fail
+          # here, and release.yml assembles for real.
+          ./gradlew --no-daemon testDebugUnitTest lintDebug
 
       - name: Report failing tests
         if: failure()

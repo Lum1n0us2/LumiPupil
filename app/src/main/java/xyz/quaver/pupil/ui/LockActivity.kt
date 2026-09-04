@@ -23,6 +23,11 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -171,10 +176,39 @@ class LockActivity : AppCompatActivity() {
         biometricPrompt.authenticate(promptInfo)
     }
 
+    // Nothing here scrolls, so the whole lock is held inside the bars rather
+    // than drawn under them: in three-button navigation the bar is tall enough
+    // to cover the bottom of the pattern, PIN and password buttons, which the
+    // layout's own margin only cleared by chance against the gesture pill.
+    private fun applyWindowInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            binding.lockRoot.updatePadding(
+                left = bars.left,
+                top = bars.top,
+                right = bars.right,
+                bottom = bars.bottom,
+            )
+
+            // The insets handed to the content already include the action bar's
+            // own height, so the status bar has to be read off the window.
+            val statusBar = ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+
+            binding.statusBarScrim.updateLayoutParams { height = statusBar }
+
+            insets
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = LockActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        applyWindowInsets()
 
         lockManager = try {
             LockManager(this)

@@ -27,13 +27,11 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okhttp3.Call
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.deleteRecursively
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readText
 import xyz.quaver.io.util.writeText
-import xyz.quaver.pupil.client
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.formatDownloadFolder
@@ -86,12 +84,8 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
 
     @Synchronized
-    fun isDownloading(galleryID: Int): Boolean {
-        val isThisGallery: (Call) -> Boolean = { !it.isCanceled() && (it.request().tag() as? DownloadService.Tag)?.galleryID == galleryID }
-
-        return downloadFolderMap.containsKey(galleryID)
-                && client.dispatcher.let { it.queuedCalls().any(isThisGallery) || it.runningCalls().any(isThisGallery) }
-    }
+    fun isDownloading(galleryID: Int): Boolean =
+        downloadFolderMap.containsKey(galleryID) && DownloadService.isDownloading(galleryID)
 
     @Synchronized
     fun getDownloadFolder(galleryID: Int): FileX? =

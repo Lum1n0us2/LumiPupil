@@ -29,14 +29,13 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.GalleryFiles
 import xyz.quaver.pupil.hitomi.GalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import java.util.*
 import kotlin.collections.ArrayList
@@ -110,20 +109,16 @@ fun GalleryBlock.formatDownloadFolderTest(format: String): String =
         }
     }.replace(Regex("""[*\\|"?><:/]"""), "").ellipsize(127)
 
-suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
+suspend fun GalleryInfo.getImageUrls(): List<String> {
     val galleryID = this.id.toIntOrNull() ?: 0
     return this.files.map {
-        Request.Builder()
-            .url(
-                runCatching {
-                    imageUrlFromImage(galleryID, it, false)
-                }
-                .onFailure {
-                    FirebaseCrashlytics.getInstance().recordException(it)
-                }
-                .getOrDefault("https://a/")
-            )
-            .header("Referer", "https://hitomi.la/")
+        runCatching {
+            hitomiClient.imageUrlFromImage(galleryID, it, false)
+        }
+        .onFailure {
+            Crashlytics.recordException(it)
+        }
+        .getOrDefault("https://a/")
     }
 }
 

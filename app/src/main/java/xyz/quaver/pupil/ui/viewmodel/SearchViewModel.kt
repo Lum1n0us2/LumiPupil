@@ -41,6 +41,7 @@ import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
@@ -128,9 +129,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             loading = true
             exception = null
 
-            // The hitomi layer blocks internally (OkHttp executes synchronously),
-            // so all of this has to stay off the main thread. State writes hop
-            // back to Main.
             searchJob = launch(Dispatchers.IO) {
                 runCatching {
 
@@ -141,8 +139,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
                         // A null query means "everything", which doSearch expresses
                         // as an empty string; anything else goes through the tree.
-                        val ids = currentQuery?.evaluate(sortMode)
-                            ?: doSearch("", sortMode)
+                        val ids = currentQuery?.let { hitomiClient.evaluate(it, sortMode) }
+                            ?: hitomiClient.doSearch("", sortMode)
 
                         cachedIDs = ids
                         cachedQuery = currentQuery

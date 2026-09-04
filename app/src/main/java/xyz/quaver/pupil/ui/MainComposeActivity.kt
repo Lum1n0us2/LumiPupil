@@ -30,8 +30,8 @@ import xyz.quaver.pupil.ui.compose.PupilTheme
  * Compose entry point for the app.
  *
  * Hosts search and the navigation shell. Destinations that have not been ported
- * yet render a placeholder, and opening a gallery still hands off to the
- * View-based [ReaderActivity].
+ * yet render a placeholder, and opening a gallery or the settings still hands
+ * off to the View-based [ReaderActivity] / [SettingsActivity].
  */
 class MainComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +46,10 @@ class MainComposeActivity : ComponentActivity() {
                             Intent(this, ReaderActivity::class.java)
                                 .putExtra("galleryID", galleryID)
                         )
-                    }
+                    },
+                    onSettingsClick = {
+                        startActivity(Intent(this, SettingsActivity::class.java))
+                    },
                 )
             }
         }

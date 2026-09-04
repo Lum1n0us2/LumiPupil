@@ -1,23 +1,34 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlinx.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.gms.oss.licenses)
-    alias(libs.plugins.gms.google.services)
-    alias(libs.plugins.firebase.crashlytics)
-    alias(libs.plugins.firebase.perf)
+    alias(libs.plugins.gms.google.services) apply false
+    alias(libs.plugins.firebase.crashlytics) apply false
+    alias(libs.plugins.firebase.perf) apply false
     id("kotlin-parcelize")
+}
+
+val hasGoogleServices = file("google-services.json").exists()
+
+if (hasGoogleServices) {
+    apply(plugin = libs.plugins.gms.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+    apply(plugin = libs.plugins.firebase.perf.get().pluginId)
+} else {
+    logger.lifecycle("app/google-services.json not found — Firebase plugins disabled; this build cannot report to Firebase at runtime.")
 }
 
 android {
     namespace = "xyz.quaver.pupil"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "xyz.quaver.pupil"
         minSdk = 21
-        targetSdk = 35
+        targetSdk = 37
         // Derived from git in CI (no commit-back); falls back to these for local builds.
         versionCode = (System.getenv("PUPIL_VERSION_CODE") ?: "70").toInt()
         versionName = System.getenv("PUPIL_VERSION_NAME") ?: "5.3.24"
@@ -72,12 +83,18 @@ android {
     buildFeatures {
         viewBinding = true
     }
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+    lint {
+        ignoreTestSources = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_11
     }
 }
 
@@ -93,6 +110,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.collection)
+    implementation(libs.androidx.datastore)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.activity.compose)
@@ -131,9 +149,8 @@ dependencies {
     implementation(libs.imagepipeline.okhttp3)
 
     implementation(libs.okhttp)
-    implementation(libs.ktor.network)
-
-    implementation(libs.dotsindicator)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
 
     implementation(libs.pinlockview)
     implementation(libs.patternlockview)
@@ -146,7 +163,6 @@ dependencies {
     implementation(libs.jsoup)
 
     implementation(libs.documentfilex)
-    implementation(libs.floatingsearchview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

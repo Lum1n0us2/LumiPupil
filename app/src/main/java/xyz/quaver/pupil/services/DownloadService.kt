@@ -30,17 +30,19 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.Response
-import okhttp3.ResponseBody
-import okio.*
 import xyz.quaver.pupil.*
+import xyz.quaver.pupil.hitomi.HitomiHttpException
+import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.Cache
@@ -50,9 +52,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.log10
 
-private typealias ProgressListener = (DownloadService.Tag, Long, Long, Boolean) -> Unit
 class DownloadService : Service() {
-    data class Tag(val galleryID: Int, val index: Int, val startId: Int? = null)
 
     //region Notification
     private val notificationManager by lazy {
@@ -130,72 +130,48 @@ class DownloadService : Service() {
     }
     //endregion
 
-    //region ProgressListener
-    @Suppress("UNCHECKED_CAST")
-    private val progressListener: ProgressListener = { (galleryID, index), bytesRead, contentLength, done ->
-        if (!done && progress[galleryID]?.get(index)?.isFinite() == true)
-            progress[galleryID]?.set(index, bytesRead * 100F / contentLength)
-    }
+    //region Image fetching
+    /**
+     * Hitomi answers 503 while it brings a subdomain up, so a retry there is expected
+     * rather than exceptional and is not counted. Anything else gets [MAX_RETRY]
+     * attempts before the image is given up on.
+     */
+    private suspend fun fetchImage(galleryID: Int, index: Int, url: String): ByteArray {
+        var limit = MAX_RETRY
 
-    private class ProgressResponseBody(
-        val tag: Any?,
-        val responseBody: ResponseBody,
-        val progressListener : ProgressListener
-    ) : ResponseBody() {
-        private var bufferedSource : BufferedSource? = null
-
-        override fun contentLength() = responseBody.contentLength()
-        override fun contentType() = responseBody.contentType()
-
-        override fun source(): BufferedSource {
-            if (bufferedSource == null)
-                bufferedSource = source(responseBody.source()).buffer()
-
-            return bufferedSource!!
-        }
-
-        private fun source(source: Source) = object: ForwardingSource(source) {
-            var totalBytesRead = 0L
-
-            override fun read(sink: Buffer, byteCount: Long): Long {
-                val bytesRead = super.read(sink, byteCount)
-
-                totalBytesRead += if (bytesRead == -1L) 0L else bytesRead
-                progressListener.invoke(tag as Tag, totalBytesRead, responseBody.contentLength(), bytesRead == -1L)
-
-                return bytesRead
+        while (true) {
+            val attempt = kotlin.runCatching {
+                hitomiClient.getImage(url) { bytesRead, contentLength ->
+                    if (contentLength != null && contentLength > 0L)
+                        progress[galleryID]?.let {
+                            if (it[index].isFinite())
+                                it[index] = bytesRead * 100F / contentLength
+                        }
+                }
             }
+
+            attempt.getOrNull()?.let { return it }
+
+            val failure = attempt.exceptionOrNull()
+
+            if ((failure as? HitomiHttpException)?.status == SERVICE_UNAVAILABLE)
+                delay(RETRY_DELAY)
+            else if (--limit < 0)
+                throw IOException("$galleryID $index $url", failure)
         }
     }
 
-    private val interceptor: PupilInterceptor = { chain ->
-        val request = chain.request()
+    private suspend fun downloadImage(galleryID: Int, index: Int, url: String) {
+        val image = fetchImage(galleryID, index, url)
 
-        var response = kotlin.runCatching {
-            chain.proceed(request)
-        }.getOrNull()
-        var limit = 10
+        val padding = ceil(progress[galleryID]?.size?.let { log10(it.toFloat()) } ?: 0F).toInt()
+        val ext = Url(url).encodedPath.substringAfterLast('.')
 
-        while (response?.isSuccessful != true) {
-            if (response?.code == 503) {
-                Thread.sleep(200)
-            } else if (--limit < 0)
-                break
+        Cache.getInstance(this, galleryID)
+            .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
 
-            response?.close()
-
-            response = kotlin.runCatching {
-                chain.proceed(request)
-            }.getOrNull()
-        }
-
-        if (response == null)
-            response = chain.proceed(request)
-
-        response!!.newBuilder()
-            .body(response.body?.let {
-                ProgressResponseBody(request.tag(), it, progressListener)
-            }).build()
+        progress[galleryID]?.set(index, Float.POSITIVE_INFINITY)
+        notify(galleryID)
     }
     //endregion
 
@@ -216,157 +192,127 @@ class DownloadService : Service() {
 
     fun isCompleted(galleryID: Int) = progress[galleryID]?.toList()?.all { it == Float.POSITIVE_INFINITY } == true
 
-    private val callback = object: Callback {
+    private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-        override fun onFailure(call: Call, e: IOException) {
-            Log.d("PUPILD", "ONFAILURE ${call.request().tag()}, ${e}")
-            FirebaseCrashlytics.getInstance().recordException(e)
-
-            if (e.message?.contains("cancel", true) == false) {
-                val galleryID = (call.request().tag() as Tag).galleryID
-            }
-        }
-
-        override fun onResponse(call: Call, response: Response) {
-            val (galleryID, index, startId) = call.request().tag() as Tag
-            val ext = call.request().url.encodedPath.split('.').last()
-
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching {
-                    val image = response.also { if (it.code != 200) throw IOException( "$galleryID $index ${response.request.url} CODE ${it.code}" ) }.body?.use { it.bytes() } ?: throw Exception("Response null")
-                    val padding = ceil(progress[galleryID]?.size?.let { log10(it.toFloat()) } ?: 0F).toInt()
-
-                    Cache.getInstance(this@DownloadService, galleryID)
-                        .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
-
-                    progress[galleryID]?.set(index, Float.POSITIVE_INFINITY)
-                    notify(galleryID)
-
-                    if (isCompleted(galleryID)) {
-                        if (DownloadManager.getInstance(this@DownloadService)
-                                .getDownloadFolder(galleryID) != null
-                        )
-                            Cache.getInstance(this@DownloadService, galleryID).moveToDownload()
-
-                        startId?.let { stopSelf(it) }
-                    }
-                }.onFailure {
-                    FirebaseCrashlytics.getInstance().recordException(it)
-                }
-            }
-        }
+    /** Stops the service only once nothing else is still downloading. */
+    private fun stopIfIdle(startId: Int?) {
+        if (startId != null && downloadJobs.values.none { it.isActive })
+            stopSelf(startId)
     }
 
     fun cancel(startId: Int? = null) {
-        client.dispatcher.queuedCalls().filter {
-            it.request().tag() is Tag
-        }.forEach {
-            (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
-            it.cancel()
-        }
-        client.dispatcher.runningCalls().filter {
-            it.request().tag() is Tag
-        }.forEach {
-            (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
-            it.cancel()
-        }
+        downloadJobs.keys.toList().forEach { cancel(it) }
 
         progress.clear()
         notification.clear()
         notificationManager.cancelAll()
 
-        startId?.let { stopSelf(it) }
+        stopIfIdle(startId)
     }
 
     fun cancel(galleryID: Int, startId: Int? = null) {
-        client.dispatcher.queuedCalls().filter {
-            (it.request().tag() as? Tag)?.galleryID == galleryID
-        }.forEach {
-            (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
-            it.cancel()
-        }
-        client.dispatcher.runningCalls().filter {
-            (it.request().tag() as? Tag)?.galleryID == galleryID
-        }.forEach {
-            (it.request().tag() as? Tag)?.startId?.let { stopSelf(it) }
-            it.cancel()
-        }
+        downloadJobs.remove(galleryID)?.cancel()
 
         progress.remove(galleryID)
         notification.remove(galleryID)
         notificationManager.cancel(galleryID)
 
-        startId?.let { stopSelf(it) }
+        stopIfIdle(startId)
     }
 
-    fun delete(galleryID: Int, startId: Int? = null) = CoroutineScope(Dispatchers.IO).launch {
+    fun delete(galleryID: Int, startId: Int? = null) = downloadScope.launch {
         cancel(galleryID)
         DownloadManager.getInstance(this@DownloadService).deleteDownloadFolder(galleryID)
         Cache.delete(this@DownloadService, galleryID)
 
-        startId?.let { stopSelf(it) }
+        stopIfIdle(startId)
     }
 
-    fun download(galleryID: Int, priority: Boolean = false, startId: Int? = null): Job = CoroutineScope(Dispatchers.IO).launch {
-        if (DownloadManager.getInstance(this@DownloadService).isDownloading(galleryID))
-            return@launch
+    @Synchronized
+    fun download(galleryID: Int, priority: Boolean = false, startId: Int? = null): Job {
+        downloadJobs[galleryID]?.let { if (it.isActive) return it }
 
-        cleanCache(this@DownloadService)
+        val job = downloadScope.launch(start = CoroutineStart.LAZY) {
+            downloadGallery(galleryID, priority)
+        }
 
-        val cache = Cache.getInstance(this@DownloadService, galleryID)
+        downloadJobs[galleryID] = job
+        job.invokeOnCompletion {
+            downloadJobs.remove(galleryID, job)
+            stopIfIdle(startId)
+        }
+        job.start()
+
+        return job
+    }
+
+    private suspend fun downloadGallery(galleryID: Int, priority: Boolean) {
+        cleanCache(this)
+
+        val cache = Cache.getInstance(this, galleryID)
 
         initNotification(galleryID)
 
         val galleryInfo = cache.getGalleryInfo()
 
-        // Gallery doesn't exist
+        // Gallery doesn't exist. Torn down inline rather than through delete(), which
+        // would cancel this very job and leave progress unset.
         if (galleryInfo == null) {
-            delete(galleryID)
+            notification.remove(galleryID)
+            notificationManager.cancel(galleryID)
+
+            DownloadManager.getInstance(this).deleteDownloadFolder(galleryID)
+            Cache.delete(this, galleryID)
+
+            // An empty list is how the reader tells "not found" from "still loading".
             progress[galleryID] = mutableListOf()
-            return@launch
+            return
         }
 
         histories.add(galleryID)
 
         progress[galleryID] = MutableList(galleryInfo.files.size) { 0F }
 
-        cache.metadata.imageList?.let {
-            it.forEachIndexed { index, image ->
-                progress[galleryID]?.set(index, if (image != null) Float.POSITIVE_INFINITY else 0F)
-            }
+        cache.metadata.imageList?.forEachIndexed { index, image ->
+            progress[galleryID]?.set(index, if (image != null) Float.POSITIVE_INFINITY else 0F)
         }
 
         if (isCompleted(galleryID)) {
-            if (DownloadManager.getInstance(this@DownloadService).getDownloadFolder(galleryID) != null)
-                Cache.getInstance(this@DownloadService, galleryID).moveToDownload()
+            if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
+                cache.moveToDownload()
 
             notificationManager.cancel(galleryID)
-            startId?.let { stopSelf(it) }
-            return@launch
+            return
         }
 
         notification[galleryID]?.setContentTitle(galleryInfo.title.ellipsize(32))
         notify(galleryID)
 
-        val queued = mutableSetOf<Int>()
+        // A priority gallery jumps the queue: everything else is parked and resumed after.
+        val preempted = if (priority)
+            downloadJobs.keys.filterNot { it == galleryID }.onEach { cancel(it) }
+        else
+            emptyList()
 
-        if (priority) {
-            client.dispatcher.queuedCalls().forEach {
-                val queuedID = (it.request().tag() as? Tag)?.galleryID ?: return@forEach
+        coroutineScope {
+            galleryInfo.getImageUrls().forEachIndexed { index, url ->
+                if (progress[galleryID]?.get(index)?.isInfinite() != false) return@forEachIndexed
 
-                if (queued.add(queuedID))
-                    cancel(queuedID)
+                launch {
+                    kotlin.runCatching {
+                        downloadImage(galleryID, index, url)
+                    }.onFailure {
+                        Log.d("PUPILD", "DOWNLOAD FAILED $galleryID $index, $it")
+                        Crashlytics.recordException(it)
+                    }
+                }
             }
         }
 
-        galleryInfo.getRequestBuilders().forEachIndexed { index, it ->
-            if (progress[galleryID]?.get(index)?.isInfinite() == false) {
-                val request = it.tag(Tag(galleryID, index, startId)).build()
-                client.newCall(request).enqueue(callback)
-            }
-        }
+        if (isCompleted(galleryID) && DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
+            cache.moveToDownload()
 
-        queued.forEach { download(it) }
+        preempted.forEach { download(it) }
     }
     //endregion
 
@@ -378,6 +324,18 @@ class DownloadService : Service() {
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
         const val COMMAND_CANCEL = "CANCEL"
         const val COMMAND_DELETE = "DELETE"
+
+        private const val MAX_RETRY = 10
+        private const val RETRY_DELAY = 200L
+        private const val SERVICE_UNAVAILABLE = 503
+
+        /**
+         * In-flight gallery downloads, keyed by gallery ID. Process-wide because
+         * [DownloadManager] has to answer "is this downloading?" without the service.
+         */
+        private val downloadJobs = ConcurrentHashMap<Int, Job>()
+
+        fun isDownloading(galleryID: Int) = downloadJobs[galleryID]?.isActive == true
 
         private fun command(context: Context, extras: Intent.() -> Unit) {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).apply(extras))
@@ -437,10 +395,9 @@ class DownloadService : Service() {
         } else {
             startForeground(R.id.downloader_notification_id, serviceNotification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         }
-        interceptors[Tag::class] = interceptor
     }
 
     override fun onDestroy() {
-        interceptors.remove(Tag::class)
+        downloadScope.cancel()
     }
 }

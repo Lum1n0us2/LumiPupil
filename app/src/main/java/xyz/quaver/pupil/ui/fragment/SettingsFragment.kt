@@ -27,8 +27,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.*
 import com.google.android.gms.oss.licenses.OssLicensesMenuActivity
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import com.google.firebase.crashlytics.internal.model.CrashlyticsReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,13 +34,11 @@ import okhttp3.Dispatcher
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.client
 import xyz.quaver.pupil.clientBuilder
-import xyz.quaver.pupil.clientHolder
+import xyz.quaver.pupil.resetClient
 import xyz.quaver.pupil.types.SendLogException
 import xyz.quaver.pupil.ui.LockActivity
 import xyz.quaver.pupil.ui.SettingsActivity
-import xyz.quaver.pupil.ui.TransferActivity
 import xyz.quaver.pupil.ui.dialog.*
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -110,14 +106,11 @@ class SettingsFragment :
                     ProxyDialogFragment().show(parentFragmentManager, "Proxy Dialog")
                 }
                 "user_id" -> {
-                    FirebaseCrashlytics.getInstance().recordException(SendLogException())
+                    Crashlytics.recordException(SendLogException())
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(
                         ClipData.newPlainText("user_id", Preferences.get<String>("user_id"))
                     )
                     Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
-                }
-                "transfer_data" -> {
-                    activity?.startActivity(Intent(activity, TransferActivity::class.java))
                 }
                 else -> return false
             }
@@ -181,8 +174,7 @@ class SettingsFragment :
                     else
                         clientBuilder.dispatcher((Dispatcher(Executors.newFixedThreadPool(newValue))))
 
-                    clientHolder = null
-                    client
+                    resetClient()
                 }
                 else -> return
             }
@@ -305,9 +297,6 @@ class SettingsFragment :
                                 context.startActivity(Intent(context, OssLicensesMenuActivity::class.java))
                                 true
                             }
-                        }
-                        "transfer_data" -> {
-                            onPreferenceClickListener = this@SettingsFragment
                         }
                     }
 

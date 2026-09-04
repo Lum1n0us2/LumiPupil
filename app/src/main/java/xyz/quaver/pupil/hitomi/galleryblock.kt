@@ -16,48 +16,38 @@
 
 package xyz.quaver.pupil.hitomi
 
+import io.ktor.client.call.body
 import kotlinx.serialization.Serializable
-import org.jsoup.Jsoup
-import java.net.URL
-import java.net.URLDecoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import javax.net.ssl.HttpsURLConnection
-import kotlin.io.readText
 
 //galleryblock.js
-fun fetchNozomi(area: String? = null, tag: String = "index", language: String = "all", start: Int = -1, count: Int = -1) : Pair<List<Int>, Int> {
+suspend fun HitomiClient.fetchNozomi(area: String? = null, tag: String = "index", language: String = "all", start: Int = -1, count: Int = -1) : Pair<List<Int>, Int> {
     val url = when(area) {
         null -> "$protocol//$domain/$tag-$language$nozomiextension"
         else -> "$protocol//$domain/$area/$tag-$language$nozomiextension"
     }
 
-    with(URL(url).openConnection() as HttpsURLConnection) {
-        requestMethod = "GET"
+    val range = if (start != -1 && count != -1)
+        (start.toLong() * 4)..((start + count).toLong() * 4 - 1)
+    else
+        null
 
-        if (start != -1 && count != -1) {
-            val startByte = start*4
-            val endByte = (start+count)*4-1
+    val response = get(url, range)
 
-            setRequestProperty("Range", "bytes=$startByte-$endByte")
-        }
+    val totalItems = response.headers["Content-Range"]
+        ?.replace(Regex("^[Bb]ytes \\d+-\\d+/"), "")?.toInt()?.div(4) ?: 0
 
-        connect()
+    val nozomi = ArrayList<Int>()
 
-        val totalItems = getHeaderField("Content-Range")
-            .replace(Regex("^[Bb]ytes \\d+-\\d+/"), "").toInt() / 4
+    val arrayBuffer = ByteBuffer
+        .wrap(response.body<ByteArray>())
+        .order(ByteOrder.BIG_ENDIAN)
 
-        val nozomi = ArrayList<Int>()
+    while (arrayBuffer.hasRemaining())
+        nozomi.add(arrayBuffer.int)
 
-        val arrayBuffer = ByteBuffer
-            .wrap(inputStream.readBytes())
-            .order(ByteOrder.BIG_ENDIAN)
-
-        while (arrayBuffer.hasRemaining())
-            nozomi.add(arrayBuffer.int)
-
-        return Pair(nozomi, totalItems)
-    }
+    return Pair(nozomi, totalItems)
 }
 
 @Serializable
@@ -74,7 +64,7 @@ data class GalleryBlock(
     val groups: List<String> = emptyList()
 )
 
-suspend fun getGalleryBlock(galleryID: Int) : GalleryBlock {
+suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
     val info = getGalleryInfo(galleryID)
 
     return GalleryBlock(

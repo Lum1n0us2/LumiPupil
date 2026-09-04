@@ -28,10 +28,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okhttp3.Request
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.*
-import xyz.quaver.pupil.client
 import xyz.quaver.pupil.hitomi.*
 import java.io.File
 import java.io.IOException
@@ -173,7 +171,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         return metadata.galleryBlock
             ?: withContext(Dispatchers.IO) {
                 try {
-                    getGalleryBlock(galleryID).also {
+                    hitomiClient.getGalleryBlock(galleryID).also {
                         setMetadata { metadata -> metadata.galleryBlock = it }
                     }
                 } catch (e: Exception) { return@withContext null }
@@ -185,12 +183,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         findFile(".thumbnail")?.uri
             ?: getGalleryBlock()?.thumbnails?.firstOrNull()?.let { withContext(Dispatchers.IO) {
                 kotlin.runCatching {
-                    val request = Request.Builder()
-                        .url(it)
-                        .header("Referer", "https://hitomi.la/")
-                        .build()
-
-                    client.newCall(request).execute().also { if (it.code != 200) throw IOException() }.body?.use { it.bytes() }
+                    hitomiClient.getImage(it)
                 }.getOrNull()?.let { thumbnail -> kotlin.runCatching {
                     cacheFolder.getChild(".thumbnail").also {
                         if (!it.exists())
@@ -206,7 +199,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         return metadata.galleryInfo
             ?: withContext(Dispatchers.IO) {
                 try {
-                    getGalleryInfo(galleryID).also {
+                    hitomiClient.getGalleryInfo(galleryID).also {
                         setMetadata { metadata ->
                             metadata.galleryInfo = it
 

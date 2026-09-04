@@ -13,8 +13,6 @@
     <string name="channel_downloader_description">ダウンローダの状態を表示</string>
     <string name="channel_update">アップデート</string>
     <string name="channel_update_description">アップデートの進行状況を表示</string>
-    <string name="channel_transfer">転送</string>
-    <string name="channel_transfer_description">他の機器へのデータ転送の進行状況を表示</string>
 
     <string name="unable_to_connect">hitomi.laに接続できません</string>
     <string name="lock_corrupted">ロックファイルが破損されています。Pupilを再インストールしてください。</string>
@@ -66,6 +64,7 @@
     <string name="search_all">すべての作品を対象に検索</string>
     <string name="search_show_histories">履歴を見る</string>
     <string name="search_show_tags">お気に入りのタグを見る</string>
+    <string name="search_favorite_artists">お気に入りの作家</string>
 
     <string name="gallery_details">作品情報</string>
     <string name="gallery_thumbnails">サムネイル</string>
@@ -150,7 +149,6 @@
     <string name="settings_nomedia_title">画像を隠す</string>
     <string name="settings_low_quality">低解像度の画像</string>
     <string name="settings_low_quality_summary">読込速度とデータ使用料を改善するため低解像度の画像を読み込む</string>
-    <string name="settings_transfer_data">他の機器にデータを転送</string>
 
     <string name="settings_app_lock">アプリをロック</string>
     <string name="settings_app_lock_type">アップをロックする方法</string>
@@ -230,4 +228,13 @@
     <string name="search_required_tags_title">必須タグ</string>
     <string name="search_required_tags_description">これらのタグをすべて含む作品のみが表示されます。</string>
     <string name="search_required_tags_remove">必須タグを解除</string>
+    <string name="tag_add_favorite">お気に入りのタグに追加</string>
+    <string name="tag_remove_favorite">お気に入りのタグから削除</string>
+    <string name="gallery_open">ビューアで開く</string>
+    <string name="gallery_close">閉じる</string>
+    <string name="doujinshi">同人誌</string>
+    <string name="manga">漫画</string>
+    <string name="artist_cg">アーティストCG</string>
+    <string name="game_cg">ゲームCG</string>
+    <string name="image_set">イメージまとめ</string>
 </resources>

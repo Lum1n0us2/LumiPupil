@@ -34,16 +34,23 @@ import android.view.animation.Animation
 import android.view.animation.AnticipateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.TranslateAnimation
+import androidx.activity.addCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.vectordrawable.graphics.drawable.Animatable2Compat
 import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import com.google.android.material.snackbar.Snackbar
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.mlkit.vision.face.Face
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +63,7 @@ import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.camera
 import xyz.quaver.pupil.util.checkNotificationEnabled
@@ -87,6 +95,16 @@ class ReaderActivity : BaseActivity() {
     private val isRtl: Boolean
         get() = (binding.recyclerview.adapter as? ReaderAdapter)
             ?.let { if (it.isMultipage) it.isRtl else null } ?: Preferences["rtl", false]
+
+    private var touchX = 0F
+
+    //-1 when the tap lands on the side the reading starts from
+    private val turn: Int
+        get() {
+            val layoutManager = binding.recyclerview.layoutManager as? LinearLayoutManager ?: return 1
+
+            return if (touchX < binding.recyclerview.width/2 != layoutManager.reverseLayout) -1 else 1
+        }
 
     private var isScroll = true
     private var isFullscreen = false
@@ -138,6 +156,8 @@ class ReaderActivity : BaseActivity() {
 
     private lateinit var binding: ReaderActivityBinding
 
+    private var systemBars = Insets.NONE
+
     private val requestNotificationPermssionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         if (!isGranted) {
             showNotificationPermissionExplanationDialog(this)
@@ -145,6 +165,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -154,15 +175,83 @@ class ReaderActivity : BaseActivity() {
 
         handleIntent(intent)
         cache = Cache.getInstance(this, galleryID)
-        FirebaseCrashlytics.getInstance().setCustomKey("GalleryID", galleryID)
+        Crashlytics.setCustomKey("GalleryID", galleryID)
 
         if (galleryID == 0) {
-            onBackPressed()
+            finish()
             return
         }
 
         initDownloadListener()
         initView()
+        applyWindowInsets()
+
+        onBackPressedDispatcher.addCallback(this) {
+            if (isScroll && !isFullscreen) {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                return@addCallback
+            }
+
+            if (isFullscreen) {
+                isFullscreen = false
+                fullscreen(false)
+            }
+
+            if (!isScroll) {
+                isScroll = true
+                scrollMode(true)
+            }
+        }
+    }
+
+    // The pages stay edge to edge; only the chrome drawn over them is inset.
+    // AppCompat already offsets the action bar itself, but leaves the status
+    // bar strip above it transparent, so the clock would sit on the artwork.
+    private fun applyWindowInsets() {
+        val fabMargin = resources.getDimensionPixelSize(R.dimen.reader_fab_margin)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // ActionBarOverlayLayout folds the action bar's own height into the
+            // top inset it hands down, so the status bar has to be read off the
+            // window or the scrim comes out an action bar too tall.
+            val statusBar = ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: bars.top
+
+            binding.statusBarScrim.updateLayoutParams { height = statusBar }
+
+            // clipToPadding is off, so pages still travel under the bars while
+            // scrolling; the padding is what lets the first and last one come
+            // out from behind them at rest. bars.top already includes the
+            // action bar, which is what the pages have to clear.
+            binding.recyclerview.updatePadding(top = bars.top, bottom = bars.bottom)
+
+            systemBars = bars
+            applyFastScrollerTrackInsets()
+
+            binding.fab.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = fabMargin + bars.bottom
+                leftMargin = fabMargin + bars.left
+                rightMargin = fabMargin + bars.right
+            }
+
+            insets
+        }
+    }
+
+    // The fast scroller draws over the list rather than in it, so padding does
+    // not reach it and its handle would ride under the action bar and the
+    // gesture bar. Its track is shortened instead — but the margins are named
+    // for the ends of the track, not the edges of the screen, so they only mean
+    // top and bottom while the scroller is vertical. Fullscreen turns it
+    // horizontal, where the same values would push the track in from the left
+    // and right, and there is nothing to avoid there anyway.
+    private fun applyFastScrollerTrackInsets() {
+        val vertical = !isFullscreen
+
+        binding.scroller.trackMarginStart = if (vertical) systemBars.top else 0
+        binding.scroller.trackMarginEnd = if (vertical) systemBars.bottom else 0
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -268,21 +357,6 @@ class ReaderActivity : BaseActivity() {
             DownloadService.cancel(this, galleryID)
     }
 
-    override fun onBackPressed() {
-        if (isScroll and !isFullscreen)
-            super.onBackPressed()
-
-        if (isFullscreen) {
-            isFullscreen = false
-            fullscreen(false)
-        }
-
-        if (!isScroll) {
-            isScroll = true
-            scrollMode(true)
-        }
-    }
-
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         //currentPage is 1-based
         return when(keyCode) {
@@ -380,10 +454,19 @@ class ReaderActivity : BaseActivity() {
                         scrollMode(false)
                         fullscreen(true)
                     } else {
-                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread+1, 0)
+                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread+turn, 0)
                     }
                 }
             }
+
+            addOnItemTouchListener(object: RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(recyclerView: RecyclerView, event: MotionEvent): Boolean {
+                    if (event.action == MotionEvent.ACTION_DOWN)
+                        touchX = event.x
+
+                    return false
+                }
+            })
 
             addOnScrollListener(object: RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -466,31 +549,39 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun fullscreen(isFullscreen: Boolean) {
-        with(window.attributes) {
-            if (isFullscreen) {
-                flags = flags or WindowManager.LayoutParams.FLAG_FULLSCREEN
-                supportActionBar?.hide()
-                binding.fab.visibility = View.INVISIBLE
-                binding.scroller.let {
-                    it.handleWidth = resources.getDimensionPixelSize(R.dimen.thumb_height)
-                    it.handleHeight = resources.getDimensionPixelSize(R.dimen.thumb_width)
-                    it.handleDrawable = ContextCompat.getDrawable(this@ReaderActivity, R.drawable.thumb_horizontal)
-                    it.fastScrollDirection = RecyclerViewFastScroller.FastScrollDirection.HORIZONTAL
-                }
-            } else {
-                flags = flags and WindowManager.LayoutParams.FLAG_FULLSCREEN.inv()
-                supportActionBar?.show()
-                binding.fab.visibility = View.VISIBLE
-                binding.scroller.let {
-                    it.handleWidth = resources.getDimensionPixelSize(R.dimen.thumb_width)
-                    it.handleHeight = resources.getDimensionPixelSize(R.dimen.thumb_height)
-                    it.handleDrawable = ContextCompat.getDrawable(this@ReaderActivity, R.drawable.thumb)
-                    it.fastScrollDirection = RecyclerViewFastScroller.FastScrollDirection.VERTICAL
-                }
-            }
+        // FLAG_FULLSCREEN is a no-op once the app is edge to edge; the bars are
+        // the inset controller's to hide, and swiping brings them back.
+        with(WindowInsetsControllerCompat(window, binding.root)) {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
-            window.attributes = this
+            if (isFullscreen) hide(WindowInsetsCompat.Type.systemBars())
+            else show(WindowInsetsCompat.Type.systemBars())
         }
+
+        if (isFullscreen) {
+            supportActionBar?.hide()
+            binding.statusBarScrim.visibility = View.GONE
+            binding.fab.visibility = View.INVISIBLE
+            binding.scroller.let {
+                it.handleWidth = resources.getDimensionPixelSize(R.dimen.thumb_height)
+                it.handleHeight = resources.getDimensionPixelSize(R.dimen.thumb_width)
+                it.handleDrawable = ContextCompat.getDrawable(this, R.drawable.thumb_horizontal)
+                it.fastScrollDirection = RecyclerViewFastScroller.FastScrollDirection.HORIZONTAL
+            }
+        } else {
+            supportActionBar?.show()
+            binding.statusBarScrim.visibility = View.VISIBLE
+            binding.fab.visibility = View.VISIBLE
+            binding.scroller.let {
+                it.handleWidth = resources.getDimensionPixelSize(R.dimen.thumb_width)
+                it.handleHeight = resources.getDimensionPixelSize(R.dimen.thumb_height)
+                it.handleDrawable = ContextCompat.getDrawable(this, R.drawable.thumb)
+                it.fastScrollDirection = RecyclerViewFastScroller.FastScrollDirection.VERTICAL
+            }
+        }
+
+        applyFastScrollerTrackInsets()
 
         binding.recyclerview.adapter = binding.recyclerview.adapter   // Force to redraw
     }

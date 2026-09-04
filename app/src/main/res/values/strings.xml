@@ -43,8 +43,6 @@
     <string name="channel_update">Update</string>
     <string name="channel_update_description">Shows update progress</string>
 
-    <string name="channel_transfer">Transfer</string>
-    <string name="channel_transfer_description">Shows progress of transferring data to another device</string>
 
     <string name="unable_to_connect">Unable to connect to hitomi.la</string>
 
@@ -100,6 +98,7 @@
     <string name="search_all">Search all galleries</string>
     <string name="search_show_histories">Show histories</string>
     <string name="search_show_tags">Show favorite tags</string>
+    <string name="search_favorite_artists">Favorite Artists</string>
 
     <string name="gallery_details">Details</string>
     <string name="gallery_thumbnails">Thumbnails</string>
@@ -199,7 +198,6 @@
     <string name="settings_nomedia_title">Hide image from gallery</string>
     <string name="settings_low_quality">Low quality images</string>
     <string name="settings_low_quality_summary">Load low quality images to improve load speed and data usage</string>
-    <string name="settings_transfer_data">Transfer data to another device</string>
 
     <!-- SETTINGS/APP LOCK -->
 
@@ -294,4 +292,13 @@
     <string name="search_required_tags_title">Required tags</string>
     <string name="search_required_tags_description">Only galleries carrying every one of these tags are shown.</string>
     <string name="search_required_tags_remove">Remove required tag</string>
+    <string name="tag_add_favorite">Add to favorite tags</string>
+    <string name="tag_remove_favorite">Remove from favorite tags</string>
+    <string name="gallery_open">Open in the reader</string>
+    <string name="gallery_close">Close</string>
+    <string name="doujinshi">Doujinshi</string>
+    <string name="manga">Manga</string>
+    <string name="artist_cg">Artist CG</string>
+    <string name="game_cg">Game CG</string>
+    <string name="image_set">Image Set</string>
 </resources>

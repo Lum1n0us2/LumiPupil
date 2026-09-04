@@ -20,8 +20,6 @@
     <string name="channel_update">更新</string>
     <string name="channel_update_description">顯示更新狀態</string>
 
-    <string name="channel_transfer">轉送</string>
-    <string name="channel_transfer_description">顯示轉送數據到其他裝置的進度</string>
 
     <string name="unable_to_connect">沒法與hitomi.la建立連線</string>
 
@@ -70,6 +68,7 @@
     <string name="search_all">搜尋所有相簿</string>
     <string name="search_show_histories">顯示歷史</string>
     <string name="search_show_tags">顯示收藏的標籤</string>
+    <string name="search_favorite_artists">收藏的作者</string>
 
     <string name="gallery_details">詳情</string>
     <string name="gallery_thumbnails">縮圖</string>
@@ -152,7 +151,6 @@
     <string name="settings_nomedia_title">在相簿中隱藏影像</string>
     <string name="settings_low_quality">低質影像</string>
     <string name="settings_low_quality_summary">載入低質影像以改善載入速度和流量用量。</string>
-    <string name="settings_transfer_data">轉移數據到其他裝置</string>
 
     <!-- SETTINGS/APP LOCK -->
 
@@ -254,6 +252,15 @@
     <string name="search_required_tags_title">必要標籤</string>
     <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
     <string name="search_required_tags_remove">移除必要標籤</string>
+    <string name="tag_add_favorite">加入收藏的標籤</string>
+    <string name="tag_remove_favorite">從收藏的標籤移除</string>
+    <string name="gallery_open">在閱讀器中開啟</string>
+    <string name="gallery_close">關閉</string>
+    <string name="doujinshi">同人誌</string>
+    <string name="manga">漫畫</string>
+    <string name="artist_cg">畫師CG</string>
+    <string name="game_cg">遊戲CG</string>
+    <string name="image_set">圖集</string>
     <string name="settings_reader_title">閱讀器設定</string>
     <string name="settings_multipage_title">雙頁顯示</string>
     <string name="settings_multipage_summary">一次顯示兩頁</string>

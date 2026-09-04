@@ -39,6 +39,10 @@ data class Tag(val area: String?, val tag: String, val isNegative: Boolean = fal
                 }
             }
         }
+
+        /** [parse], with the implicit "tag" namespace spelled out. */
+        fun parseNamespaced(tag: String): Tag =
+            parse(tag).let { if (it.area == null) it.copy(area = "tag") else it }
     }
 
     override fun toString(): String {
