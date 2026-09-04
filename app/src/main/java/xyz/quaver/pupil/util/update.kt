@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.util
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
@@ -163,6 +164,9 @@ fun checkUpdate(context: Context, force: Boolean = false) {
         }
 
         launch(Dispatchers.Main) {
+            if (context is Activity && (context.isFinishing || context.isDestroyed))
+                return@launch
+
             dialog.show()
         }
     }
