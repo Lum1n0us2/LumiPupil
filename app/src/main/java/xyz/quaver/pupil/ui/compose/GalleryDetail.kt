@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -59,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,8 +70,6 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -90,62 +91,70 @@ import xyz.quaver.pupil.util.wordCapitalize
  * Full-screen port of the View `GalleryDialog`: the cover, the gallery's tags as
  * chips that search for themselves, the thumbnail pager and the related
  * galleries, over a button into the reader.
+ *
+ * Drawn as an overlay rather than a [androidx.compose.ui.window.Dialog] because a
+ * dialog window is measured against the area between the system bars, which would
+ * leave the page ending in a band of whatever is behind it.
  */
 @Composable
-fun GalleryDetailDialog(
+fun GalleryDetailPage(
     galleryID: Int,
     onDismiss: () -> Unit,
     onOpen: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
     onRelatedLongClick: (Int) -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val gallery by produceState<Result<Gallery>?>(null, galleryID) {
-            value = withContext(Dispatchers.IO) {
-                runCatching { hitomiClient.getGallery(galleryID) }
-            }
+    BackHandler(onBack = onDismiss)
+
+    val gallery by produceState<Result<Gallery>?>(null, galleryID) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { hitomiClient.getGallery(galleryID) }
         }
+    }
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.gallery_close),
-                    )
-                }
-            },
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            // Keeps gestures that miss the page's own controls off the screen
+            // underneath it.
+            .pointerInput(Unit) { },
+        topBar = {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.statusBarsPadding(),
             ) {
-                when (val result = gallery) {
-                    null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.gallery_close),
+                )
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            when (val result = gallery) {
+                null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                    else -> result.fold(
-                        onSuccess = { galleryDetail ->
-                            GalleryDetail(
-                                galleryID = galleryID,
-                                gallery = galleryDetail,
-                                onOpen = onOpen,
-                                onTagClick = onTagClick,
-                                onRelatedLongClick = onRelatedLongClick,
-                            )
-                        },
-                        onFailure = {
-                            ErrorMessage(
-                                modifier = Modifier.align(Alignment.Center),
-                                kaomoji = "(×_×)⌒☆",
-                            ) { Text(stringResource(R.string.unable_to_connect)) }
-                        },
-                    )
-                }
+                else -> result.fold(
+                    onSuccess = { galleryDetail ->
+                        GalleryDetail(
+                            galleryID = galleryID,
+                            gallery = galleryDetail,
+                            onOpen = onOpen,
+                            onTagClick = onTagClick,
+                            onRelatedLongClick = onRelatedLongClick,
+                        )
+                    },
+                    onFailure = {
+                        ErrorMessage(
+                            modifier = Modifier.align(Alignment.Center),
+                            kaomoji = "(×_×)⌒☆",
+                        ) { Text(stringResource(R.string.unable_to_connect)) }
+                    },
+                )
             }
         }
     }
