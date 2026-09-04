@@ -21,6 +21,7 @@ package xyz.quaver.pupil.hitomi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import xyz.quaver.pupil.favoriteTags
 
 val validNamespace = listOf(
     "female",
@@ -62,13 +63,31 @@ sealed interface SearchQuery {
     }
 
     data class Not(val query: SearchQuery) : SearchQuery
+
+    /**
+     * Every favourited `artist:` and `group:` tag, ORed together -- a work is
+     * often credited to the circle rather than the person, so following one
+     * without the other misses half of what you are looking for.
+     *
+     * Resolved when the query runs, so favouriting an artist widens searches
+     * already built around it.
+     */
+    data object FavoriteArtists : SearchQuery
 }
+
+private val favoriteArtistNamespaces = setOf("artist", "group")
+
+private fun favoriteArtistTags(): List<SearchQuery.Tag> =
+    favoriteTags.items
+        .filter { it.area in favoriteArtistNamespaces }
+        .map { SearchQuery.Tag(it.area, it.tag) }
 
 private suspend fun HitomiClient.allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
 private fun SearchQuery.containsOr(): Boolean = when (this) {
     is SearchQuery.Tag -> false
+    is SearchQuery.FavoriteArtists -> true
     is SearchQuery.Or -> true
     is SearchQuery.And -> queries.any { it.containsOr() }
     is SearchQuery.Not -> query.containsOr()
@@ -78,6 +97,8 @@ suspend fun HitomiClient.evaluate(query: SearchQuery, sortMode: SortMode): IntAr
     val ids = evaluateNode(query, sortMode)
 
     return when {
+        ids.isEmpty() -> ids
+
         sortMode == SortMode.RANDOM -> ids.also { it.shuffle() }
 
         !query.containsOr() -> ids
@@ -91,6 +112,12 @@ private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: Sort
         when (query) {
             is SearchQuery.Tag ->
                 getGalleryIDsForQuery(query.toString().lowercase(), sortMode)
+
+            is SearchQuery.FavoriteArtists ->
+                favoriteArtistTags().let { artists ->
+                    if (artists.isEmpty()) IntArray(0)
+                    else evaluateNode(SearchQuery.Or(artists), sortMode)
+                }
 
             is SearchQuery.And -> {
                 val (negative, positive) = query.queries.partition { it is SearchQuery.Not }
