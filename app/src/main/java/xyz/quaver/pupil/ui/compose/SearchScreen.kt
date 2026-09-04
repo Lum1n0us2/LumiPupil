@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -124,19 +126,21 @@ fun SearchScreen(
     }
 
     val density = LocalDensity.current
-    // The bar is 64dp tall including its margin. The status bar inset is already
-    // applied (and consumed) by the Scaffold, so it must not be added again here.
+    // The bar is 64dp tall including its margin. The Scaffold applies (and
+    // consumes) the status bar inset, so the bar sits below the status bar and
+    // has to travel that far again to leave the screen.
     val searchBarSpace = 64.dp
-    val searchBarHeightPx = with(density) { searchBarSpace.roundToPx() }
+    val searchBarTravelPx =
+        with(density) { searchBarSpace.roundToPx() } + WindowInsets.statusBars.getTop(density)
 
     // Slides the search bar away as the list scrolls down, mirroring the
     // reference implementation's SearchLayout.
-    val nestedScroll = remember(searchBarHeightPx) {
+    val nestedScroll = remember(searchBarTravelPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 viewModel.searchBarOffset =
                     (viewModel.searchBarOffset + available.y.roundToInt())
-                        .coerceIn(-searchBarHeightPx, 0)
+                        .coerceIn(-searchBarTravelPx, 0)
                 return Offset.Zero
             }
         }
