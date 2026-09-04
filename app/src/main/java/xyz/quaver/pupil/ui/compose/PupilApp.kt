@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -66,6 +67,9 @@ fun PupilApp(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        // Screens draw behind the transparent status bar and keep the inset off
+        // themselves; the bottom bar still gets its own from innerPadding.
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             NavigationBar {
                 Destination.entries.forEach { destination ->
@@ -100,9 +104,9 @@ fun PupilApp(
         NavHost(
             navController = navController,
             startDestination = Destination.Home.route,
-            // Consume as well as apply: otherwise statusBarsPadding()/imePadding()
-            // further in would add insets Scaffold has already accounted for,
-            // stacking the bottom bar's height on top of the keyboard inset.
+            // Consume as well as apply: otherwise imePadding() further in would
+            // add insets Scaffold has already accounted for, stacking the bottom
+            // bar's height on top of the keyboard inset.
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),

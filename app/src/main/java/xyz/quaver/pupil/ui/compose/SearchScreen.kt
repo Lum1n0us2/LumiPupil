@@ -30,10 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -126,12 +127,12 @@ fun SearchScreen(
     }
 
     val density = LocalDensity.current
-    // The bar is 64dp tall including its margin. The Scaffold applies (and
-    // consumes) the status bar inset, so the bar sits below the status bar and
-    // has to travel that far again to leave the screen.
+    // The bar is 64dp tall including its margin and sits below the status bar,
+    // which the list scrolls behind, so it has to cross that strip as well to
+    // leave the screen.
     val searchBarSpace = 64.dp
-    val searchBarTravelPx =
-        with(density) { searchBarSpace.roundToPx() } + WindowInsets.statusBars.getTop(density)
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val searchBarTravelPx = with(density) { (statusBarHeight + searchBarSpace).roundToPx() }
 
     // Slides the search bar away as the list scrolls down, mirroring the
     // reference implementation's SearchLayout.
@@ -208,11 +209,11 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(nestedScroll),
-                        // Leave room for the floating search bar.
+                        // Leave room for the status bar and the floating search bar.
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
-                            top = searchBarSpace + 8.dp,
+                            top = statusBarHeight + searchBarSpace + 8.dp,
                             bottom = 8.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
