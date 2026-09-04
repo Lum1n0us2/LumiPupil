@@ -126,12 +126,9 @@
 
     <string name="settings_manage_storage">管理存儲位置</string>
     <string name="settings_storage_usage">現正使用 %s</string>
-    <string name="settings_storage_usage_loading">計算存儲用量…</string>
     <string name="settings_clear_cache">清除快取</string>
     <string name="settings_clear_cache_alert_message">快取清除後會影響影像載入速度，確定嗎？</string>
     <string name="settings_recover_downloads">重建下載資料庫</string>
-    <string name="settings_clear_downloads">清除下載</string>
-    <string name="settings_clear_downloads_alert_message">這會刪掉所有下載相簿。\n你要繼續嗎？</string>
     <string name="settings_clear_history">清除歷史記錄</string>
     <string name="settings_clear_history_alert_message">你想清除歷史記錄嗎？</string>
     <string name="settings_clear_history_summary">有 %1$d 條歷史記錄</string>

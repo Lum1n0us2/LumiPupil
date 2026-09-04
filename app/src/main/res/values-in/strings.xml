@@ -129,12 +129,9 @@
 
     <string name="settings_manage_storage">Kelola Penyimpanan</string>
     <string name="settings_storage_usage">Sedang menggunakan %s</string>
-    <string name="settings_storage_usage_loading">Menghitung penggunaan penyimpanan…</string>
     <string name="settings_clear_cache">Bersihkan cache</string>
     <string name="settings_clear_cache_alert_message">Menghapus cache bisa mempengaruhi kecepatan memuat gambar, lanjutkan?</string>
     <string name="settings_recover_downloads">Buat ulang daftar terunduh</string>
-    <string name="settings_clear_downloads">Bersihkan daftar unduhan</string>
-    <string name="settings_clear_downloads_alert_message">Ini akan menghapus semua hasil unduhan.\nLanjutkan?</string>
     <string name="settings_clear_history">Hapus riwayat</string>
     <string name="settings_clear_history_alert_message">Ini akan menghapus seluruh isi riwayat, lanjutkan?</string>
     <string name="settings_clear_history_summary">%1$d entri riwayat disimpan</string>
