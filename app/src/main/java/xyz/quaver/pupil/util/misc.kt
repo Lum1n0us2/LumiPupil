@@ -30,8 +30,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import kotlinx.serialization.json.*
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.GalleryInfo
@@ -78,13 +76,6 @@ fun byteToString(byte: Long, precision : Int = 1) : String {
  */
 fun Int.normalizeID() = this.and(0xFFFF)
 
-fun OkHttpClient.Builder.proxyInfo(proxyInfo: ProxyInfo) = this.apply {
-    proxy(proxyInfo.proxy())
-    proxyInfo.authenticator()?.let {
-        proxyAuthenticator(it)
-    }
-}
-
 val formatMap = mapOf<String, GalleryBlock.() -> (String)>(
     "-id-" to { id.toString() },
     "-title-" to { title },
@@ -109,20 +100,16 @@ fun GalleryBlock.formatDownloadFolderTest(format: String): String =
         }
     }.replace(Regex("""[*\\|"?><:/]"""), "").ellipsize(127)
 
-suspend fun GalleryInfo.getRequestBuilders(): List<Request.Builder> {
+suspend fun GalleryInfo.getImageUrls(): List<String> {
     val galleryID = this.id.toIntOrNull() ?: 0
     return this.files.map {
-        Request.Builder()
-            .url(
-                runCatching {
-                    hitomiClient.imageUrlFromImage(galleryID, it, false)
-                }
-                .onFailure {
-                    Crashlytics.recordException(it)
-                }
-                .getOrDefault("https://a/")
-            )
-            .header("Referer", "https://hitomi.la/")
+        runCatching {
+            hitomiClient.imageUrlFromImage(galleryID, it, false)
+        }
+        .onFailure {
+            Crashlytics.recordException(it)
+        }
+        .getOrDefault("https://a/")
     }
 }
 

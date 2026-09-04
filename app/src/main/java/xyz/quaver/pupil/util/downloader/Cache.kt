@@ -28,10 +28,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okhttp3.Request
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.*
-import xyz.quaver.pupil.okHttpClient
 import xyz.quaver.pupil.hitomi.*
 import java.io.File
 import java.io.IOException
@@ -185,12 +183,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         findFile(".thumbnail")?.uri
             ?: getGalleryBlock()?.thumbnails?.firstOrNull()?.let { withContext(Dispatchers.IO) {
                 kotlin.runCatching {
-                    val request = Request.Builder()
-                        .url(it)
-                        .header("Referer", "https://hitomi.la/")
-                        .build()
-
-                    okHttpClient.newCall(request).execute().also { if (it.code != 200) throw IOException() }.body?.use { it.bytes() }
+                    hitomiClient.getImage(it)
                 }.getOrNull()?.let { thumbnail -> kotlin.runCatching {
                     cacheFolder.getChild(".thumbnail").also {
                         if (!it.exists())

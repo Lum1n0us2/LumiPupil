@@ -20,6 +20,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.cache.storage.FileStorage
+import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
@@ -30,6 +31,8 @@ import xyz.quaver.pupil.Pupil
 import xyz.quaver.pupil.client
 import java.io.File
 import java.io.IOException
+
+class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
 
 class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpClient) {
     internal val gg = Gg(this)
@@ -46,14 +49,31 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
                 header(HttpHeaders.Range, "bytes=${range.first}-${range.last}")
             }
         }.also {
-            if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
+            if (!it.status.isSuccess()) throw HitomiResponseException(it.status.value)
         }
 
     internal suspend fun getText(url: String): String = get(url).bodyAsText()
 
     internal suspend fun getBytes(url: String, range: LongRange? = null): ByteArray =
         get(url, range).body()
+
+    /**
+     * A gallery image. Separate from [getBytes] because callers want progress, and
+     * because the image hosts fail differently: [HitomiHttpException] carries the
+     * code so the downloader can tell a 503 worth retrying from a real failure.
+     */
+    suspend fun getImage(
+        url: String,
+        onProgress: ((bytesRead: Long, contentLength: Long?) -> Unit)? = null,
+    ): ByteArray =
+        http.get(url) {
+            onProgress?.let { listener -> onDownload { read, total -> listener(read, total) } }
+        }.also {
+            if (!it.status.isSuccess()) throw HitomiHttpException(it.status.value)
+        }.body()
 }
+
+class HitomiHttpException(val status: Int) : IOException("CODE $status")
 
 val hitomiClient: HitomiClient by lazy {
     HitomiClient(
