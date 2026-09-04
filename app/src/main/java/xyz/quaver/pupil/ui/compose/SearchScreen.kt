@@ -18,83 +18,30 @@
 
 package xyz.quaver.pupil.ui.compose
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.favoriteTags
-import xyz.quaver.pupil.favorites
-import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SortMode
-import xyz.quaver.pupil.hitomi.getGalleryInfo
-import xyz.quaver.pupil.hitomi.hitomiClient
-import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 import xyz.quaver.pupil.util.DefaultQuery
-import xyz.quaver.pupil.util.translations
-import xyz.quaver.pupil.util.wordCapitalize
 
 private val sortModeLabels = listOf(
     SortMode.DATE_ADDED to R.string.main_menu_sort_date_added,
@@ -114,7 +61,7 @@ fun SearchScreen(
 ) {
     // Kick off the first page once, rather than on every recomposition.
     LaunchedEffect(Unit) {
-        if (viewModel.searchResults.isEmpty() && viewModel.exception == null) viewModel.search()
+        if (viewModel.galleries.isEmpty() && viewModel.exception == null) viewModel.load()
     }
 
     LaunchedEffect(Unit) {
@@ -123,131 +70,17 @@ fun SearchScreen(
             .collect { viewModel.onDefaultQueryChange() }
     }
 
-    val density = LocalDensity.current
-    // The bar is 64dp tall including its margin. The status bar inset is already
-    // applied (and consumed) by the Scaffold, so it must not be added again here.
-    val searchBarSpace = 64.dp
-    val searchBarHeightPx = with(density) { searchBarSpace.roundToPx() }
-
-    // Slides the search bar away as the list scrolls down, mirroring the
-    // reference implementation's SearchLayout.
-    val nestedScroll = remember(searchBarHeightPx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                viewModel.searchBarOffset =
-                    (viewModel.searchBarOffset + available.y.roundToInt())
-                        .coerceIn(-searchBarHeightPx, 0)
-                return Offset.Zero
-            }
-        }
-    }
-
-    var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
-
-    // A detail opened from another detail stacks, the way the dialogs did.
-    val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf() }
-
-    // A page turn replaces the whole list, so start it back at the top the way
-    // rebinding the RecyclerView did.
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(viewModel.currentPage) { listState.scrollToItem(0) }
-
-    HitomiSearchBar(
-        query = viewModel.query,
-        onQueryChange = viewModel::onQueryChange,
-        topOffset = viewModel.searchBarOffset,
-        onTopOffsetChange = { viewModel.searchBarOffset = it },
-        state = searchBarState,
-        onStateChange = { searchBarState = it },
-        onOpenGallery = { galleryID ->
-            searchBarState = HitomiSearchBarState.NORMAL
-            detailStack.add(galleryID)
-        },
-        actions = {
-            SortModeMenu(
-                sortMode = viewModel.sortMode,
-                onSortModeChange = viewModel::onSortModeChange,
-            )
-        },
+    GalleryList(
+        viewModel = viewModel,
+        modifier = modifier,
+        onGalleryClick = onGalleryClick,
     ) {
-        PageTurnBox(
-            currentPage = viewModel.currentPage,
-            // Turning while a page is still loading would race the fetch.
-            canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading,
-            canTurnNext = viewModel.nextPageAvailable && !viewModel.loading,
-            onPageTurn = viewModel::goToPage,
-            modifier = modifier.fillMaxSize(),
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                val exception = viewModel.exception
-
-                when {
-                    exception != null -> ErrorState(
-                        modifier = Modifier.align(Alignment.Center),
-                        throwable = exception,
-                        onRetry = viewModel::search,
-                    )
-
-                    viewModel.loading && viewModel.searchResults.isEmpty() ->
-                        CircularProgressIndicator(Modifier.align(Alignment.Center))
-
-                    viewModel.searchResults.isEmpty() -> ErrorMessage(
-                        modifier = Modifier.align(Alignment.Center),
-                        kaomoji = "(ﾟoﾟ;;",
-                    ) {
-                        Text(stringResource(R.string.main_no_result))
-                    }
-
-                    else -> LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(nestedScroll),
-                        // Leave room for the floating search bar.
-                        contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
-                            top = searchBarSpace + 8.dp,
-                            bottom = 8.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(viewModel.searchResults, key = { it.id }) { galleryBlock ->
-                            GalleryBlockCard(
-                                galleryBlock = galleryBlock,
-                                onClick = { onGalleryClick(galleryBlock.id) },
-                                onLongClick = { detailStack.add(galleryBlock.id) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Keyed, so a detail opened from a detail starts at its own top instead of
-    // inheriting the scroll position of the one underneath it.
-    detailStack.lastOrNull()?.let { galleryID ->
-        key(galleryID) {
-            GalleryDetailDialog(
-                galleryID = galleryID,
-                onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
-                onOpen = onGalleryClick,
-                onTagClick = { tag ->
-                    viewModel.onQueryChange(tag)
-                    detailStack.clear()
-                },
-                onRelatedLongClick = { detailStack.add(it) },
-            )
-        }
+        SortModeMenu(
+            sortMode = viewModel.sortMode,
+            onSortModeChange = viewModel::onSortModeChange,
+        )
     }
 }
-
-private val detailStackSaver = listSaver<SnapshotStateList<Int>, Int>(
-    save = { it.toList() },
-    restore = { it.toMutableStateList() },
-)
 
 @Composable
 fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
@@ -282,69 +115,5 @@ fun SortModeMenu(sortMode: SortMode, onSortModeChange: (SortMode) -> Unit) {
                 if (index != sortModeLabels.lastIndex) HorizontalDivider()
             }
         }
-    }
-}
-
-@Composable
-private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> Unit) {
-    var showDetail by remember { mutableStateOf(false) }
-
-    ErrorMessage(modifier = modifier, kaomoji = "(×_×)⌒☆") {
-        Text(stringResource(R.string.search_error_title))
-        Row {
-            TextButton(onClick = { showDetail = true }) {
-                Text(stringResource(R.string.search_error_detail))
-            }
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.reader_fab_retry))
-            }
-        }
-    }
-
-    if (showDetail) {
-        Dialog(onDismissRequest = { showDetail = false }) {
-            Card {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = throwable::class.simpleName ?: "Exception",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = throwable.stackTraceToString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                    )
-                    TextButton(
-                        modifier = Modifier.align(Alignment.End),
-                        onClick = { showDetail = false },
-                    ) { Text(stringResource(android.R.string.ok)) }
-                }
-            }
-        }
-    }
-}
-
-/** Kaomoji + message, matching the reference implementation's empty/error states. */
-@Composable
-fun ErrorMessage(
-    modifier: Modifier = Modifier,
-    kaomoji: String,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = kaomoji,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        content()
     }
 }
