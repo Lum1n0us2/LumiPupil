@@ -57,6 +57,7 @@ private val sortModeLabels = listOf(
 fun SearchScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
+    onShowDetail: (Int) -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
     // Kick off the first page once, rather than on every recomposition.
@@ -74,6 +75,7 @@ fun SearchScreen(
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,
+        onShowDetail = onShowDetail,
     ) {
         SortModeMenu(
             sortMode = viewModel.sortMode,

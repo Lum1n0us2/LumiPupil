@@ -24,8 +24,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,15 +42,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -64,8 +62,7 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 
 /**
  * The gallery list every top level destination is built from: a floating search
- * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around
- * it and the detail dialog on top.
+ * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
  *
  * [actions] fills the collapsed search bar's trailing row.
  */
@@ -74,31 +71,31 @@ fun GalleryList(
     viewModel: GalleryListViewModel,
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
+    onShowDetail: (Int) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
-    // The bar is 64dp tall including its margin. The status bar inset is already
-    // applied (and consumed) by the Scaffold, so it must not be added again here.
+    // The bar is 64dp tall including its margin and sits below the status bar,
+    // which the list scrolls behind, so it has to cross that strip as well to
+    // leave the screen.
     val searchBarSpace = 64.dp
-    val searchBarHeightPx = with(density) { searchBarSpace.roundToPx() }
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val searchBarTravelPx = with(density) { (statusBarHeight + searchBarSpace).roundToPx() }
 
     // Slides the search bar away as the list scrolls down, mirroring the
     // reference implementation's SearchLayout.
-    val nestedScroll = remember(searchBarHeightPx, viewModel) {
+    val nestedScroll = remember(searchBarTravelPx, viewModel) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 viewModel.searchBarOffset =
                     (viewModel.searchBarOffset + available.y.roundToInt())
-                        .coerceIn(-searchBarHeightPx, 0)
+                        .coerceIn(-searchBarTravelPx, 0)
                 return Offset.Zero
             }
         }
     }
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
-
-    // A detail opened from another detail stacks, the way the dialogs did.
-    val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf() }
 
     // A page turn replaces the whole list, so start it back at the top the way
     // rebinding the RecyclerView did.
@@ -115,7 +112,7 @@ fun GalleryList(
         onStateChange = { searchBarState = it },
         onOpenGallery = { galleryID ->
             searchBarState = HitomiSearchBarState.NORMAL
-            detailStack.add(galleryID)
+            onShowDetail(galleryID)
         },
         actions = actions,
     ) {
@@ -152,11 +149,11 @@ fun GalleryList(
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(nestedScroll),
-                        // Leave room for the floating search bar.
+                        // Leave room for the status bar and the floating search bar.
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
-                            top = searchBarSpace + 8.dp,
+                            top = statusBarHeight + searchBarSpace + 8.dp,
                             bottom = 8.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,7 +162,7 @@ fun GalleryList(
                             GalleryBlockCard(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
-                                onLongClick = { detailStack.add(galleryBlock.id) },
+                                onLongClick = { onShowDetail(galleryBlock.id) },
                             )
                         }
                     }
@@ -173,29 +170,7 @@ fun GalleryList(
             }
         }
     }
-
-    // Keyed, so a detail opened from a detail starts at its own top instead of
-    // inheriting the scroll position of the one underneath it.
-    detailStack.lastOrNull()?.let { galleryID ->
-        key(galleryID) {
-            GalleryDetailDialog(
-                galleryID = galleryID,
-                onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
-                onOpen = onGalleryClick,
-                onTagClick = { tag ->
-                    viewModel.onQueryChange(tag)
-                    detailStack.clear()
-                },
-                onRelatedLongClick = { detailStack.add(it) },
-            )
-        }
-    }
 }
-
-private val detailStackSaver = listSaver<SnapshotStateList<Int>, Int>(
-    save = { it.toList() },
-    restore = { it.toMutableStateList() },
-)
 
 @Composable
 private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> Unit) {
