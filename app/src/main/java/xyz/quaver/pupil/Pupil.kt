@@ -64,14 +64,17 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-lateinit var histories: SavedSet<Int>
-    private set
-val favorites = FavoriteStore(
+val histories = SetStore(
+    fileName = "histories.json",
+    legacyFileName = "histories.json",
+    elementSerializer = Int.serializer(),
+)
+val favorites = SetStore(
     fileName = "favorites.json",
     legacyFileName = "favorites.json",
     elementSerializer = Int.serializer(),
 )
-val favoriteTags = FavoriteStore(
+val favoriteTags = SetStore(
     fileName = "favorite_tags.json",
     legacyFileName = "favorites_tags.json",
     elementSerializer = Tag.serializer(),
@@ -276,9 +279,9 @@ class Pupil : Application() {
             Preferences["reset_secure"] = true
         }
 
-        histories = SavedSet(File(ContextCompat.getDataDir(this), "histories.json"), 0)
         searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
 
+        histories.init(this)
         favorites.init(this)
         favoriteTags.init(this)
 

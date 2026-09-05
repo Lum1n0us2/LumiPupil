@@ -44,15 +44,15 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Insertion-ordered set of favourites, persisted through DataStore and mirrored
- * into snapshot state so Compose recomposes on every change.
+ * Insertion-ordered set persisted through DataStore and mirrored into snapshot
+ * state so Compose recomposes on every change.
  *
  * Writes are atomic and leave the caller's thread; reads never do, because the
  * reader wants an answer the moment it starts.
  * DataStore stays the source of truth -- every write goes to it and comes back
  * through [items].
  */
-class FavoriteStore<T : Any>(
+class SetStore<T : Any>(
     private val fileName: String,
     private val legacyFileName: String,
     elementSerializer: KSerializer<T>,
@@ -101,6 +101,8 @@ class FavoriteStore<T : Any>(
 
     fun removeAll(oldItems: Collection<T>) = update { it - oldItems.toSet() }
 
+    fun clear() = update { emptyList() }
+
     // Applied to the mirror first: the reader's menu reads the set back the
     // moment it writes to it, and cannot wait for the file. DataStore skips the
     // write when the transform is a no-op, so an update that changes nothing
@@ -120,7 +122,7 @@ internal class JsonListSerializer<T>(
 
     override suspend fun readFrom(input: InputStream): List<T> =
         runCatching { Json.decodeFromString(serializer, input.readBytes().decodeToString()) }
-            .getOrElse { throw CorruptionException("Unreadable favorites", it) }
+            .getOrElse { throw CorruptionException("Unreadable saved set", it) }
 
     override suspend fun writeTo(t: List<T>, output: OutputStream) =
         output.write(Json.encodeToString(serializer, t).encodeToByteArray())

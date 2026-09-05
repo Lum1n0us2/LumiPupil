@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-class FavoriteStoreMigrationTest {
+class SetStoreMigrationTest {
 
     @get:Rule
     val folder = TemporaryFolder()
