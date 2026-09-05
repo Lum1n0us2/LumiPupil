@@ -141,9 +141,20 @@ fun PupilApp(
                     )
                 }
 
+                composable(Destination.Favorites.route) {
+                    FavoritesScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
+
                 // Not ported yet -- each renders the shared placeholder.
-                val routed =
-                    setOf(Destination.Home, Destination.History, Destination.Settings)
+                val routed = setOf(
+                    Destination.Home,
+                    Destination.History,
+                    Destination.Favorites,
+                    Destination.Settings,
+                )
 
                 Destination.entries
                     .filterNot { it in routed }
