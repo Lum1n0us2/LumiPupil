@@ -148,11 +148,19 @@ fun PupilApp(
                     )
                 }
 
+                composable(Destination.Downloads.route) {
+                    DownloadsScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
+
                 // Not ported yet -- each renders the shared placeholder.
                 val routed = setOf(
                     Destination.Home,
                     Destination.History,
                     Destination.Favorites,
+                    Destination.Downloads,
                     Destination.Settings,
                 )
 
