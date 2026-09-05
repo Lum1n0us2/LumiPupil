@@ -24,10 +24,6 @@
         app:title="@string/settings_clear_cache"/>
 
     <Preference
-        app:key="delete_downloads"
-        app:title="@string/settings_clear_downloads"/>
-
-    <Preference
         app:key="recover_downloads"
         app:title="@string/settings_recover_downloads"
         app:iconSpaceReserved="true"/>

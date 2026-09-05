@@ -29,13 +29,11 @@ import androidx.fragment.app.DialogFragment
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.clientBuilder
-import xyz.quaver.pupil.resetClient
+import xyz.quaver.pupil.setProxy
 import xyz.quaver.pupil.databinding.ProxyDialogBinding
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ProxyInfo
 import xyz.quaver.pupil.util.getProxyInfo
-import xyz.quaver.pupil.util.proxyInfo
 import java.net.Proxy
 
 class ProxyDialogFragment : DialogFragment() {
@@ -119,9 +117,7 @@ class ProxyDialogFragment : DialogFragment() {
             ProxyInfo(type, addr, port, username, password).let {
                 Preferences["proxy"] = Json.encodeToString(it)
 
-                clientBuilder
-                    .proxyInfo(it)
-                resetClient()
+                setProxy(it)
             }
 
             dismiss()

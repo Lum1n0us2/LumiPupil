@@ -23,17 +23,12 @@ package xyz.quaver.pupil
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import xyz.quaver.pupil.hitomi.*
 import java.util.*
-import java.util.concurrent.TimeUnit
 
 /**
  * Instrumented test, which will execute on an Android device.
@@ -46,22 +41,6 @@ class ExampleInstrumentedTest {
 //    fun init() {
 //        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
 //    }
-
-    @Before
-    fun init() {
-        clientBuilder = OkHttpClient.Builder()
-            .readTimeout(0, TimeUnit.SECONDS)
-            .writeTimeout(0, TimeUnit.SECONDS)
-            .callTimeout(0, TimeUnit.SECONDS)
-            .connectTimeout(0, TimeUnit.SECONDS)
-            .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
-                    .header("Referer", "https://hitomi.la/")
-                    .build()
-
-                chain.proceed(request)
-            }
-    }
 
     @Test
     fun test_empty() {
@@ -76,21 +55,21 @@ class ExampleInstrumentedTest {
     }
     @Test
     fun test_nozomi(): Unit = runBlocking {
-        val nozomi = getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), SortMode.DATE_ADDED)
+        val nozomi = hitomiClient.getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), SortMode.DATE_ADDED)
 
         Log.d("PUPILD", nozomi.size.toString())
     }
 
     @Test
     fun test_search(): Unit = runBlocking {
-        val ids = getGalleryIDsForQuery("language:korean", SortMode.DATE_ADDED).reversed()
+        val ids = hitomiClient.getGalleryIDsForQuery("language:korean", SortMode.DATE_ADDED).reversed()
 
         print(ids.size)
     }
 
     @Test
     fun test_suggestions(): Unit = runBlocking {
-        val suggestions = getSuggestionsForQuery("language:g")
+        val suggestions = hitomiClient.getSuggestionsForQuery("language:g")
 
         print(suggestions)
     }
@@ -104,14 +83,14 @@ class ExampleInstrumentedTest {
         val loli = SearchQuery.Tag("female", "loli")
         val kemonomimi = SearchQuery.Tag("female", "kemonomimi")
 
-        val a = loli.evaluate(SortMode.DATE_ADDED)
-        val b = kemonomimi.evaluate(SortMode.DATE_ADDED)
+        val a = hitomiClient.evaluate(loli, SortMode.DATE_ADDED).toSet()
+        val b = hitomiClient.evaluate(kemonomimi, SortMode.DATE_ADDED).toSet()
 
         assertTrue("leaf query returned nothing", a.isNotEmpty())
         assertTrue("leaf query returned nothing", b.isNotEmpty())
 
-        val or = SearchQuery.Or(listOf(loli, kemonomimi)).evaluate(SortMode.DATE_ADDED)
-        val and = SearchQuery.And(listOf(loli, kemonomimi)).evaluate(SortMode.DATE_ADDED)
+        val or = hitomiClient.evaluate(SearchQuery.Or(listOf(loli, kemonomimi)), SortMode.DATE_ADDED).toSet()
+        val and = hitomiClient.evaluate(SearchQuery.And(listOf(loli, kemonomimi)), SortMode.DATE_ADDED).toSet()
 
         assertEquals(a union b, or)
         assertEquals(a intersect b, and)
@@ -126,8 +105,8 @@ class ExampleInstrumentedTest {
     fun test_searchQueryNot(): Unit = runBlocking {
         val loli = SearchQuery.Tag("female", "loli")
 
-        val a = loli.evaluate(SortMode.DATE_ADDED)
-        val not = SearchQuery.Not(loli).evaluate(SortMode.DATE_ADDED)
+        val a = hitomiClient.evaluate(loli, SortMode.DATE_ADDED).toSet()
+        val not = hitomiClient.evaluate(SearchQuery.Not(loli), SortMode.DATE_ADDED).toSet()
 
         // Complement, so the two must be disjoint.
         assertTrue("NOT overlaps its operand", (a intersect not).isEmpty())
@@ -139,7 +118,7 @@ class ExampleInstrumentedTest {
     @Test
     fun test_doSearch() {
         val r = runBlocking {
-            doSearch("language:korean", SortMode.DATE_ADDED)
+            hitomiClient.doSearch("language:korean", SortMode.DATE_ADDED)
         }
 
         Log.d("PUPILD", r.take(10).toString())
@@ -161,14 +140,14 @@ class ExampleInstrumentedTest {
 
     @Test
     fun test_getGalleryInfo(): Unit = runBlocking {
-        val info = getGalleryInfo(1469394)
+        val info = hitomiClient.getGalleryInfo(1469394)
 
         print(info)
     }
 
     @Test
     fun test_getReader(): Unit = runBlocking {
-        val reader = getGalleryInfo(2128654)
+        val reader = hitomiClient.getGalleryInfo(2128654)
 
         Log.d("PUPILD", reader.toString())
     }
@@ -177,8 +156,8 @@ class ExampleInstrumentedTest {
     fun test_getImages() { runBlocking {
         val galleryID = 2128654
 
-        val images = getGalleryInfo(galleryID).files.map {
-            imageUrlFromImage(galleryID, it,false)
+        val images = hitomiClient.getGalleryInfo(galleryID).files.map {
+            hitomiClient.imageUrlFromImage(galleryID, it,false)
         }
 
         Log.d("PUPILD", images.toString())

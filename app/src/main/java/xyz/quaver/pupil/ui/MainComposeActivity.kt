@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import xyz.quaver.pupil.ui.compose.PupilApp
 import xyz.quaver.pupil.ui.compose.PupilTheme
+import xyz.quaver.pupil.util.checkUpdate
 
 /**
  * Compose entry point for the app.
@@ -53,5 +54,11 @@ class MainComposeActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        checkUpdate(this)
     }
 }

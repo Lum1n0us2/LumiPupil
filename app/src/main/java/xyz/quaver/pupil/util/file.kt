@@ -55,13 +55,11 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
             while (cacheSize.invoke() > limit/2) {
                 val caches = cacheFolder.list() ?: return@withLock
 
-                synchronized(histories) {
-                    (histories.firstOrNull {
-                        caches.contains(it.toString()) && !downloadManager.isDownloading(it)
-                    } ?: return@withLock).let {
-                        Cache.delete(context, it)
-                    }
-                }
+                val oldest = histories.items.firstOrNull {
+                    caches.contains(it.toString()) && !downloadManager.isDownloading(it)
+                } ?: return@withLock
+
+                Cache.delete(context, oldest)
             }
     }
 }

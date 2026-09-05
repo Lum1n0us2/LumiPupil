@@ -170,4 +170,5 @@ dependencies {
     androidTestImplementation(libs.rules)
     androidTestImplementation(libs.runner)
     androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.mockwebserver)
 }

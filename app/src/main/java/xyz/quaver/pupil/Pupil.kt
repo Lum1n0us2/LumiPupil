@@ -38,34 +38,43 @@ import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.HttpRequestPipeline
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.*
 import kotlinx.serialization.builtins.serializer
-import okhttp3.Dispatcher
+import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
 import java.io.File
+import java.io.IOException
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.net.URL
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.CertificateFactory
 import java.util.*
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-lateinit var histories: SavedSet<Int>
-    private set
-val favorites = FavoriteStore(
+val histories = SetStore(
+    fileName = "histories.json",
+    legacyFileName = "histories.json",
+    elementSerializer = Int.serializer(),
+)
+val favorites = SetStore(
     fileName = "favorites.json",
     legacyFileName = "favorites.json",
     elementSerializer = Int.serializer(),
 )
-val favoriteTags = FavoriteStore(
+val favoriteTags = SetStore(
     fileName = "favorite_tags.json",
     legacyFileName = "favorites_tags.json",
     elementSerializer = Tag.serializer(),
@@ -73,32 +82,82 @@ val favoriteTags = FavoriteStore(
 lateinit var searchHistory: SavedSet<String>
     private set
 
-lateinit var clientBuilder: OkHttpClient.Builder
+private const val BROWSER_USER_AGENT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
 
-var clientHolder: OkHttpClient? = null
-val okHttpClient: OkHttpClient
-    get() = clientHolder ?: clientBuilder.build().also {
-        clientHolder = it
-    }
-
-private var ktorHolder: HttpClient? = null
+/** okhttp's own default, restored whenever the preference is cleared. */
+private const val DEFAULT_MAX_REQUESTS = 64
 
 /**
- * Ktor over the same okhttp engine, so both see one connection pool, the proxy and
- * the Referer/User-Agent interceptor. Call sites move onto this one at a time; when
- * the last one has, [okHttpClient] stops being anything but the engine.
+ * Backs both [client] and Fresco's image pipeline, so the two share a connection
+ * pool, a proxy and a request cap. Private on purpose: the clients make the
+ * requests, and the settings okhttp still owns are reachable as [setProxy] and
+ * [setMaxConcurrentRequests].
  */
-val client: HttpClient
-    get() = ktorHolder ?: HttpClient(OkHttp) {
-        engine { preconfigured = okHttpClient }
+private lateinit var okHttp: OkHttpClient
 
-        expectSuccess = false
-    }.also { ktorHolder = it }
+lateinit var client: HttpClient
 
-/** Drops both clients so the next access rebuilds them from [clientBuilder]. */
-fun resetClient() {
-    clientHolder = null
-    ktorHolder = null
+/**
+ * okhttp bakes the proxy into the client, but the proxy preference changes at
+ * runtime. Routing it through a selector keeps [client], the hitomi client derived
+ * from it and Fresco all on one engine instead of leaving stale copies behind on
+ * every change.
+ */
+private object PupilProxySelector : ProxySelector() {
+    @Volatile
+    var proxyInfo: ProxyInfo = ProxyInfo(Proxy.Type.DIRECT)
+
+    override fun select(uri: URI?): List<Proxy> = listOf(proxyInfo.proxy())
+
+    override fun connectFailed(uri: URI?, address: SocketAddress?, failure: IOException?) = Unit
+}
+
+fun setProxy(proxyInfo: ProxyInfo) {
+    PupilProxySelector.proxyInfo = proxyInfo
+    okHttp.connectionPool.evictAll()
+}
+
+/**
+ * Caps in-flight requests across both [client] and Fresco. Applied to the shared
+ * okhttp dispatcher, so it takes effect without rebuilding anything.
+ */
+fun setMaxConcurrentRequests(max: Int) {
+    okHttp.dispatcher.maxRequests = if (max <= 0) DEFAULT_MAX_REQUESTS else max
+}
+
+private fun buildEngine(context: Context): OkHttpClient = OkHttpClient.Builder()
+    .sslSocketFactory(getSSLContext(context).socketFactory, trustManagerFor(context))
+    .readTimeout(0, TimeUnit.SECONDS)
+    .proxySelector(PupilProxySelector)
+    .proxyAuthenticator { _, response ->
+        PupilProxySelector.proxyInfo.credentials?.let { (username, password) ->
+            response.request.newBuilder()
+                .header("Proxy-Authorization", Credentials.basic(username, password))
+                .build()
+        }
+    }
+    .build()
+
+private fun buildClient(okHttpEngine: OkHttpClient): HttpClient = HttpClient(OkHttp) {
+    expectSuccess = false
+
+    engine { preconfigured = okHttpEngine }
+
+    install("PupilDefaultHeaders") {
+        requestPipeline.intercept(HttpRequestPipeline.State) {
+            context.headers.apply {
+                if (!contains("Referer"))
+                    append("Referer", "https://hitomi.la/")
+
+                // Only impose the browser User-Agent when the request hasn't set its
+                // own. Codeberg (tag translation) rejects browser-like UAs with 403,
+                // so those requests supply a non-browser UA of their own.
+                if (!contains(HttpHeaders.UserAgent))
+                    append(HttpHeaders.UserAgent, BROWSER_USER_AGENT)
+            }
+        }
+    }
 }
 
 fun trustManagerFor(context: Context): X509TrustManager =
@@ -195,30 +254,10 @@ class Pupil : Application() {
             e.printStackTrace()
         }
 
-        val proxyInfo = getProxyInfo()
-
-        clientBuilder = OkHttpClient.Builder()
-//            .connectTimeout(0, TimeUnit.SECONDS)
-            .sslSocketFactory(getSSLContext(this).socketFactory, trustManagerFor(this))
-            .readTimeout(0, TimeUnit.SECONDS)
-            .proxyInfo(proxyInfo)
-            .addInterceptor { chain ->
-                val requestBuilder = chain.request().newBuilder()
-                    .header("Referer", "https://hitomi.la/")
-
-                // Only impose the browser User-Agent when the request hasn't set its own.
-                // Codeberg (tag translation) rejects browser-like UAs with 403, so those
-                // requests supply a non-browser UA of their own.
-                if (chain.request().header("User-Agent") == null)
-                    requestBuilder.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36")
-
-                chain.proceed(requestBuilder.build())
-            }.apply {
-                (Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0).let {
-                    if (it != 0)
-                        dispatcher(Dispatcher(Executors.newFixedThreadPool(it)))
-                }
-            }
+        okHttp = buildEngine(this)
+        setProxy(getProxyInfo())
+        setMaxConcurrentRequests(Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0)
+        client = buildClient(okHttp)
 
         try {
             Preferences.get<String>("download_folder").also {
@@ -240,9 +279,9 @@ class Pupil : Application() {
             Preferences["reset_secure"] = true
         }
 
-        histories = SavedSet(File(ContextCompat.getDataDir(this), "histories.json"), 0)
         searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
 
+        histories.init(this)
         favorites.init(this)
         favoriteTags.init(this)
 
@@ -256,7 +295,7 @@ class Pupil : Application() {
             FrescoImageLoader.with(
                 this,
                 OkHttpImagePipelineConfigFactory
-                    .newBuilder(this, okHttpClient)
+                    .newBuilder(this, okHttp)
                     .build()
             )
         )
