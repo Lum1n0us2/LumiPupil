@@ -29,6 +29,49 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:title="@string/settings_reader_title">
+
+        <SwitchPreferenceCompat
+            app:key="multipage"
+            app:title="@string/settings_multipage_title"
+            app:summary="@string/settings_multipage_summary"
+            app:defaultValue="false"/>
+
+        <SwitchPreferenceCompat
+            app:key="multipage_portrait"
+            app:title="@string/settings_multipage_portrait_title"
+            app:summary="@string/settings_multipage_portrait_summary"
+            app:defaultValue="false"
+            app:dependency="multipage"/>
+
+        <ListPreference
+            app:key="multipage_fit"
+            app:title="@string/settings_multipage_fit"
+            app:entries="@array/multipage_fit_text"
+            app:entryValues="@array/multipage_fit"
+            app:defaultValue="screen"
+            app:dependency="multipage"
+            app:useSimpleSummaryProvider="true"/>
+
+        <ListPreference
+            app:key="multipage_order"
+            app:title="@string/settings_multipage_order"
+            app:entries="@array/multipage_order_text"
+            app:entryValues="@array/multipage_order"
+            app:defaultValue="auto"
+            app:dependency="multipage"
+            app:useSimpleSummaryProvider="true"/>
+
+        <SwitchPreferenceCompat
+            app:key="multipage_cover"
+            app:title="@string/settings_multipage_cover_title"
+            app:summary="@string/settings_multipage_cover_summary"
+            app:defaultValue="true"
+            app:dependency="multipage"/>
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:title="@string/settings_storage">
 
         <Preference
