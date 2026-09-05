@@ -145,10 +145,14 @@
             app:title="@string/settings_security_mode_title"
             app:summary="@string/settings_security_mode_summary"/>
 
-        <SwitchPreferenceCompat
-            app:key="dark_mode"
+        <ListPreference
+            app:key="night_mode"
             app:title="@string/settings_dark_mode_title"
-            app:summary="@string/settings_dark_mode_summary"/>
+            app:entries="@array/night_mode_text"
+            app:entryValues="@array/night_mode"
+            app:defaultValue="system"
+            app:persistent="false"
+            app:useSimpleSummaryProvider="true"/>
 
         <Preference
             app:fragment="xyz.quaver.pupil.ui.fragment.ManageFavoritesFragment"
