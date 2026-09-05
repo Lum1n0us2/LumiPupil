@@ -262,7 +262,6 @@
     <string name="search_error_title">An Error occurred</string>
     <string name="search_error_detail">Detail</string>
     <string name="search_bar_close_tag_editor">Close tag editor</string>
-    <string name="not_implemented_message">Not implemented yet — coming soon!</string>
     <string name="search_filters_title">Search filters</string>
     <string name="search_filters_back">Back to the query</string>
     <string name="search_filters_action_count">Search filters, %d active</string>

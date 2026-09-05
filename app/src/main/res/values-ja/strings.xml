@@ -202,7 +202,6 @@
     <string name="search_error_title">エラーが発生しました</string>
     <string name="search_error_detail">詳細</string>
     <string name="search_bar_close_tag_editor">タグエディタを閉じる</string>
-    <string name="not_implemented_message">まだ実装されていません — 近日公開!</string>
     <string name="search_language_more">%1$s 他%2$d件</string>
     <string name="search_filters_title">検索フィルター</string>
     <string name="search_filters_back">検索語句に戻る</string>

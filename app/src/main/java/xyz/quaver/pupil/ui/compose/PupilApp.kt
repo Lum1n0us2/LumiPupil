@@ -154,23 +154,6 @@ fun PupilApp(
                         onShowDetail = { detailStack.add(it) },
                     )
                 }
-
-                // Not ported yet -- each renders the shared placeholder.
-                val routed = setOf(
-                    Destination.Home,
-                    Destination.History,
-                    Destination.Favorites,
-                    Destination.Downloads,
-                    Destination.Settings,
-                )
-
-                Destination.entries
-                    .filterNot { it in routed }
-                    .forEach { destination ->
-                        composable(destination.route) {
-                            NotImplementedScreen(label = stringResource(destination.labelRes))
-                        }
-                    }
             }
         }
 
