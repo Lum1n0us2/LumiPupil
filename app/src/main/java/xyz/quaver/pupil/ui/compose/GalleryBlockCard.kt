@@ -227,11 +227,14 @@ fun GalleryBlockCard(
                     ?: "-",
             )
 
+            // The star drawables carry the colour themselves, which Icon's tint
+            // would flatten to the content colour.
             Icon(
                 painter = painterResource(
                     if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
                 ),
                 contentDescription = null,
+                tint = TagColors.Favorite,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(32.dp)
