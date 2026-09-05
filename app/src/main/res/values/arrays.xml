@@ -94,4 +94,26 @@
         <item>32</item>
     </string-array>
 
+    <string-array name="multipage_order">
+        <item>auto</item>
+        <item>ltr</item>
+        <item>rtl</item>
+    </string-array>
+
+    <string-array name="multipage_order_text">
+        <item>@string/settings_multipage_order_auto</item>
+        <item>@string/settings_multipage_order_ltr</item>
+        <item>@string/settings_multipage_order_rtl</item>
+    </string-array>
+
+    <string-array name="multipage_fit">
+        <item>screen</item>
+        <item>fill</item>
+    </string-array>
+
+    <string-array name="multipage_fit_text">
+        <item>@string/settings_multipage_fit_screen</item>
+        <item>@string/settings_multipage_fit_fill</item>
+    </string-array>
+
 </resources>

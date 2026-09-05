@@ -254,4 +254,18 @@
     <string name="artist_cg">CG Artis</string>
     <string name="game_cg">CG Game</string>
     <string name="image_set">Kumpulan Gambar</string>
+    <string name="settings_reader_title">Pengaturan pembaca</string>
+    <string name="settings_multipage_title">Tampilan dua halaman</string>
+    <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
+    <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
+    <string name="settings_multipage_portrait_summary">Hanya pada layar yang cukup lebar untuk dua halaman, seperti perangkat lipat yang terbuka</string>
+    <string name="settings_multipage_fit">Penyesuaian halaman</string>
+    <string name="settings_multipage_fit_screen">Sesuaikan dengan layar</string>
+    <string name="settings_multipage_fit_fill">Penuhi layar</string>
+    <string name="settings_multipage_order">Urutan halaman</string>
+    <string name="settings_multipage_order_auto">Ikuti arah balik halaman</string>
+    <string name="settings_multipage_order_ltr">Kiri ke kanan</string>
+    <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
+    <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
+    <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
 </resources>
