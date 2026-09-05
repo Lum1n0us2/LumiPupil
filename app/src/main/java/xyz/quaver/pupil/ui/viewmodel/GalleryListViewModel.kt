@@ -1,0 +1,158 @@
+/*
+ *     Pupil, Hitomi.la viewer for Android
+ *     Copyright (C) 2019  tom5079
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package xyz.quaver.pupil.ui.viewmodel
+
+import android.app.Application
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
+import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.downloader.Cache
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Shared backing for the gallery lists rendered by
+ * [xyz.quaver.pupil.ui.compose.GalleryList].
+ *
+ * A subclass only decides which IDs the list holds; the page arithmetic, the
+ * concurrent block fetch and the loading/error state are the same everywhere.
+ */
+abstract class GalleryListViewModel(application: Application) : AndroidViewModel(application) {
+
+    val galleries = mutableStateListOf<GalleryBlock>()
+
+    /** Structured query supporting AND / OR / NOT grouping. */
+    var query by mutableStateOf<SearchQuery?>(null)
+        private set
+
+    /** Driven by the list's nested scroll to slide the search bar away. */
+    var searchBarOffset by mutableIntStateOf(0)
+
+    var currentPage by mutableIntStateOf(1)
+        private set
+    var totalItems by mutableIntStateOf(0)
+        private set
+    var maxPage by mutableIntStateOf(0)
+        private set
+
+    var loading by mutableStateOf(false)
+        private set
+    var exception by mutableStateOf<Throwable?>(null)
+        private set
+
+    val prevPageAvailable by derivedStateOf { currentPage > 1 }
+    val nextPageAvailable by derivedStateOf { currentPage < maxPage }
+
+    private val itemsPerPage: Int
+        get() = Preferences.get<String>("per_page").toIntOrNull()?.coerceAtLeast(1) ?: 25
+
+    private var loadJob: Job? = null
+
+    /** IDs to page through, in display order. Called on [Dispatchers.IO]. */
+    protected abstract suspend fun galleryIDs(): IntArray
+
+    fun goToPage(page: Int) {
+        if (page == currentPage || page < 1) return
+        currentPage = page
+        // Master slides the search bar back into view on every page turn.
+        searchBarOffset = 0
+        load()
+    }
+
+    fun onQueryChange(newQuery: SearchQuery?) {
+        if (newQuery == query) return
+        query = newQuery
+        goToFirstPage()
+    }
+
+    protected fun goToFirstPage() {
+        currentPage = 1
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            loadJob?.cancelAndJoin()
+
+            galleries.clear()
+            loading = true
+            exception = null
+
+            loadJob = launch(Dispatchers.IO) {
+                runCatching {
+                    yield()
+
+                    val ids = galleryIDs()
+                    val pageCount = ceil(ids.size / itemsPerPage.toDouble()).toInt()
+                    // The set backing a list can shrink under a page we are on.
+                    val page = currentPage.coerceIn(1, max(pageCount, 1))
+
+                    withContext(Dispatchers.Main) {
+                        totalItems = ids.size
+                        maxPage = pageCount
+                        currentPage = page
+                    }
+
+                    val from = max((page - 1) * itemsPerPage, 0)
+                    val to = min(page * itemsPerPage, ids.size)
+
+                    if (from >= to) return@runCatching
+
+                    // Fetch the page's blocks concurrently, but append in order so
+                    // the list doesn't shuffle as responses land.
+                    ids.copyOfRange(from, to)
+                        .map { galleryID ->
+                            async {
+                                runCatching {
+                                    Cache.getInstance(getApplication(), galleryID).getGalleryBlock()
+                                }.getOrNull()
+                            }
+                        }
+                        .forEach { deferred ->
+                            yield()
+                            val block = deferred.await() ?: return@forEach
+                            withContext(Dispatchers.Main) { galleries.add(block) }
+                        }
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    withContext(Dispatchers.Main) { exception = it }
+                }
+
+                withContext(Dispatchers.Main) { loading = false }
+            }
+        }
+    }
+}
