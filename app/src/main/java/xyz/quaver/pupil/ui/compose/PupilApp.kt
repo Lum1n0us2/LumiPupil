@@ -18,7 +18,6 @@
 
 package xyz.quaver.pupil.ui.compose
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,13 +25,10 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,17 +47,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
-
-@Composable
-fun PupilTheme(
-    useDarkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    MaterialTheme(
-        colorScheme = if (useDarkTheme) darkColorScheme() else lightColorScheme(),
-        content = content,
-    )
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -134,9 +119,19 @@ fun PupilApp(
                     )
                 }
 
+                composable(Destination.History.route) {
+                    HistoryScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
+
                 // Not ported yet -- each renders the shared placeholder.
+                val routed =
+                    setOf(Destination.Home, Destination.History, Destination.Settings)
+
                 Destination.entries
-                    .filter { it != Destination.Home && it != Destination.Settings }
+                    .filterNot { it in routed }
                     .forEach { destination ->
                         composable(destination.route) {
                             NotImplementedScreen(label = stringResource(destination.labelRes))
@@ -156,6 +151,14 @@ fun PupilApp(
                     onTagClick = { tag ->
                         searchViewModel.onQueryChange(tag)
                         detailStack.clear()
+                        // The detail can be reached from history too, where the
+                        // query it sets would land on a screen nobody is looking at.
+                        if (currentRoute != Destination.Home.route)
+                            navController.navigate(Destination.Home.route) {
+                                popUpTo(Destination.Home.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                     },
                     onRelatedLongClick = { detailStack.add(it) },
                 )
