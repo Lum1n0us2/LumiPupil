@@ -172,7 +172,9 @@
     <string name="settings_security_mode_title">Nyalakan mode kemananan</string>
     <string name="settings_security_mode_summary">Buat tampilan tidak bisa dilihat dari aplikasi baru-baru ini dan tangkapan layar.</string>
     <string name="settings_dark_mode_title">Tema gelap</string>
-    <string name="settings_dark_mode_summary">Jaga matamu dari sinar terang layar.</string>
+    <string name="settings_dark_mode_system">Ikuti pengaturan sistem</string>
+    <string name="settings_dark_mode_on">Nyala</string>
+    <string name="settings_dark_mode_off">Mati</string>
     <string name="settings_import_old_galleries">Impor galeri lama</string>
     <string name="settings_user_id">ID Pengguna</string>
     <string name="settings_oss">Info Sumber Terbuka</string>

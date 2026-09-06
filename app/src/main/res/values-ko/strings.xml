@@ -71,7 +71,9 @@
     <string name="ignore">무시</string>
     <string name="lock_corrupted">잠금 파일이 손상되었습니다! 앱을 재설치 해 주시기 바랍니다.</string>
     <string name="settings_dark_mode_title">다크 모드</string>
-    <string name="settings_dark_mode_summary">딥 다크한 모오드</string>
+    <string name="settings_dark_mode_system">시스템 설정 따르기</string>
+    <string name="settings_dark_mode_on">켜기</string>
+    <string name="settings_dark_mode_off">끄기</string>
     <string name="gallery_details">갤러리 정보</string>
     <string name="gallery_artists">작가</string>
     <string name="gallery_characters">캐릭터</string>

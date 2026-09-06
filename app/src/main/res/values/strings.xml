@@ -216,7 +216,9 @@
     <string name="settings_security_mode_title">Enable security mode</string>
     <string name="settings_security_mode_summary">Enable security mode to make the screen invisible on recent app window</string>
     <string name="settings_dark_mode_title">Dark mode</string>
-    <string name="settings_dark_mode_summary">Protect yourself against light attacks!</string>
+    <string name="settings_dark_mode_system">System preference</string>
+    <string name="settings_dark_mode_on">On</string>
+    <string name="settings_dark_mode_off">Off</string>
     <string name="settings_import_old_galleries">Import old galleries</string>
     <string name="settings_user_id">User ID</string>
     <string name="settings_oss">Open Source Notice</string>
