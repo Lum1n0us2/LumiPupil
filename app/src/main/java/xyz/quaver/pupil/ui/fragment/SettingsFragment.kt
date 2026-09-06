@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.nightMode
 import xyz.quaver.pupil.setMaxConcurrentRequests
 import xyz.quaver.pupil.types.SendLogException
 import xyz.quaver.pupil.ui.LockActivity
@@ -134,11 +135,11 @@ class SettingsFragment :
                             nomedia.delete()
                     }.getOrDefault(false)
                 }
-                "dark_mode" -> {
-                    AppCompatDelegate.setDefaultNightMode(when (newValue as Boolean) {
-                        true -> AppCompatDelegate.MODE_NIGHT_YES
-                        false -> AppCompatDelegate.MODE_NIGHT_NO
-                    })
+                "night_mode" -> {
+                    val mode = NightMode.of(newValue as String)
+
+                    nightMode.set(mode)
+                    AppCompatDelegate.setDefaultNightMode(mode.delegateMode)
                 }
                 else -> return false
             }
@@ -271,7 +272,11 @@ class SettingsFragment :
                             onPreferenceChangeListener = this@SettingsFragment
 
                         }
-                        "dark_mode" -> {
+                        "night_mode" -> {
+                            // Declared non-persistent: the store holds the value,
+                            // so the preference has to be handed it.
+                            (this as ListPreference).value = nightMode.mode.value
+
                             onPreferenceChangeListener = this@SettingsFragment
                         }
                         "old_import_galleries" -> {
