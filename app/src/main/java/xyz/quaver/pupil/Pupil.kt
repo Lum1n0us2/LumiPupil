@@ -79,6 +79,7 @@ val favoriteTags = SetStore(
     legacyFileName = "favorites_tags.json",
     elementSerializer = Tag.serializer(),
 )
+val nightMode = NightModeStore(fileName = "night_mode")
 lateinit var searchHistory: SavedSet<String>
     private set
 
@@ -284,6 +285,7 @@ class Pupil : Application() {
         histories.init(this)
         favorites.init(this)
         favoriteTags.init(this)
+        nightMode.init(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 
@@ -332,10 +334,7 @@ class Pupil : Application() {
             })
         }
 
-        AppCompatDelegate.setDefaultNightMode(when (Preferences.get<Boolean>("dark_mode")) {
-            true -> AppCompatDelegate.MODE_NIGHT_YES
-            false -> AppCompatDelegate.MODE_NIGHT_NO
-        })
+        AppCompatDelegate.setDefaultNightMode(nightMode.mode.delegateMode)
 
         super.onCreate()
     }
