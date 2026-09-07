@@ -22,8 +22,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -171,6 +169,11 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     fun setMetadata(change: (Metadata) -> Unit) {
         change.invoke(metadata)
 
+        writeMetadata()
+    }
+
+    @Suppress("BlockingMethodInNonBlockingContext")
+    private fun writeMetadata() {
         val file = folder.getChild(".metadata")
 
         kotlin.runCatching {
@@ -245,64 +248,69 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         setMetadata { metadata -> metadata.imageList!![index] = fileName }
     }
 
-    private val lock = ConcurrentHashMap<Int, Mutex>()
-    @Suppress("BlockingMethodInNonBlockingContext")
-    fun moveToDownload() = CoroutineScope(Dispatchers.IO).launch {
-        val downloadFolder = downloadFolder ?: return@launch
+    /**
+     * Makes [folder] hold every image the metadata names, and the metadata name
+     * only images that are there.
+     *
+     * A gallery cached before it became a download has its images brought over one
+     * at a time -- copied, checked, and only then dropped from the cache -- so a
+     * run cut short anywhere leaves every image readable from one folder or the
+     * other and the next run carries on where it stopped. An image in neither
+     * folder is dropped from the metadata instead: a name with no file behind it
+     * is a page the downloader counts as done and never fetches again.
+     *
+     * @return the indices of [Metadata.imageList] whose image is in [folder].
+     */
+    suspend fun reconcile(): Set<Int> = withContext(Dispatchers.IO) {
+        val imageList = metadata.imageList ?: return@withContext emptySet()
 
-        if (lock[galleryID]?.isLocked == true)
-            return@launch
+        val downloadFolder = downloadFolder
+        val destination = downloadFolder ?: cacheFolder
 
-        (lock[galleryID] ?: Mutex().also { lock[galleryID] = it }).withLock {
-            val cacheMetadata = cacheFolder.getChild(".metadata")
-            val downloadMetadata = downloadFolder.getChild(".metadata")
+        val present = mutableSetOf<Int>()
 
-            if (!cacheMetadata.exists())
-                return@launch
+        /** The copy staged in the cache, for a gallery that is being promoted. */
+        fun staged(fileName: String) =
+            downloadFolder?.let { cacheFolder.getChild(fileName).takeIf { file -> file.exists() } }
 
-            if (cacheMetadata.exists()) {
-                kotlin.runCatching {
-                    if (!downloadMetadata.exists())
-                        downloadMetadata.createNewFile()
+        imageList.forEachIndexed { index, fileName ->
+            if (fileName == null) return@forEachIndexed
 
-                    downloadMetadata.writeText(Json.encodeToString(metadata))
+            val target = destination.getChild(fileName)
+            val staged = staged(fileName)
+
+            when {
+                target.exists() && target.length() > 0L -> {
+                    staged?.delete()
+                    present.add(index)
                 }
-            }
 
-            val cacheThumbnail = cacheFolder.getChild(".thumbnail")
-            val downloadThumbnail = downloadFolder.getChild(".thumbnail")
-
-            if (cacheThumbnail.exists()) {
-                kotlin.runCatching {
-                    if (!downloadThumbnail.exists())
-                        downloadThumbnail.createNewFile()
-
-                    downloadThumbnail.outputStream()?.use { target -> target.channel.truncate(0L); cacheThumbnail.inputStream()?.use { source ->
-                        source.copyTo(target)
-                    } }
-                    cacheThumbnail.delete()
+                staged != null && kotlin.runCatching {
+                    staged.copyTo(target, overwrite = true).length() == staged.length()
+                }.getOrDefault(false) -> {
+                    staged.delete()
+                    present.add(index)
                 }
+
+                else -> imageList[index] = null
             }
-
-            metadata.imageList?.forEach { imageName ->
-                imageName ?: return@forEach
-                val target = downloadFolder.getChild(imageName)
-                val source = cacheFolder.getChild(imageName)
-
-                if (!source.exists())
-                    return@forEach
-
-                kotlin.runCatching {
-                    if (!target.exists())
-                        target.createNewFile()
-
-                    target.outputStream()?.use { target -> target.channel.truncate(0L); source.inputStream()?.use { source ->
-                        source.copyTo(target)
-                    } }
-                }
-            }
-
-            cacheFolder.deleteRecursively()
         }
+
+        staged(".thumbnail")?.let { thumbnail ->
+            val target = destination.getChild(".thumbnail")
+
+            if (!target.exists() || target.length() == 0L)
+                kotlin.runCatching { thumbnail.copyTo(target, overwrite = true) }
+        }
+
+        // Last, so the folder never holds a metadata naming an image it doesn't
+        // have: a run killed before this point simply happens again.
+        writeMetadata()
+
+        // Nothing the metadata names is left in the cache by now.
+        if (downloadFolder != null)
+            cacheFolder.deleteRecursively()
+
+        present
     }
 }
