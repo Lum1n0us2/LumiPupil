@@ -19,16 +19,13 @@
 package xyz.quaver.pupil.ui
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Intent
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
-import android.os.IBinder
 import android.view.*
 import android.view.animation.Animation
 import android.view.animation.AnticipateInterpolator
@@ -70,6 +67,8 @@ import xyz.quaver.pupil.util.checkNotificationEnabled
 import xyz.quaver.pupil.util.closeCamera
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.DownloadState
+import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
 import xyz.quaver.pupil.util.startCamera
@@ -115,22 +114,6 @@ class ReaderActivity : BaseActivity() {
     }
 
     private lateinit var cache: Cache
-    var downloader: DownloadService? = null
-    private val conn = object: ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            downloader = (service as DownloadService.Binder).service.also {
-                it.priority = 0
-
-                if (!it.progress.containsKey(galleryID))
-                    DownloadService.download(this@ReaderActivity, galleryID, true)
-            }
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            downloader = null
-        }
-    }
-
     private val snapHelper = PagerSnapHelper()
     private var menu: Menu? = null
 
@@ -332,7 +315,10 @@ class ReaderActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
 
-        bindService(Intent(this, DownloadService::class.java), conn, BIND_AUTO_CREATE)
+        Downloads.priority = 0
+
+        if (Downloads.state(galleryID) == null)
+            DownloadService.download(this, galleryID, true)
 
         if (cameraEnabled)
             startCamera(this, cameraCallback)
@@ -342,10 +328,7 @@ class ReaderActivity : BaseActivity() {
         super.onPause()
         closeCamera()
 
-        if (downloader != null)
-            unbindService(conn)
-
-        downloader?.priority = galleryID
+        Downloads.priority = galleryID
     }
 
     override fun onDestroy() {
@@ -397,12 +380,12 @@ class ReaderActivity : BaseActivity() {
             while (update) {
                 delay(1000)
 
-                val downloader = downloader ?: continue
+                val state = Downloads.state(galleryID)
 
-                if (!downloader.progress.containsKey(galleryID))  //loading
+                if (state == null || state is DownloadState.Preparing)  //loading
                     continue
 
-                if (downloader.progress[galleryID]?.isEmpty() == true) {      //Gallery not found
+                if (state is DownloadState.NotFound) {
                     update = false
                     Snackbar
                         .make(binding.root, R.string.reader_failed_to_find_gallery, Snackbar.LENGTH_INDEFINITE)
@@ -412,8 +395,10 @@ class ReaderActivity : BaseActivity() {
                 }
 
                 binding.downloadProgressbar.max = (binding.recyclerview.adapter as? ReaderAdapter)?.pageCount ?: 0
-                binding.downloadProgressbar.progress =
-                    downloader.progress[galleryID]?.count { it.isInfinite() } ?: 0
+                binding.downloadProgressbar.progress = when (state) {
+                    is DownloadState.Downloading -> state.completed
+                    is DownloadState.Complete -> state.total
+                }
 
                 if (title == getString(R.string.reader_loading)) {
                     val galleryInfo = cache.metadata.galleryInfo
@@ -432,7 +417,7 @@ class ReaderActivity : BaseActivity() {
                     }
                 }
 
-                if (downloader.isCompleted(galleryID)) {   //Download finished
+                if (state is DownloadState.Complete) {   //Download finished
                     binding.downloadProgressbar.visibility = View.GONE
 
                     animateDownloadFAB(false)
@@ -609,7 +594,7 @@ class ReaderActivity : BaseActivity() {
 
                 icon?.registerAnimationCallback(object : Animatable2Compat.AnimationCallback() {
                     override fun onAnimationEnd(drawable: Drawable?) {
-                        if (downloader?.isCompleted(galleryID) == true) // If download is finished, stop animating
+                        if (Downloads.state(galleryID) is DownloadState.Complete) // If download is finished, stop animating
                             post {
                                 setImageResource(R.drawable.ic_download)
                                 labelText = getString(R.string.reader_fab_download_cancel)
