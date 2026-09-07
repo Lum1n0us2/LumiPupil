@@ -20,9 +20,9 @@ package xyz.quaver.pupil.ui
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import xyz.quaver.pupil.ui.compose.PupilApp
 import xyz.quaver.pupil.ui.compose.PupilTheme
 import xyz.quaver.pupil.util.checkUpdate
@@ -33,8 +33,13 @@ import xyz.quaver.pupil.util.checkUpdate
  * Hosts search and the navigation shell. Destinations that have not been ported
  * yet render a placeholder, and opening a gallery or the settings still hands
  * off to the View-based [ReaderActivity] / [SettingsActivity].
+ *
+ * An [AppCompatActivity] rather than a plain ComponentActivity: the `dark_mode`
+ * preference is applied through [androidx.appcompat.app.AppCompatDelegate], and
+ * only the delegate overrides the configuration that `isSystemInDarkTheme()`
+ * reads.
  */
-class MainComposeActivity : ComponentActivity() {
+class MainComposeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

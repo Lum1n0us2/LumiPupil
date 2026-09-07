@@ -19,6 +19,10 @@
 package xyz.quaver.pupil.adapters
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.PointF
 import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.view.LayoutInflater
@@ -40,40 +44,228 @@ import com.github.piasy.biv.view.BigImageView
 import com.github.piasy.biv.view.ImageShownCallback
 import com.github.piasy.biv.view.ImageViewFactory
 import kotlinx.coroutines.*
+import xyz.quaver.io.FileX
+import xyz.quaver.io.util.*
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.databinding.ReaderItemBinding
 import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.ui.ReaderActivity
+import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.fitsSpread
 import java.io.File
+import java.io.IOException
 import kotlin.math.roundToInt
 
 class ReaderAdapter(
     private val activity: ReaderActivity,
     private val galleryID: Int
 ) : RecyclerView.Adapter<ReaderAdapter.ViewHolder>() {
+
+    enum class FitMode {
+        SCREEN,
+        FILL
+    }
+
     var galleryInfo: GalleryInfo? = null
+        set(value) {
+            field = value
+
+            buildSpreads()
+        }
 
     var isFullScreen = false
 
+    var isMultipage = false
+        set(value) {
+            field = value
+
+            buildSpreads()
+        }
+
     var onItemClickListener : (() -> (Unit))? = null
+
+    val isRtl = when (Preferences["multipage_order", "auto"]) {
+        "ltr" -> false
+        "rtl" -> true
+        else -> Preferences["rtl", false]
+    }
+
+    private val isCoverAlone = Preferences["multipage_cover", true]
+
+    private val fitMode = when (Preferences["multipage_fit", "screen"]) {
+        "fill" -> FitMode.FILL
+        else -> FitMode.SCREEN
+    }
+
+    //Pages shown at once
+    private var spreads = emptyList<List<Int>>()
+
+    val pageCount: Int
+        get() = galleryInfo?.files?.size ?: 0
+
+    fun spreadOf(page: Int) = spreads.indexOfFirst { it.contains(page) }
+
+    fun pageOf(spread: Int) = spreads.getOrNull(spread)?.first() ?: spread
+
+    //Both are touched from the main thread only
+    private val merging = mutableSetOf<String>()
+    private val failed = mutableSetOf<String>()
+
+    //One image, so the spread zooms as one
+    private fun mergedImage(position: Int, pages: List<Int>, images: List<FileX>): Uri? {
+        val name = pages.joinToString("-", "spread-", ".webp")
+        val file = cache!!.cacheFolder.getChild(name)
+
+        if (file.exists())
+            return file.uri
+
+        if (failed.contains(name))      //Falls back to a single page rather than retrying forever
+            return images.first().uri
+
+        if (merging.add(name))
+            CoroutineScope(Dispatchers.IO).launch {
+                val merged = kotlin.runCatching { merge(pages, name, file) }.isSuccess
+
+                launch(Dispatchers.Main) {
+                    merging.remove(name)
+
+                    if (!merged)
+                        failed.add(name)
+
+                    notifyItemChanged(position)
+                }
+            }
+
+        return null
+    }
+
+    @Suppress("BlockingMethodInNonBlockingContext")
+    private fun merge(pages: List<Int>, name: String, target: FileX) {
+        val uris = pages.map { cache!!.getImage(it)?.uri ?: throw IOException("Page $it is missing") }
+
+        //The served image is smaller than the gallery says, so measure it
+        val bounds = uris.map { uri ->
+            BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                activity.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, this) }
+            }
+        }
+
+        //Caps the merged size, however large the source is
+        var sample = 1
+        while (bounds.sumOf { it.outWidth/sample } * bounds.maxOf { it.outHeight/sample } > 12000000)
+            sample *= 2
+
+        val width = bounds.sumOf { it.outWidth/sample }
+        val height = bounds.maxOf { it.outHeight/sample }
+
+        if (width <= 0 || height <= 0)
+            throw IOException("Gallery $galleryID has no size for pages $name")
+
+        //Colour depth gives way before resolution does
+        val config =
+            if (width*height > 6000000) Bitmap.Config.RGB_565
+            else Bitmap.Config.ARGB_8888
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = config
+        }
+
+        val merged = Bitmap.createBitmap(width, height, config)
+
+        try {
+            val canvas = Canvas(merged)
+            var left = 0
+
+            //One page at a time keeps the spread out of memory twice
+            uris.forEachIndexed { i, uri ->
+                val bitmap = activity.contentResolver.openInputStream(uri).use {
+                    BitmapFactory.decodeStream(it, null, options)
+                } ?: throw IOException("Page ${pages[i]} could not be read")
+
+                try {
+                    //Pages of unequal height meet on their middle
+                    canvas.drawBitmap(bitmap, left.toFloat(), ((height - bitmap.height)/2).toFloat(), null)
+                    left += bitmap.width
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            //Moved in whole, so a half written file is never read
+            val temp = cache!!.cacheFolder.getChild("$name.tmp")
+
+            if (!temp.exists())
+                temp.createNewFile()
+
+            val stream = temp.outputStream() ?: throw IOException("Could not write $name")
+
+            stream.use { merged.compress(Bitmap.CompressFormat.WEBP, 90, it) }
+
+            if (!temp.renameTo(target))
+                throw IOException("Could not move $name into the cache")
+        } finally {
+            merged.recycle()
+        }
+    }
+
+    private fun buildSpreads() {
+        val files = galleryInfo?.files
+
+        spreads = when {
+            files == null -> emptyList()
+            !isMultipage -> files.indices.map { listOf(it) }
+            else -> mutableListOf<List<Int>>().apply {
+                var page = if (isCoverAlone && files.isNotEmpty()) {
+                    add(listOf(0))
+                    1
+                } else 0
+
+                while (page < files.size) {
+                    if (page+1 < files.size && files[page].fitsSpread && files[page+1].fitsSpread) {
+                        add(listOf(page, page+1))
+                        page += 2
+                    } else {    //Landscape and strip pages go alone
+                        add(listOf(page))
+                        page++
+                    }
+                }
+            }
+        }
+    }
 
     inner class ViewHolder(private val binding: ReaderItemBinding) : RecyclerView.ViewHolder(binding.root) {
         init {
             with (binding.image) {
                 setImageViewFactory(FrescoImageViewFactory().apply {
                     updateView = { imageInfo ->
-                        binding.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                            dimensionRatio = "${imageInfo.width}:${imageInfo.height}"
-                        }
+                        if (!isMultipage)
+                            binding.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                                dimensionRatio = "${imageInfo.width}:${imageInfo.height}"
+                            }
                     }
                 })
                 setImageShownCallback(object : ImageShownCallback {
                     override fun onMainImageShown() {
                         binding.image.mainView.let { v ->
                             when (v) {
-                                is SubsamplingScaleImageView ->
-                                    if (!isFullScreen) binding.image.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                                is SubsamplingScaleImageView -> {
+                                    if (!isFullScreen && !isMultipage) binding.image.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+
+                                    //Not measured yet, so fit through the scale type
+                                    binding.image.setInitScaleType(
+                                        if (isMultipage && fitMode == FitMode.FILL) BigImageView.INIT_SCALE_TYPE_CENTER_CROP
+                                        else BigImageView.INIT_SCALE_TYPE_FIT_CENTER
+                                    )
+
+                                    //A spread starts smaller, so it needs the headroom
+                                    if (isMultipage) {
+                                        v.setMaxScale(4F)
+                                        v.setDoubleTapZoomScale(2F)
+                                    }
+                                }
                             }
                         }
                     }
@@ -96,37 +288,53 @@ class ReaderAdapter(
             if (cache == null)
                 cache = Cache.getInstance(itemView.context, galleryID)
 
+            val files = galleryInfo!!.files
+            val pages = spreads[position]
+
+            //RTL flips the spread
+            val order = if (isRtl) pages.asReversed() else pages
+
+            val spreadWidth = order.sumOf { files[it].width }
+            val spreadHeight = order.maxOf { files[it].height }
+
             if (!isFullScreen) {
                 binding.root.setBackgroundResource(R.drawable.reader_item_boundary)
-                binding.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    height = 0
-                    dimensionRatio =
-                        "${galleryInfo!!.files[position].width}:${galleryInfo!!.files[position].height}"
-                }
+                binding.root.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
             } else {
                 binding.root.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
-                binding.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    height = ConstraintLayout.LayoutParams.MATCH_PARENT
-                    dimensionRatio = null
-                }
                 binding.root.background = null
             }
 
-            binding.readerIndex.text = (position+1).toString()
+            binding.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                width = ConstraintLayout.LayoutParams.MATCH_PARENT
+                height = if (isFullScreen) ConstraintLayout.LayoutParams.MATCH_PARENT else 0
+                dimensionRatio = if (isFullScreen) null else "$spreadWidth:$spreadHeight"
+            }
 
-            val image = cache!!.getImage(position)
-            val progress = activity.downloader?.progress?.get(galleryID)?.get(position)
+            binding.readerIndex.text = pages.joinToString("-") { (it+1).toString() }
 
-            if (progress?.isInfinite() == true && image != null) {
+            val images = order.map { cache!!.getImage(it) }
+            val progress = order.map { activity.downloader?.progress?.get(galleryID)?.get(it) }
+
+            val image =
+                if (progress.all { it?.isInfinite() == true } && images.all { it != null })
+                    if (order.size == 1) images.first()!!.uri
+                    else mergedImage(position, order, images.map { it!! })
+                else
+                    null
+
+            if (image != null) {
                 binding.progressGroup.visibility = View.INVISIBLE
-                binding.image.showImage(image.uri)
+                binding.image.showImage(image)
             } else {
                 binding.progressGroup.visibility = View.VISIBLE
                 binding.readerItemProgressbar.progress =
-                    if (progress?.isInfinite() == true)
-                        100
-                    else
-                        progress?.roundToInt() ?: 0
+                    progress.minOf {
+                        if (it?.isInfinite() == true)
+                            100
+                        else
+                            it?.roundToInt() ?: 0
+                    }
 
                 clear()
 
@@ -158,7 +366,7 @@ class ReaderAdapter(
         holder.bind(position)
     }
 
-    override fun getItemCount() = galleryInfo?.files?.size ?: 0
+    override fun getItemCount() = spreads.size
 
     override fun onViewRecycled(holder: ViewHolder) {
         holder.clear()

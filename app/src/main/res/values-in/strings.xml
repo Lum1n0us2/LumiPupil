@@ -172,7 +172,9 @@
     <string name="settings_security_mode_title">Nyalakan mode kemananan</string>
     <string name="settings_security_mode_summary">Buat tampilan tidak bisa dilihat dari aplikasi baru-baru ini dan tangkapan layar.</string>
     <string name="settings_dark_mode_title">Tema gelap</string>
-    <string name="settings_dark_mode_summary">Jaga matamu dari sinar terang layar.</string>
+    <string name="settings_dark_mode_system">Ikuti pengaturan sistem</string>
+    <string name="settings_dark_mode_on">Nyala</string>
+    <string name="settings_dark_mode_off">Mati</string>
     <string name="settings_import_old_galleries">Impor galeri lama</string>
     <string name="settings_user_id">ID Pengguna</string>
     <string name="settings_oss">Info Sumber Terbuka</string>
@@ -254,4 +256,18 @@
     <string name="artist_cg">CG Artis</string>
     <string name="game_cg">CG Game</string>
     <string name="image_set">Kumpulan Gambar</string>
+    <string name="settings_reader_title">Pengaturan pembaca</string>
+    <string name="settings_multipage_title">Tampilan dua halaman</string>
+    <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
+    <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
+    <string name="settings_multipage_portrait_summary">Hanya pada layar yang cukup lebar untuk dua halaman, seperti perangkat lipat yang terbuka</string>
+    <string name="settings_multipage_fit">Penyesuaian halaman</string>
+    <string name="settings_multipage_fit_screen">Sesuaikan dengan layar</string>
+    <string name="settings_multipage_fit_fill">Penuhi layar</string>
+    <string name="settings_multipage_order">Urutan halaman</string>
+    <string name="settings_multipage_order_auto">Ikuti arah balik halaman</string>
+    <string name="settings_multipage_order_ltr">Kiri ke kanan</string>
+    <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
+    <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
+    <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
 </resources>

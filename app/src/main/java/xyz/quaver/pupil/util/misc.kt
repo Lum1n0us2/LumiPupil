@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.serialization.json.*
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.GalleryFiles
 import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
@@ -112,6 +113,10 @@ suspend fun GalleryInfo.getImageUrls(): List<String> {
         .getOrDefault("https://a/")
     }
 }
+
+//Neither landscape nor a webtoon strip
+val GalleryFiles.fitsSpread: Boolean
+    get() = height in width..width*2
 
 fun byteCount(codePoint: Int): Int = when (codePoint) {
     in 0 ..< 0x80 -> 1
