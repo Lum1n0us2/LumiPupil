@@ -481,14 +481,13 @@ class ReaderActivity : BaseActivity() {
                     this@ReaderActivity,
                     requestNotificationPermssionLauncher
                 ) {
-                    val downloadManager = DownloadManager.getInstance(this@ReaderActivity)
-
-                    if (downloadManager.isDownloading(galleryID)) {
-                        downloadManager.deleteDownloadFolder(galleryID)
+                    // Saved or not, rather than downloading or not: a finished
+                    // download is still saved, and the button still unsaves it.
+                    if (DownloadManager.getInstance(this@ReaderActivity).getDownloadFolder(galleryID) != null) {
+                        DownloadService.unsave(context, galleryID)
                         animateDownloadFAB(false)
                     } else {
-                        downloadManager.addDownloadFolder(galleryID)
-                        DownloadService.download(context, galleryID, true)
+                        DownloadService.download(context, galleryID, priority = true, save = true)
                         animateDownloadFAB(true)
                     }
                 }

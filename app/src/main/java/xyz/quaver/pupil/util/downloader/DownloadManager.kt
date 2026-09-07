@@ -21,9 +21,8 @@ package xyz.quaver.pupil.util.downloader
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -91,9 +90,16 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun getDownloadFolder(galleryID: Int): FileX? =
         downloadFolderMap[galleryID]?.let { downloadFolder.getChild(it) }
 
-    fun addDownloadFolder(galleryID: Int) = CoroutineScope(Dispatchers.IO).launch {
+    /**
+     * Registers [galleryID] as a download and creates the folder it is saved to.
+     *
+     * Suspends rather than launching: a download that starts before its folder is
+     * registered writes to the cache and never moves, since the move is skipped for
+     * a gallery [getDownloadFolder] doesn't answer for.
+     */
+    suspend fun addDownloadFolder(galleryID: Int) = withContext(Dispatchers.IO) {
         val name = Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()
-            ?.formatDownloadFolder() ?: return@launch
+            ?.formatDownloadFolder() ?: return@withContext
 
         val folder = downloadFolder.getChild(name)
 
@@ -102,7 +108,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         downloadFolder.getChild(".download").let { if (!it.exists()) it.createNewFile() }
         downloadFolder.getChild(".download").writeText(Json.encodeToString(downloadFolderMap))
 
-        if (folder.exists()) return@launch
+        if (folder.exists()) return@withContext
         folder.mkdir()
     }
 
