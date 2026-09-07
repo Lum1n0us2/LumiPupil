@@ -107,6 +107,21 @@
     <string name="settings_galleries_per_page">一度に読み込む作品数</string>
     <string name="settings_default_query">検索語句の初期値</string>
 
+    <string name="settings_reader_title">ビューア設定</string>
+    <string name="settings_multipage_title">見開き表示</string>
+    <string name="settings_multipage_summary">2ページずつ表示する</string>
+    <string name="settings_multipage_portrait_title">縦画面でも使う</string>
+    <string name="settings_multipage_portrait_summary">開いた折りたたみ端末のような、2ページ入る広さの画面でのみ有効</string>
+    <string name="settings_multipage_fit">ページの拡大方法</string>
+    <string name="settings_multipage_fit_screen">画面に合わせる</string>
+    <string name="settings_multipage_fit_fill">画面いっぱい</string>
+    <string name="settings_multipage_order">ページの並び順</string>
+    <string name="settings_multipage_order_auto">めくる方向に合わせる</string>
+    <string name="settings_multipage_order_ltr">左から</string>
+    <string name="settings_multipage_order_rtl">右から</string>
+    <string name="settings_multipage_cover_title">表紙は単ページ</string>
+    <string name="settings_multipage_cover_summary">表紙の次から印刷どおりに組む</string>
+
     <string name="settings_storage">保存領域</string>
 
     <string name="settings_manage_storage">保存領域の管理</string>
@@ -147,7 +162,9 @@
     <string name="settings_security_mode_title">セキュリティーモード</string>
     <string name="settings_security_mode_summary">アプリ履歴でアプリの画面を表示しない</string>
     <string name="settings_dark_mode_title">ダークモード</string>
-    <string name="settings_dark_mode_summary">夜にシコりたい方々へ</string>
+    <string name="settings_dark_mode_system">システム設定に従う</string>
+    <string name="settings_dark_mode_on">オン</string>
+    <string name="settings_dark_mode_off">オフ</string>
     <string name="settings_import_old_galleries">旧ギャラリーインポート</string>
     <string name="settings_user_id">ユーザーID</string>
     <string name="settings_oss">オープンソースライセンス</string>
