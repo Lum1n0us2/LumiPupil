@@ -206,20 +206,46 @@ class DownloadService : Service() {
         stopIfIdle(startId)
     }
 
-    fun delete(galleryID: Int, startId: Int? = null) = downloadScope.launch {
+    /** The job goes first: the folder is deleted out from under it otherwise. */
+    private fun stopSaving(galleryID: Int) {
         cancel(galleryID)
-        DownloadManager.getInstance(this@DownloadService).deleteDownloadFolder(galleryID)
+        DownloadManager.getInstance(this).deleteDownloadFolder(galleryID)
+    }
+
+    /**
+     * Stops saving [galleryID] to the download folder, leaving what is cached alone.
+     *
+     * A download still running carries on into the cache, which is where a reader
+     * showing the gallery expects to keep finding it.
+     */
+    fun unsave(galleryID: Int, startId: Int? = null) = downloadScope.launch {
+        val wasDownloading = isDownloading(galleryID)
+
+        stopSaving(galleryID)
+
+        if (wasDownloading) download(galleryID)
+
+        stopIfIdle(startId)
+    }
+
+    fun delete(galleryID: Int, startId: Int? = null) = downloadScope.launch {
+        stopSaving(galleryID)
         Cache.delete(this@DownloadService, galleryID)
 
         stopIfIdle(startId)
     }
 
     @Synchronized
-    fun download(galleryID: Int, priority: Boolean = false, startId: Int? = null): Job {
+    fun download(galleryID: Int, priority: Boolean = false, save: Boolean = false, startId: Int? = null): Job {
+        // A gallery already on its way into the cache has to start again to be
+        // saved, since where a job writes is settled before it fetches anything.
+        if (save && DownloadManager.getInstance(this).getDownloadFolder(galleryID) == null)
+            cancel(galleryID)
+
         downloadJobs[galleryID]?.let { if (it.isActive) return it }
 
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
-            downloadGallery(galleryID, priority)
+            downloadGallery(galleryID, priority, save)
         }
 
         downloadJobs[galleryID] = job
@@ -232,8 +258,10 @@ class DownloadService : Service() {
         return job
     }
 
-    private suspend fun downloadGallery(galleryID: Int, priority: Boolean) {
+    private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
         cleanCache(this)
+
+        if (save) DownloadManager.getInstance(this).addDownloadFolder(galleryID)
 
         val cache = Cache.getInstance(this, galleryID)
 
@@ -309,9 +337,11 @@ class DownloadService : Service() {
         const val KEY_COMMAND = "COMMAND"   // String
         const val KEY_ID = "ID"             // Int
         const val KEY_PRIORITY = "PRIORITY" // Boolean
+        const val KEY_SAVE = "SAVE"         // Boolean
 
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
         const val COMMAND_CANCEL = "CANCEL"
+        const val COMMAND_UNSAVE = "UNSAVE"
         const val COMMAND_DELETE = "DELETE"
 
         private const val MAX_RETRY = 10
@@ -330,10 +360,19 @@ class DownloadService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).apply(extras))
         }
 
-        fun download(context: Context, galleryID: Int, priority: Boolean = false) {
+        /** [save] registers the download folder before anything is fetched. */
+        fun download(context: Context, galleryID: Int, priority: Boolean = false, save: Boolean = false) {
             command(context) {
                 putExtra(KEY_COMMAND, COMMAND_DOWNLOAD)
                 putExtra(KEY_PRIORITY, priority)
+                putExtra(KEY_SAVE, save)
+                putExtra(KEY_ID, galleryID)
+            }
+        }
+
+        fun unsave(context: Context, galleryID: Int) {
+            command(context) {
+                putExtra(KEY_COMMAND, COMMAND_UNSAVE)
                 putExtra(KEY_ID, galleryID)
             }
         }
@@ -362,9 +401,15 @@ class DownloadService : Service() {
 
         when (intent?.getStringExtra(KEY_COMMAND)) {
             COMMAND_DOWNLOAD -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0)
-                download(it, intent.getBooleanExtra(KEY_PRIORITY, false), startId)
+                download(
+                    it,
+                    intent.getBooleanExtra(KEY_PRIORITY, false),
+                    intent.getBooleanExtra(KEY_SAVE, false),
+                    startId,
+                )
             }
             COMMAND_CANCEL -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) cancel(it, startId) else cancel(startId = startId) }
+            COMMAND_UNSAVE -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) unsave(it, startId) }
             COMMAND_DELETE -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) delete(it, startId) }
         }
 
