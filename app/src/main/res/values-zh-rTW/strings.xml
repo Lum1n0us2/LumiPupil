@@ -236,7 +236,6 @@
     <string name="search_error_title">發生錯誤</string>
     <string name="search_error_detail">詳細資料</string>
     <string name="search_bar_close_tag_editor">關閉標籤編輯器</string>
-    <string name="not_implemented_message">尚未實作 — 敬請期待!</string>
     <string name="main_menu_sort_date_added">加入日期</string>
     <string name="main_menu_sort_date_published">發布日期</string>
     <string name="main_menu_sort_popular_today">熱門：今日</string>

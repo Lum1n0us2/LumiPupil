@@ -126,17 +126,19 @@ fun PupilApp(
                     )
                 }
 
-                // Not ported yet -- each renders the shared placeholder.
-                val routed =
-                    setOf(Destination.Home, Destination.History, Destination.Settings)
+                composable(Destination.Favorites.route) {
+                    FavoritesScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
 
-                Destination.entries
-                    .filterNot { it in routed }
-                    .forEach { destination ->
-                        composable(destination.route) {
-                            NotImplementedScreen(label = stringResource(destination.labelRes))
-                        }
-                    }
+                composable(Destination.Downloads.route) {
+                    DownloadsScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
             }
         }
 

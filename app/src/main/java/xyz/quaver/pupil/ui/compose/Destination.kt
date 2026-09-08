@@ -25,9 +25,8 @@ import xyz.quaver.pupil.R
 /**
  * Top level destinations, mirroring the View-based navigation drawer.
  *
- * [Home] and [History] are implemented; [Settings] hands off to the View-based
- * settings screen, and the rest render [NotImplementedScreen] until they are
- * ported.
+ * [Settings] hands off to the View-based settings screen; the rest are Compose
+ * screens in the nav graph.
  */
 enum class Destination(
     val route: String,
