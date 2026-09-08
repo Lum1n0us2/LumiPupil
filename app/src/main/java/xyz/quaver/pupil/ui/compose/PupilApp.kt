@@ -119,14 +119,26 @@ fun PupilApp(
                     )
                 }
 
-                // Not ported yet -- each renders the shared placeholder.
-                Destination.entries
-                    .filter { it != Destination.Home && it != Destination.Settings }
-                    .forEach { destination ->
-                        composable(destination.route) {
-                            NotImplementedScreen(label = stringResource(destination.labelRes))
-                        }
-                    }
+                composable(Destination.History.route) {
+                    HistoryScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
+
+                composable(Destination.Favorites.route) {
+                    FavoritesScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
+
+                composable(Destination.Downloads.route) {
+                    DownloadsScreen(
+                        onGalleryClick = onGalleryClick,
+                        onShowDetail = { detailStack.add(it) },
+                    )
+                }
             }
         }
 
@@ -141,6 +153,14 @@ fun PupilApp(
                     onTagClick = { tag ->
                         searchViewModel.onQueryChange(tag)
                         detailStack.clear()
+                        // The detail can be reached from history too, where the
+                        // query it sets would land on a screen nobody is looking at.
+                        if (currentRoute != Destination.Home.route)
+                            navController.navigate(Destination.Home.route) {
+                                popUpTo(Destination.Home.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                     },
                     onRelatedLongClick = { detailStack.add(it) },
                 )

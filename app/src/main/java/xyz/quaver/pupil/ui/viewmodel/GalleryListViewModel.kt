@@ -107,6 +107,11 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
         viewModelScope.launch {
             loadJob?.cancelAndJoin()
 
+            // A gallery whose block cannot be fetched again -- the reader is
+            // busy on the same connection, say -- keeps the one it is already
+            // showing rather than dropping off the list until the next load.
+            val shown = galleries.associateBy { it.id }
+
             galleries.clear()
             loading = true
             exception = null
@@ -135,15 +140,15 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                     // the list doesn't shuffle as responses land.
                     ids.copyOfRange(from, to)
                         .map { galleryID ->
-                            async {
+                            galleryID to async {
                                 runCatching {
                                     Cache.getInstance(getApplication(), galleryID).getGalleryBlock()
                                 }.getOrNull()
                             }
                         }
-                        .forEach { deferred ->
+                        .forEach { (galleryID, deferred) ->
                             yield()
-                            val block = deferred.await() ?: return@forEach
+                            val block = deferred.await() ?: shown[galleryID] ?: return@forEach
                             withContext(Dispatchers.Main) { galleries.add(block) }
                         }
                 }.onFailure {
