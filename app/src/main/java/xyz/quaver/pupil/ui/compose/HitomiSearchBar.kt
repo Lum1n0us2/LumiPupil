@@ -69,8 +69,8 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -488,7 +488,7 @@ fun HitomiSearchBar(
 
         val interactionSource = remember { MutableInteractionSource() }
 
-        Card(
+        ElevatedCard(
             modifier = Modifier
                 .statusBarsPadding()
                 .imePadding()
@@ -507,7 +507,7 @@ fun HitomiSearchBar(
                         HitomiSearchBarState.FILTERS -> Unit
                     }
                 },
-            elevation = CardDefaults.cardElevation(if (isFocused) 16.dp else 8.dp),
+            elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
         ) {
             when (state) {
                 HitomiSearchBarState.NORMAL -> Normal(query, actions)

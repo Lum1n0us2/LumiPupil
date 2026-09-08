@@ -169,7 +169,9 @@
     <string name="settings_security_mode_title">啟用安全模式</string>
     <string name="settings_security_mode_summary">啟用安全模式以在最近應用程式列表中隱藏螢幕內容</string>
     <string name="settings_dark_mode_title">暗黑模式</string>
-    <string name="settings_dark_mode_summary">不要讓光亮瞎了你的眼！</string>
+    <string name="settings_dark_mode_system">跟隨系統設定</string>
+    <string name="settings_dark_mode_on">開啟</string>
+    <string name="settings_dark_mode_off">關閉</string>
     <string name="settings_import_old_galleries">匯入以前的相簿</string>
     <string name="settings_user_id">用戶ID</string>
     <string name="settings_oss">開放原始碼提示</string>
@@ -234,7 +236,6 @@
     <string name="search_error_title">發生錯誤</string>
     <string name="search_error_detail">詳細資料</string>
     <string name="search_bar_close_tag_editor">關閉標籤編輯器</string>
-    <string name="not_implemented_message">尚未實作 — 敬請期待!</string>
     <string name="main_menu_sort_date_added">加入日期</string>
     <string name="main_menu_sort_date_published">發布日期</string>
     <string name="main_menu_sort_popular_today">熱門：今日</string>
