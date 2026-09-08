@@ -146,6 +146,20 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                 it.mkdirs()
         }
 
+    /**
+     * Where this gallery's files are written: its download folder once it is a
+     * download, the cache otherwise.
+     *
+     * A running job cannot see this change under it, since both saving and
+     * unsaving a gallery go through [DownloadService], which stops the job first.
+     */
+    val folder: FileX
+        get() = downloadFolder ?: cacheFolder
+
+    /**
+     * Reads fall back to the cache, which is where a gallery's images are until it
+     * becomes a download and they are moved.
+     */
     fun findFile(fileName: String): FileX? =
          downloadFolder?.let { downloadFolder -> downloadFolder.getChild(fileName).let {
             if (it.exists()) it else null
@@ -157,7 +171,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     fun setMetadata(change: (Metadata) -> Unit) {
         change.invoke(metadata)
 
-        val file = cacheFolder.getChild(".metadata")
+        val file = folder.getChild(".metadata")
 
         kotlin.runCatching {
             if (!file.exists()) {
@@ -185,7 +199,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                 kotlin.runCatching {
                     hitomiClient.getImage(it)
                 }.getOrNull()?.let { thumbnail -> kotlin.runCatching {
-                    cacheFolder.getChild(".thumbnail").also {
+                    folder.getChild(".thumbnail").also {
                         if (!it.exists())
                             it.createNewFile()
 
@@ -217,8 +231,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         metadata.imageList?.getOrNull(index)?.let { findFile(it) }
 
     @Suppress("BlockingMethodInNonBlockingContext")
+    /**
+     * The image is written before the metadata that names it, so a write cut short
+     * leaves a file nothing points at rather than a name pointing at half a file.
+     */
     suspend fun putImage(index: Int, fileName: String, data: ByteArray) = coroutineScope {
-        val file = cacheFolder.getChild(fileName)
+        val file = folder.getChild(fileName)
 
         if (!file.exists())
             file.createNewFile()
