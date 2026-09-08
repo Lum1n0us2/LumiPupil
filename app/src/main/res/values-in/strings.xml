@@ -239,7 +239,6 @@
     <string name="search_error_title">Terjadi kesalahan</string>
     <string name="search_error_detail">Detail</string>
     <string name="search_bar_close_tag_editor">Tutup editor tag</string>
-    <string name="not_implemented_message">Belum diimplementasikan — segera hadir!</string>
     <string name="search_language_more">%1$s +%2$d</string>
     <string name="search_filters_title">Filter pencarian</string>
     <string name="search_filters_back">Kembali ke kueri</string>
