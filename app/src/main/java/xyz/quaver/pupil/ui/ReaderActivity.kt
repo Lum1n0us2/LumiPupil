@@ -23,6 +23,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -77,6 +78,23 @@ class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
     private var currentPage = 0
+
+    //Index of the spread currentPage sits in
+    private val currentSpread: Int
+        get() = (binding.recyclerview.adapter as? ReaderAdapter)?.spreadOf(currentPage-1) ?: -1
+
+    //Needs the width for two pages
+    private val isMultipage: Boolean
+        get() = Preferences["multipage", false] && when {
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> true
+            Preferences["multipage_portrait", false] -> resources.configuration.screenWidthDp >= 600
+            else -> false
+        }
+
+    //Page order decides which way the pages slide
+    private val isRtl: Boolean
+        get() = (binding.recyclerview.adapter as? ReaderAdapter)
+            ?.let { if (it.isMultipage) it.isRtl else null } ?: Preferences["rtl", false]
 
     private var touchX = 0F
 
@@ -287,7 +305,8 @@ class ReaderActivity : BaseActivity() {
                     setView(binding.root)
                 }.create()
                 binding.okButton.setOnClickListener {
-                    (this@ReaderActivity.binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(binding.numberPicker.value-1, 0)
+                    val recyclerView = this@ReaderActivity.binding.recyclerview
+                    (recyclerView.layoutManager as LinearLayoutManager).scrollToPositionWithOffset((recyclerView.adapter as ReaderAdapter).spreadOf(binding.numberPicker.value-1), 0)
                     dialog.dismiss()
                 }
 
@@ -342,17 +361,34 @@ class ReaderActivity : BaseActivity() {
         //currentPage is 1-based
         return when(keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage-2, 0)
+                (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread-1, 0)
 
                 true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                (binding.recyclerview.layoutManager as LinearLayoutManager?)?.scrollToPositionWithOffset(currentPage, 0)
+                (binding.recyclerview.layoutManager as LinearLayoutManager?)?.scrollToPositionWithOffset(currentSpread+1, 0)
 
                 true
             }
             else -> super.onKeyDown(keyCode, event)
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+
+        val adapter = binding.recyclerview.adapter as? ReaderAdapter ?: return
+
+        if (adapter.isMultipage == isMultipage)
+            return
+
+        adapter.isMultipage = isMultipage
+        adapter.notifyDataSetChanged()
+
+        if (!isScroll)
+            scrollMode(false)
+        else
+            (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread, 0)
     }
 
     private var update = true
@@ -375,7 +411,7 @@ class ReaderActivity : BaseActivity() {
                     return@launch
                 }
 
-                binding.downloadProgressbar.max = binding.recyclerview.adapter?.itemCount ?: 0
+                binding.downloadProgressbar.max = (binding.recyclerview.adapter as? ReaderAdapter)?.pageCount ?: 0
                 binding.downloadProgressbar.progress =
                     downloader.progress[galleryID]?.count { it.isInfinite() } ?: 0
 
@@ -408,6 +444,8 @@ class ReaderActivity : BaseActivity() {
     private fun initView() {
         with(binding.recyclerview) {
             adapter = ReaderAdapter(this@ReaderActivity, galleryID).apply {
+                isMultipage = this@ReaderActivity.isMultipage
+
                 onItemClickListener = {
                     if (isScroll) {
                         isScroll = false
@@ -416,7 +454,7 @@ class ReaderActivity : BaseActivity() {
                         scrollMode(false)
                         fullscreen(true)
                     } else {
-                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage-1+turn, 0) //currentPage is 1-based indexing
+                        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread+turn, 0)
                     }
                 }
             }
@@ -440,11 +478,12 @@ class ReaderActivity : BaseActivity() {
                         binding.fab.hideMenuButton(true)
 
                     val layoutManager = recyclerView.layoutManager as LinearLayoutManager
+                    val adapter = recyclerView.adapter as ReaderAdapter
 
                     if (layoutManager.findFirstVisibleItemPosition() == -1)
                         return
-                    currentPage = layoutManager.findFirstVisibleItemPosition()+1
-                    menu?.findItem(R.id.reader_menu_page_indicator)?.title = "$currentPage/${recyclerView.adapter!!.itemCount}"
+                    currentPage = adapter.pageOf(layoutManager.findFirstVisibleItemPosition())+1
+                    menu?.findItem(R.id.reader_menu_page_indicator)?.title = "$currentPage/${adapter.pageCount}"
                 }
             })
         }
@@ -553,14 +592,14 @@ class ReaderActivity : BaseActivity() {
             binding.recyclerview.layoutManager = LinearLayoutManager(this)
         } else {
             snapHelper.attachToRecyclerView(binding.recyclerview)
-            binding.recyclerview.layoutManager = object: LinearLayoutManager(this, HORIZONTAL, Preferences["rtl", false]) {
+            binding.recyclerview.layoutManager = object: LinearLayoutManager(this, HORIZONTAL, isRtl) {
                 override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
                     extraLayoutSpace.fill(600)
                 }
             }
         }
 
-        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentPage-1, 0)
+        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread, 0)
     }
 
     private fun animateDownloadFAB(animate: Boolean) {
@@ -655,10 +694,10 @@ class ReaderActivity : BaseActivity() {
             (binding.recyclerview.layoutManager as LinearLayoutManager).let {
                 it.scrollToPositionWithOffset(when(eyeType!!) {
                     Eye.RIGHT -> {
-                        if (it.reverseLayout) currentPage - 2 else currentPage
+                        if (it.reverseLayout) currentSpread - 1 else currentSpread + 1
                     }
                     Eye.LEFT -> {
-                        if (it.reverseLayout) currentPage else currentPage - 2
+                        if (it.reverseLayout) currentSpread + 1 else currentSpread - 1
                     }
                 }, 0)
             }
