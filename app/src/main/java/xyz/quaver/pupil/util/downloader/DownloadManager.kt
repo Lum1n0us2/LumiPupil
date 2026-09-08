@@ -21,6 +21,8 @@ package xyz.quaver.pupil.util.downloader
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -57,7 +59,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         }
 
     private var prevDownloadFolder: FileX? = null
-    private var downloadFolderMapInstance: MutableMap<Int, String>? = null
+    private var downloadFolderMapInstance: SnapshotStateMap<Int, String>? = null
+
+    // Snapshot state, so a screen listing the downloads follows them being
+    // added and removed from the reader and the settings screen.
     val downloadFolderMap: MutableMap<Int, String>
         @Synchronized
         get() {
@@ -67,18 +72,17 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
                     val file = downloadFolder.getChild(".download")
                     val data = if (file.exists())
                         kotlin.runCatching {
-                            file.readText()?.let{ Json.decodeFromString<MutableMap<Int, String>>(it) }
+                            file.readText()?.let{ Json.decodeFromString<Map<Int, String>>(it) }
                         }.onFailure { file.delete() }.getOrNull()
                     else
                         null
-                    data ?: run {
-                        file.createNewFile()
-                        mutableMapOf()
-                    }
+                    if (data == null) file.createNewFile()
+
+                    mutableStateMapOf<Int, String>().apply { data?.let { putAll(it) } }
                 }
             }
 
-            return downloadFolderMapInstance ?: mutableMapOf()
+            return downloadFolderMapInstance ?: mutableStateMapOf()
         }
 
 

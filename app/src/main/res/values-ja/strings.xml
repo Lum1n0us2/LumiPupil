@@ -162,7 +162,9 @@
     <string name="settings_security_mode_title">セキュリティーモード</string>
     <string name="settings_security_mode_summary">アプリ履歴でアプリの画面を表示しない</string>
     <string name="settings_dark_mode_title">ダークモード</string>
-    <string name="settings_dark_mode_summary">夜にシコりたい方々へ</string>
+    <string name="settings_dark_mode_system">システム設定に従う</string>
+    <string name="settings_dark_mode_on">オン</string>
+    <string name="settings_dark_mode_off">オフ</string>
     <string name="settings_import_old_galleries">旧ギャラリーインポート</string>
     <string name="settings_user_id">ユーザーID</string>
     <string name="settings_oss">オープンソースライセンス</string>
@@ -217,7 +219,6 @@
     <string name="search_error_title">エラーが発生しました</string>
     <string name="search_error_detail">詳細</string>
     <string name="search_bar_close_tag_editor">タグエディタを閉じる</string>
-    <string name="not_implemented_message">まだ実装されていません — 近日公開!</string>
     <string name="search_language_more">%1$s 他%2$d件</string>
     <string name="search_filters_title">検索フィルター</string>
     <string name="search_filters_back">検索語句に戻る</string>
