@@ -52,6 +52,8 @@ import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.fitsSpread
 import java.io.File
 import java.io.IOException
@@ -314,10 +316,10 @@ class ReaderAdapter(
             binding.readerIndex.text = pages.joinToString("-") { (it+1).toString() }
 
             val images = order.map { cache!!.getImage(it) }
-            val progress = order.map { activity.downloader?.progress?.get(galleryID)?.get(it) }
+            val progress = order.map { Downloads.imageProgress(galleryID, it) }
 
             val image =
-                if (progress.all { it?.isInfinite() == true } && images.all { it != null })
+                if (progress.all { it is ImageProgress.Complete } && images.all { it != null })
                     if (order.size == 1) images.first()!!.uri
                     else mergedImage(position, order, images.map { it!! })
                 else
@@ -330,10 +332,11 @@ class ReaderAdapter(
                 binding.progressGroup.visibility = View.VISIBLE
                 binding.readerItemProgressbar.progress =
                     progress.minOf {
-                        if (it?.isInfinite() == true)
-                            100
-                        else
-                            it?.roundToInt() ?: 0
+                        when (it) {
+                            is ImageProgress.Complete -> 100
+                            is ImageProgress.Downloading -> (it.fraction * 100).roundToInt()
+                            null -> 0
+                        }
                     }
 
                 clear()

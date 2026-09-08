@@ -46,6 +46,9 @@ import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.DownloadState
+import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.ImageProgress
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
@@ -102,27 +105,30 @@ class DownloadService : Service() {
 
     @SuppressLint("RestrictedApi", "MissingPermission")
     private fun notify(galleryID: Int) {
-        val max = progress[galleryID]?.size ?: 0
-        val progress = progress[galleryID]?.count { it == Float.POSITIVE_INFINITY } ?: 0
-
         val notification = notification[galleryID] ?: return
 
         if (!checkNotificationEnabled(this)) return
 
-        if (isCompleted(galleryID)) {
-            notification
-                .setContentText(getString(R.string.reader_notification_complete))
-                .setProgress(0, 0, false)
-                .setOngoing(false)
-                .mActions.clear()
+        // Preparing keeps the indeterminate bar initNotification set: there is no
+        // image count to put on it yet.
+        when (val state = Downloads.state(galleryID)) {
+            is DownloadState.Complete -> {
+                notification
+                    .setContentText(getString(R.string.reader_notification_complete))
+                    .setProgress(0, 0, false)
+                    .setOngoing(false)
+                    .mActions.clear()
 
-            notificationManager.cancel(galleryID)
-        } else
-            notification
-                .setProgress(max, progress, false)
-                .setContentText("$progress/$max")
+                notificationManager.cancel(galleryID)
+            }
+            is DownloadState.Downloading ->
+                notification
+                    .setProgress(state.total, state.completed, false)
+                    .setContentText("${state.completed}/${state.total}")
+            else -> Unit
+        }
 
-        if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null || galleryID == priority)
+        if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null || galleryID == Downloads.priority)
             notification.let { notificationManager.notify(galleryID, it.build()) }
         else
             notificationManager.cancel(galleryID)
@@ -142,10 +148,7 @@ class DownloadService : Service() {
             val attempt = kotlin.runCatching {
                 hitomiClient.getImage(url) { bytesRead, contentLength ->
                     if (contentLength != null && contentLength > 0L)
-                        progress[galleryID]?.let {
-                            if (it[index].isFinite())
-                                it[index] = bytesRead * 100F / contentLength
-                        }
+                        Downloads.advance(galleryID, index, bytesRead.toFloat() / contentLength)
                 }
             }
 
@@ -160,37 +163,21 @@ class DownloadService : Service() {
         }
     }
 
-    private suspend fun downloadImage(galleryID: Int, index: Int, url: String) {
+    private suspend fun downloadImage(galleryID: Int, index: Int, url: String, total: Int) {
         val image = fetchImage(galleryID, index, url)
 
-        val padding = ceil(progress[galleryID]?.size?.let { log10(it.toFloat()) } ?: 0F).toInt()
+        val padding = ceil(log10(total.toFloat())).toInt()
         val ext = url.substringBefore('?').substringAfterLast('.')
 
         Cache.getInstance(this, galleryID)
             .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
 
-        progress[galleryID]?.set(index, Float.POSITIVE_INFINITY)
+        Downloads.complete(galleryID, index)
         notify(galleryID)
     }
     //endregion
 
     //region Downloader
-    /**
-    * KEY
-    *  primary galleryID
-    *  secondary index
-    * PRIMARY VALUE
-    *  MutableList -> Download in progress
-    *  null -> Loading / Gallery doesn't exist
-    * SECONDARY VALUE
-    *  0 <= value < 100 -> Download in progress
-    *  Float.POSITIVE_INFINITY -> Download completed
-    */
-    val progress = ConcurrentHashMap<Int, MutableList<Float>>()
-    var priority = 0
-
-    fun isCompleted(galleryID: Int) = progress[galleryID]?.toList()?.all { it == Float.POSITIVE_INFINITY } == true
-
     private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /** Stops the service only once nothing else is still downloading. */
@@ -202,7 +189,7 @@ class DownloadService : Service() {
     fun cancel(startId: Int? = null) {
         downloadJobs.keys.toList().forEach { cancel(it) }
 
-        progress.clear()
+        Downloads.forgetAll()
         notification.clear()
         notificationManager.cancelAll()
 
@@ -212,7 +199,7 @@ class DownloadService : Service() {
     fun cancel(galleryID: Int, startId: Int? = null) {
         downloadJobs.remove(galleryID)?.cancel()
 
-        progress.remove(galleryID)
+        Downloads.forget(galleryID)
         notification.remove(galleryID)
         notificationManager.cancel(galleryID)
 
@@ -250,12 +237,13 @@ class DownloadService : Service() {
 
         val cache = Cache.getInstance(this, galleryID)
 
+        Downloads.preparing(galleryID)
         initNotification(galleryID)
 
         val galleryInfo = cache.getGalleryInfo()
 
         // Gallery doesn't exist. Torn down inline rather than through delete(), which
-        // would cancel this very job and leave progress unset.
+        // would cancel this very job and leave the state unset.
         if (galleryInfo == null) {
             notification.remove(galleryID)
             notificationManager.cancel(galleryID)
@@ -263,20 +251,19 @@ class DownloadService : Service() {
             DownloadManager.getInstance(this).deleteDownloadFolder(galleryID)
             Cache.delete(this, galleryID)
 
-            // An empty list is how the reader tells "not found" from "still loading".
-            progress[galleryID] = mutableListOf()
+            Downloads.notFound(galleryID)
             return
         }
 
         histories.add(galleryID)
 
-        progress[galleryID] = MutableList(galleryInfo.files.size) { 0F }
+        Downloads.begin(galleryID, galleryInfo.files.size)
 
         cache.metadata.imageList?.forEachIndexed { index, image ->
-            progress[galleryID]?.set(index, if (image != null) Float.POSITIVE_INFINITY else 0F)
+            if (image != null) Downloads.complete(galleryID, index)
         }
 
-        if (isCompleted(galleryID)) {
+        if (Downloads.state(galleryID) is DownloadState.Complete) {
             if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
                 cache.moveToDownload()
 
@@ -295,11 +282,13 @@ class DownloadService : Service() {
 
         coroutineScope {
             galleryInfo.getImageUrls().forEachIndexed { index, url ->
-                if (progress[galleryID]?.get(index)?.isInfinite() != false) return@forEachIndexed
+                // Already on disk, or past the image count the gallery info gave.
+                if (Downloads.imageProgress(galleryID, index) !is ImageProgress.Downloading)
+                    return@forEachIndexed
 
                 launch {
                     kotlin.runCatching {
-                        downloadImage(galleryID, index, url)
+                        downloadImage(galleryID, index, url, galleryInfo.files.size)
                     }.onFailure {
                         Log.d("PUPILD", "DOWNLOAD FAILED $galleryID $index, $it")
                         Crashlytics.recordException(it)
@@ -308,7 +297,8 @@ class DownloadService : Service() {
             }
         }
 
-        if (isCompleted(galleryID) && DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
+        if (Downloads.state(galleryID) is DownloadState.Complete &&
+            DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
             cache.moveToDownload()
 
         preempted.forEach { download(it) }
@@ -381,12 +371,7 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    inner class Binder : android.os.Binder() {
-        val service = this@DownloadService
-    }
-
-    private val binder = Binder()
-    override fun onBind(p0: Intent?) = binder
+    override fun onBind(intent: Intent?) = null
 
     override fun onCreate() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
