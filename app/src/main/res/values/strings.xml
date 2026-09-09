@@ -297,6 +297,8 @@
     <string name="search_required_tags_remove">Remove required tag</string>
     <string name="tag_add_favorite">Add to favorite tags</string>
     <string name="tag_remove_favorite">Remove from favorite tags</string>
+    <string name="tag_ban">Ban %1$s</string>
+    <string name="tag_unban">Unban %1$s</string>
     <string name="gallery_open">Open in the reader</string>
     <string name="gallery_download">Download</string>
     <string name="gallery_download_progress" translatable="false">%1$d / %2$d</string>
