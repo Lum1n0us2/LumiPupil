@@ -22,12 +22,16 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.util.DefaultQuery
+import xyz.quaver.pupil.util.Preferences
+
+private const val QUERY_PREFERENCE_KEY = "search_query"
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.SearchScreen].
@@ -46,6 +50,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     private var cachedQuery: SearchQuery? = null
     private var cachedSortMode: SortMode? = null
 
+    init {
+        restoreQuery(storedQuery())
+    }
+
     override suspend fun galleryIDs(): IntArray {
         val currentQuery = DefaultQuery.apply(query)
 
@@ -63,6 +71,21 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedSortMode = sortMode
 
         return ids
+    }
+
+    override fun onQueryChange(newQuery: SearchQuery?) {
+        super.onQueryChange(newQuery)
+        storeQuery(newQuery)
+    }
+
+    private fun storedQuery(): SearchQuery? =
+        Preferences.get<String>(QUERY_PREFERENCE_KEY)
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { Json.decodeFromString<SearchQuery>(it) }.getOrNull() }
+
+    private fun storeQuery(newQuery: SearchQuery?) {
+        if (newQuery == null) Preferences.remove(QUERY_PREFERENCE_KEY)
+        else Preferences[QUERY_PREFERENCE_KEY] = Json.encodeToString(newQuery)
     }
 
     fun onDefaultQueryChange() {
