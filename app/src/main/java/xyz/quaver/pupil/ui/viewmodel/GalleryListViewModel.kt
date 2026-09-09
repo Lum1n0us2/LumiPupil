@@ -62,7 +62,11 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
     var query by mutableStateOf<SearchQuery?>(null)
         private set
 
-    /** Driven by the list's nested scroll to slide the search bar away. */
+    /**
+     * Driven by the list's nested scroll to slide the search bar away, and reset
+     * by [xyz.quaver.pupil.ui.compose.GalleryList] whenever the list is not
+     * scrolled off the top.
+     */
     var searchBarOffset by mutableIntStateOf(0)
 
     var currentPage by mutableIntStateOf(1)
@@ -110,8 +114,6 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
         currentPage = page
-        // Master slides the search bar back into view on every page turn.
-        searchBarOffset = 0
         load()
     }
 
