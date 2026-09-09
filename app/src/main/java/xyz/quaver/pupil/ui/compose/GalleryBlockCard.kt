@@ -129,6 +129,9 @@ fun GalleryBlockCard(
             .combinedClickable(onClick = onClick, onLongClick = onShowDetail),
         shape = RoundedCornerShape(4.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
     ) {
         Row {
             // Keeps its own aspect ratio and sits centred beside the details,
