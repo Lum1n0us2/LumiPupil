@@ -273,6 +273,8 @@
     <string name="game_cg">CG Game</string>
     <string name="image_set">Kumpulan Gambar</string>
     <string name="settings_reader_title">Pengaturan pembaca</string>
+    <string name="settings_tap_sides_title">Ketuk sisi untuk membalik halaman</string>
+    <string name="settings_tap_sides_summary">Ketukan pada sisi awal membaca kembali ke halaman sebelumnya; jika mati, ketukan di mana pun maju</string>
     <string name="settings_multipage_title">Tampilan dua halaman</string>
     <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
     <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
