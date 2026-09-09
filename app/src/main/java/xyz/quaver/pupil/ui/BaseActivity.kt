@@ -21,7 +21,6 @@ package xyz.quaver.pupil.ui
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.CallSuper
@@ -33,7 +32,7 @@ import xyz.quaver.pupil.util.normalizeID
 
 open class BaseActivity : AppCompatActivity() {
 
-    private var locked: Boolean = true
+    private var locked: Boolean = false
 
     private val lockLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK)
@@ -43,10 +42,10 @@ open class BaseActivity : AppCompatActivity() {
     }
 
     @CallSuper
-    override fun onCreate(savedInstanceState: Bundle?, persistentState: PersistableBundle?) {
-        super.onCreate(savedInstanceState, persistentState)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
 
-        locked = !LockManager(this).locks.isNullOrEmpty()
+        locked = LockManager(this).isNotEmpty()
     }
 
     @CallSuper

@@ -22,7 +22,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import xyz.quaver.pupil.ui.compose.PupilApp
 import xyz.quaver.pupil.ui.compose.PupilTheme
 import xyz.quaver.pupil.util.checkUpdate
@@ -34,12 +33,13 @@ import xyz.quaver.pupil.util.checkUpdate
  * yet render a placeholder, and opening a gallery or the settings still hands
  * off to the View-based [ReaderActivity] / [SettingsActivity].
  *
- * An [AppCompatActivity] rather than a plain ComponentActivity: the `dark_mode`
- * preference is applied through [androidx.appcompat.app.AppCompatDelegate], and
- * only the delegate overrides the configuration that `isSystemInDarkTheme()`
- * reads.
+ * A [BaseActivity] — itself an [androidx.appcompat.app.AppCompatActivity] —
+ * rather than a plain ComponentActivity: the base class gates the screen behind
+ * the app lock and applies `security_mode`, and the `dark_mode` preference is
+ * applied through [androidx.appcompat.app.AppCompatDelegate], the only thing
+ * that overrides the configuration `isSystemInDarkTheme()` reads.
  */
-class MainComposeActivity : AppCompatActivity() {
+class MainComposeActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
