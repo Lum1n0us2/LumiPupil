@@ -98,6 +98,15 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
         goToFirstPage()
     }
 
+    /**
+     * Seeds the list without loading, for a subclass restoring what it stored.
+     * [load] clamps a page the list has since shrunk past.
+     */
+    protected fun restore(storedQuery: SearchQuery?, storedPage: Int) {
+        query = storedQuery
+        currentPage = storedPage.coerceAtLeast(1)
+    }
+
     protected fun goToFirstPage() {
         currentPage = 1
         load()
