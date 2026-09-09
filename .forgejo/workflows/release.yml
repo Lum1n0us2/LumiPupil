@@ -127,12 +127,12 @@ jobs:
           LOG="$(git log "$RANGE" --no-merges --pretty=format:'- %s%n%b')"
           PROMPT=$(printf '%s\n\n%s\n%s' \
             "You write release notes for Pupil, an open-source Android app (a Hitomi.la manga/doujin viewer)." \
-            "From the git commit log below, write concise, user-facing release notes in English, Korean, and Japanese. Cover only user-visible changes; group and simplify. Return markdown bullet points for each language, with no version header. Commit log:" \
+            "From the git commit log below, write concise, user-facing release notes in English, Korean, and Japanese. Cover only user-visible changes — skip refactors, build and CI work, and dependency bumps. Group related commits into at most 12 bullets per language, one line each, most significant first. Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
           REQ=$(jq -n --arg p "$PROMPT" '{
             model: "claude-haiku-4-5",
-            max_tokens: 2000,
+            max_tokens: 16000,
             output_config: { format: { type: "json_schema", schema: {
               type: "object",
               properties: { en: {type:"string"}, ko: {type:"string"}, ja: {type:"string"} },
@@ -148,10 +148,20 @@ jobs:
             -H "anthropic-version: 2023-06-01" \
             -d "$REQ")
 
+          # Truncation breaks the parse below, but reads there as though the
+          # model returned the wrong shape. Checking stop_reason first names
+          # the cause instead.
+          STOP=$(echo "$RESP" | jq -r '.stop_reason // "none"')
+          if [ "$STOP" = "max_tokens" ]; then
+            echo "The notes came back truncated: Claude hit max_tokens after $(echo "$RESP" | jq -r '.usage.output_tokens') tokens."
+            echo "Raise max_tokens in this workflow, or cut the release closer to the last one."
+            exit 1
+          fi
+
           # The response text block is a JSON string matching the schema.
           echo "$RESP" | jq -r '.content[]? | select(.type=="text") | .text' > notes.json
           if ! jq -e '.en and .ko and .ja' notes.json >/dev/null 2>&1; then
-            echo "Claude did not return the expected JSON. Raw API response:"
+            echo "Claude did not return the expected JSON (stop_reason: $STOP). Raw API response:"
             echo "$RESP"
             exit 1
           fi
