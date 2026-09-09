@@ -7,6 +7,11 @@ on:
         description: "Release version to tag and publish, e.g. 5.3.24"
         required: true
         type: string
+      notes_only:
+        description: "Rewrite the notes on the existing draft, skipping the build"
+        required: false
+        default: false
+        type: boolean
   # Publishing the draft by hand is what finishes a release, so the README
   # link is updated from that event rather than from the build below.
   release:
@@ -54,12 +59,26 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
           echo "prev_tag=$PREV"   >> "$GITHUB_OUTPUT"
-          echo "Building $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
+
+          # Runners disagree on whether a boolean input arrives as a boolean or
+          # as text, so it is flattened here and compared as a string after.
+          case "${{ inputs.notes_only }}" in
+            true|True|TRUE|yes|1) NOTES_ONLY=true ;;
+            *)                    NOTES_ONLY=false ;;
+          esac
+          echo "notes_only=$NOTES_ONLY" >> "$GITHUB_OUTPUT"
+
+          if [ "$NOTES_ONLY" = true ]; then
+            echo "Rewriting the notes for $VERSION; notes since '${PREV:-start of history}'"
+          else
+            echo "Building $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
+          fi
 
       # Before the build rather than after it: a second run for the same
       # version would otherwise spend a full assembleRelease only to find it
       # cannot post, and overwriting the draft would discard hand edits.
-      - name: Refuse to overwrite an existing draft
+      - name: Locate the draft for this version
+        id: draft
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -68,12 +87,22 @@ jobs:
           ID=$(curl -sS "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases?limit=100" \
             -H "Authorization: token $TOKEN" \
             | jq -r --arg t "$TAG" 'first(.[] | select(.tag_name == $t and .draft == true) | .id) // empty')
-          if [ -n "$ID" ]; then
-            echo "A draft for $TAG already exists (id $ID). Delete it first if you want to rebuild."
+
+          if [ "${{ steps.ver.outputs.notes_only }}" = true ]; then
+            if [ -z "$ID" ]; then
+              echo "There is no draft for $TAG to rewrite. Run without notes_only to build one."
+              exit 1
+            fi
+            echo "Rewriting the notes on draft $ID; the APK already attached is left alone."
+          elif [ -n "$ID" ]; then
+            echo "A draft for $TAG already exists (id $ID). Delete it first, or re-run with notes_only to rewrite just its notes."
             exit 1
           fi
 
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
       - name: Restore secret files
+        if: steps.ver.outputs.notes_only == 'false'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -83,6 +112,7 @@ jobs:
           echo "$GOOGLE_SERVICES_JSON" | base64 -d > "$GITHUB_WORKSPACE/app/google-services.json"
 
       - name: Install Android SDK matching compileSdk
+        if: steps.ver.outputs.notes_only == 'false'
         run: |
           set -eu   # NOT pipefail: `yes | sdkmanager` exits 141 (SIGPIPE) once
                     # sdkmanager stops reading stdin, which pipefail treats as failure.
@@ -102,6 +132,7 @@ jobs:
             || echo "sdkmanager has no platform for API $SDK; leaving it to AGP."
 
       - name: Build release APK
+        if: steps.ver.outputs.notes_only == 'false'
         env:
           PUPIL_VERSION_CODE: ${{ steps.ver.outputs.build }}
           PUPIL_VERSION_NAME: ${{ steps.ver.outputs.version }}
@@ -132,14 +163,22 @@ jobs:
             ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
             ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
             ':(exclude)README.md')"
-          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
             "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
+            "Past releases set the house style. Match it:" \
+            "  v5.3.22  English: Fixed No Result / Fixed Image loading" \
+            "           한국어: 결과 없음 수정 / 이미지 로딩 수정" \
+            "           日本語: 漫画が表示されないバグを修正" \
+            "  v5.3.25  English: Fixed tag translation" \
+            "           한국어: 태그 번역 수정" \
+            "           日本語: タグ翻訳を修正" \
+            "Note how short those are, and that the Japanese is not a translation of the English — it names the bug the way a Japanese reader would." \
             "From the git commit log below, write release notes in English, Korean and Japanese. Follow these rules:" \
-            "1. Write what changed for someone using the app: what they can now do, what behaves differently, what has stopped going wrong. Do not describe what a developer did to the code, and do not reuse the imperative voice of the commit subjects." \
-            "2. Never name internal machinery. No libraries, frameworks, classes, files, or architectural terms — no Compose, DataStore, Ktor, ViewModel, insets, cold start, migration, refactor. Say what the user sees instead." \
-            "3. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, describe the bug and not the rewrite." \
-            "4. At most 10 bullets per language, most significant first, one line each, in plain language. All three languages must cover the same changes." \
-            "For example: a commit that moves favorites to DataStore is invisible and should be dropped, and one that fixes the app lock after the Compose migration becomes a line saying the app lock works again on the main screen." \
+            "1. A bullet is a short phrase, not a sentence. Eight words at most, one change each. No semicolons, no subordinate clauses, no explaining why or how." \
+            "2. Write each language in its own idiom rather than translating the English. Korean bullets end in a noun form such as 수정, 추가, 개선. Japanese bullets end in a form such as を修正, を追加, に対応. English bullets read like Fixed image loading or Added read later." \
+            "3. Never use a word that means something only to someone who has read the source code. This covers synonyms: if cold start is out, so is cold launch. Name what the reader sees on screen." \
+            "4. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, name the bug and not the rewrite." \
+            "5. At most 10 bullets per language, most significant first. All three languages cover the same changes." \
             "Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
@@ -193,6 +232,7 @@ jobs:
           } > body.md
 
       - name: Stage the release as a draft
+        if: steps.ver.outputs.notes_only == 'false'
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -220,6 +260,29 @@ jobs:
 
           echo "Draft v$V ready with the APK attached: $SERVER/$REPO/releases"
           echo "Review the notes, edit if needed, then Publish — that creates the tag and updates the README link."
+
+      # Only the body is touched, so the APK attached by the build that made
+      # this draft survives the rewrite.
+      - name: Rewrite the notes on the existing draft
+        if: steps.ver.outputs.notes_only == 'true'
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          ID="${{ steps.draft.outputs.id }}"
+          SERVER="${{ github.server_url }}"
+          REPO="${{ github.repository }}"
+
+          REL=$(jq -n --rawfile body body.md '{body:$body}' \
+            | curl -sS -X PATCH "$SERVER/api/v1/repos/$REPO/releases/$ID" \
+                -H "Authorization: token $TOKEN" \
+                -H "Content-Type: application/json" -d @-)
+
+          if [ "$(echo "$REL" | jq -r '.id')" != "$ID" ]; then
+            echo "Rewriting the draft failed:"; echo "$REL"; exit 1
+          fi
+
+          echo "Notes rewritten on draft $ID: $SERVER/$REPO/releases"
 
   readme:
     if: github.event_name == 'release' && !github.event.release.prerelease
