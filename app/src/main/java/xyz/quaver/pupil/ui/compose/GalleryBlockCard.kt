@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -127,6 +128,7 @@ fun GalleryBlockCard(
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onShowDetail),
         shape = RoundedCornerShape(4.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
     ) {
         Row {
             // Keeps its own aspect ratio and sits centred beside the details,
