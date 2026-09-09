@@ -37,3 +37,11 @@
 -keep class app.cash.zipline.** { *; }
 # Ktor's JVM logging looks for an slf4j binding that Android never provides.
 -dontwarn org.slf4j.impl.StaticLoggerBinder
+
+# Room 2.6.1 ships "-keep class * extends androidx.room.RoomDatabase", which
+# holds the class but says nothing about its constructors. R8 from AGP 9 drops
+# the no-arg constructor as unused, and WorkManager builds WorkDatabase_Impl
+# reflectively through getDeclaredConstructor() — so the app died in
+# androidx.startup before reaching any of our code. Room 2.7 adds the member to
+# its own rule; until the upgrade, it lives here.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
