@@ -163,7 +163,7 @@ jobs:
             ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
             ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
             ':(exclude)README.md')"
-          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
             "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
             "Past releases set the house style. Match it:" \
             "  v5.3.22  English: Fixed No Result / Fixed Image loading" \
@@ -173,15 +173,20 @@ jobs:
             "           한국어: 태그 번역 수정" \
             "           日本語: タグ翻訳を修正" \
             "Note how short those are, and that the Japanese is not a translation of the English — it names the bug the way a Japanese reader would." \
+            "A large release is written at the same altitude, one line per feature rather than one per commit:" \
+            "  English: Redesigned search page / Added read later feature / Added two pane reader / Added OR search" \
+            "  한국어: 검색 화면 개편 / 나중에 읽기 기능 추가 / 두 쪽 보기 추가 / OR 검색 추가" \
+            "  日本語: 検索画面を刷新 / あとで読む機能を追加 / 見開き表示を追加 / OR検索を追加" \
+            "Redesigned search page stands for every commit that rebuilt that screen. Do not itemise them." \
             "From the git commit log below, write release notes in English, Korean and Japanese." \
             "Before writing any bullet, answer this: what can someone using the app do now that they could not before, or what has stopped going wrong for them? If there is no answer, there is no bullet. Favorites now use DataStore for sync has no answer — it names where the app keeps data, and nobody using the app can tell the difference. Then follow these rules:" \
-            "1. A bullet is a short phrase, not a sentence. Eight words at most, one change each. No semicolons, no subordinate clauses, no explaining why or how." \
+            "1. Write one bullet per feature, not per commit. Dozens of commits rebuilding a screen are one line about that screen. A bullet is a short phrase, not a sentence. Eight words at most, one change each. No semicolons, no subordinate clauses, no explaining why or how." \
             "2. Write each language in its own idiom rather than translating the English. Korean bullets end in a noun form such as 수정, 추가, 개선. Japanese bullets end in a form such as を修正, を追加, に対応. English bullets read like Fixed image loading or Added read later." \
             "3. Never use a word that means something only to someone who has read the source code. This covers synonyms: if cold start is out, so is cold launch. Name what the reader sees on screen." \
             "4. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, name the bug and not the rewrite." \
             "5. Say what actually happened. Fixed is for something that was broken and now works. Added is for what did not exist before. Improved is for what worked and now works better. Never call a new feature a fix." \
             "6. Every bullet must trace to a commit below. Do not invent a change, and do not infer one that is not there." \
-            "7. A bug introduced and fixed since the last release never reached anyone, so it is not news. Report a fix only when the bug was present in the previous release. The same goes for a feature added and then reworked here: describe what shipped, not the detour." \
+            "7. Only report what changed for the reader since the last release. A bug introduced and fixed since then never reached anyone. A capability that already worked is not new because its code was rewritten — downloading galleries already worked, so rewriting the downloader is not a feature. Describe what shipped, not the detour." \
             "8. Fifteen bullets is a ceiling, not a target. Never pad the list to reach it: if only eight changes are worth reporting, write eight. Rules 3, 4 and 7 outrank this one — a bullet that names internal machinery or a change nobody can see is dropped, never kept to make up a count." \
             "9. Order by what people notice — a change many will hit outranks a small one, and a feature that was wholly unusable outranks a cosmetic tweak." \
             "10. All three languages cover the same changes and say the same thing about each. Backgrounding an app is not closing it." \
