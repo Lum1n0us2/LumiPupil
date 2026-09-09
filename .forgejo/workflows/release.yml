@@ -132,14 +132,22 @@ jobs:
             ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
             ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
             ':(exclude)README.md')"
-          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
             "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
+            "Past releases set the house style. Match it:" \
+            "  v5.3.22  English: Fixed No Result / Fixed Image loading" \
+            "           한국어: 결과 없음 수정 / 이미지 로딩 수정" \
+            "           日本語: 漫画が表示されないバグを修正" \
+            "  v5.3.25  English: Fixed tag translation" \
+            "           한국어: 태그 번역 수정" \
+            "           日本語: タグ翻訳を修正" \
+            "Note how short those are, and that the Japanese is not a translation of the English — it names the bug the way a Japanese reader would." \
             "From the git commit log below, write release notes in English, Korean and Japanese. Follow these rules:" \
-            "1. Write what changed for someone using the app: what they can now do, what behaves differently, what has stopped going wrong. Do not describe what a developer did to the code, and do not reuse the imperative voice of the commit subjects." \
-            "2. Never name internal machinery. No libraries, frameworks, classes, files, or architectural terms — no Compose, DataStore, Ktor, ViewModel, insets, cold start, migration, refactor. Say what the user sees instead." \
-            "3. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, describe the bug and not the rewrite." \
-            "4. At most 10 bullets per language, most significant first, one line each, in plain language. All three languages must cover the same changes." \
-            "For example: a commit that moves favorites to DataStore is invisible and should be dropped, and one that fixes the app lock after the Compose migration becomes a line saying the app lock works again on the main screen." \
+            "1. A bullet is a short phrase, not a sentence. Eight words at most, one change each. No semicolons, no subordinate clauses, no explaining why or how." \
+            "2. Write each language in its own idiom rather than translating the English. Korean bullets end in a noun form such as 수정, 추가, 개선. Japanese bullets end in a form such as を修正, を追加, に対応. English bullets read like Fixed image loading or Added read later." \
+            "3. Never use a word that means something only to someone who has read the source code. This covers synonyms: if cold start is out, so is cold launch. Name what the reader sees on screen." \
+            "4. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, name the bug and not the rewrite." \
+            "5. At most 10 bullets per language, most significant first. All three languages cover the same changes." \
             "Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
