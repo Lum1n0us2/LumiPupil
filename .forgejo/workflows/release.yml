@@ -7,9 +7,14 @@ on:
         description: "Release version to tag and publish, e.g. 5.3.24"
         required: true
         type: string
+  # Publishing the draft by hand is what finishes a release, so the README
+  # link is updated from that event rather than from the build below.
+  release:
+    types: [published]
 
 jobs:
-  release:
+  build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: docker
     container:
       # Base toolchain only: JDK, sdkmanager, accepted licenses, git. Has NO
@@ -49,7 +54,24 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
           echo "prev_tag=$PREV"   >> "$GITHUB_OUTPUT"
-          echo "Releasing $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
+          echo "Building $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
+
+      # Before the build rather than after it: a second run for the same
+      # version would otherwise spend a full assembleRelease only to find it
+      # cannot post, and overwriting the draft would discard hand edits.
+      - name: Refuse to overwrite an existing draft
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.tag }}"
+          ID=$(curl -sS "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases?limit=100" \
+            -H "Authorization: token $TOKEN" \
+            | jq -r --arg t "$TAG" 'first(.[] | select(.tag_name == $t and .draft == true) | .id) // empty')
+          if [ -n "$ID" ]; then
+            echo "A draft for $TAG already exists (id $ID). Delete it first if you want to rebuild."
+            exit 1
+          fi
 
       - name: Restore secret files
         env:
@@ -95,7 +117,6 @@ jobs:
           cp "$APK" "Pupil-v${{ steps.ver.outputs.version }}.apk"
 
       - name: Generate release notes with Claude
-        id: notes
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
@@ -136,7 +157,6 @@ jobs:
           fi
 
       - name: Assemble release body
-        id: body
         run: |
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
@@ -149,7 +169,7 @@ jobs:
             printf '## 日本語\n%s\n'      "$(jq -r '.ja' notes.json)"
           } > body.md
 
-      - name: Publish Codeberg release
+      - name: Stage the release as a draft
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -159,35 +179,53 @@ jobs:
           SERVER="${{ github.server_url }}"
           REPO="${{ github.repository }}"
 
-          # Create the tag at the built commit and publish the release for it.
+          # A draft carries tag_name and target_commitish without creating the
+          # tag; both are applied when you hit Publish, so the tag still lands
+          # on the commit that was actually built here.
           REL=$(jq -n --arg tag "$TAG" --arg name "Pupil v$V released" --arg target "$GITHUB_SHA" --rawfile body body.md \
-            '{tag_name:$tag, name:$name, body:$body, target_commitish:$target}' \
+            '{tag_name:$tag, name:$name, body:$body, target_commitish:$target, draft:true}' \
             | curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases" \
                 -H "Authorization: token $TOKEN" \
                 -H "Content-Type: application/json" -d @-)
 
           ID=$(echo "$REL" | jq -r '.id')
-          if [ "$ID" = "null" ] || [ -z "$ID" ]; then echo "Release creation failed:"; echo "$REL"; exit 1; fi
+          if [ "$ID" = "null" ] || [ -z "$ID" ]; then echo "Draft release failed:"; echo "$REL"; exit 1; fi
 
           curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases/$ID/assets?name=Pupil-v$V.apk" \
             -H "Authorization: token $TOKEN" \
             -F "attachment=@Pupil-v$V.apk;type=application/vnd.android.package-archive" >/dev/null
-          echo "Published Pupil v$V"
 
+          echo "Draft v$V ready with the APK attached: $SERVER/$REPO/releases"
+          echo "Review the notes, edit if needed, then Publish — that creates the tag and updates the README link."
+
+  readme:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: docker
+    container:
+      # Only git is needed here, so this skips the Android image entirely.
+      image: debian:stable-slim
+    steps:
       - name: Update download link in README on master
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          V="${{ steps.ver.outputs.version }}"
-          TAG="${{ steps.ver.outputs.tag }}"
+          apt-get update -qq
+          apt-get install -y -qq git ca-certificates >/dev/null
+
+          TAG="${{ github.event.release.tag_name }}"
+          V="${TAG#v}"
           REPO="${{ github.repository }}"
           HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
 
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git init -q
+          git remote add origin "https://${HOST}/${REPO}.git"
+          git fetch --no-tags --depth 1 origin master
+          git checkout -B master FETCH_HEAD
+
           git config user.name "Pupil Release Bot"
           git config user.email "noreply@codeberg.org"
-          git fetch origin master
-          git checkout -B master origin/master
 
           # Rewrite the release-download URL to the new tag + apk name.
           sed -i -E "s#releases/download/[^)]*#releases/download/${TAG}/Pupil-v${V}.apk#g" README.md
