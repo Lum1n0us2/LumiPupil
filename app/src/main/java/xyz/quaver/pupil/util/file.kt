@@ -25,8 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.downloader.Cache
-import xyz.quaver.pupil.util.downloader.DownloadManager
 import java.io.File
 
 val mutex = Mutex()
@@ -35,7 +35,6 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
 
     mutex.withLock {
         val cacheFolder = File(context.cacheDir, "imageCache")
-        val downloadManager = DownloadManager.getInstance(context)
 
         val limit = (Preferences.get<String>("cache_limit").toLongOrNull() ?: 0L)*1024*1024*1024
 
@@ -55,8 +54,10 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
             while (cacheSize.invoke() > limit/2) {
                 val caches = cacheFolder.list() ?: return@withLock
 
+                // Any gallery with a job on it, saved or merely being read: the
+                // folder about to be deleted is the one being written to.
                 val oldest = histories.items.firstOrNull {
-                    caches.contains(it.toString()) && !downloadManager.isDownloading(it)
+                    caches.contains(it.toString()) && !DownloadService.isDownloading(it)
                 } ?: return@withLock
 
                 Cache.delete(context, oldest)

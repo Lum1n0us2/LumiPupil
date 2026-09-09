@@ -19,6 +19,7 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +37,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -89,6 +94,8 @@ fun GalleryBlockCard(
     val languageNames = rememberLanguageNames()
 
     val isFavorite = favorites.contains(galleryBlock.id)
+
+    val download = rememberGalleryDownload(galleryBlock.id)
 
     // Not part of GalleryBlock, so master shows "-" until the info request lands.
     val pageCount by produceState<Int?>(null, galleryBlock.id) {
@@ -221,11 +228,36 @@ fun GalleryBlockCard(
                 modifier = Modifier.align(Alignment.CenterStart),
             )
 
-            Text(
-                text = pageCount
-                    ?.let { stringResource(R.string.galleryblock_pagecount, it) }
-                    ?: "-",
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (download is GalleryDownload.Saved)
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(R.string.gallery_saved),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+
+                Text(
+                    text = when (download) {
+                        is GalleryDownload.Running -> stringResource(
+                            R.string.galleryblock_pagecount_progress,
+                            download.completed,
+                            download.total,
+                        )
+
+                        else -> pageCount
+                            ?.let { stringResource(R.string.galleryblock_pagecount, it) }
+                            ?: "-"
+                    },
+                    color = if (download is GalleryDownload.Running)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        Color.Unspecified,
+                )
+            }
 
             // The star drawables carry the colour themselves, which Icon's tint
             // would flatten to the content colour.
@@ -241,6 +273,21 @@ fun GalleryBlockCard(
                     .clickable { favorites.toggle(galleryBlock.id) },
             )
         }
+
+        if (download is GalleryDownload.Running && download.total > 0)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(download.completed / download.total.toFloat())
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
     }
 }
 

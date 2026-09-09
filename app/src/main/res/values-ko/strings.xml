@@ -182,6 +182,11 @@
     <string name="tag_add_favorite">즐겨찾기 태그에 추가</string>
     <string name="tag_remove_favorite">즐겨찾기 태그에서 삭제</string>
     <string name="gallery_open">뷰어에서 열기</string>
+    <string name="gallery_download">다운로드</string>
+    <string name="gallery_saved">저장됨</string>
+    <string name="gallery_remove_download_title">다운로드를 삭제할까요?</string>
+    <string name="gallery_remove_download_message">%1$s이(가) 이 기기에서 삭제됩니다. 기록에는 그대로 남아 있고, 언제든지 다시 다운로드할 수 있습니다.</string>
+    <string name="gallery_remove_download_confirm">삭제</string>
     <string name="gallery_close">닫기</string>
     <string name="doujinshi">동인지</string>
     <string name="manga">만화</string>

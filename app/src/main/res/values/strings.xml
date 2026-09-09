@@ -114,6 +114,7 @@
     <string name="galleryblock_type">Type: %1$s</string>
     <string name="galleryblock_language">Language: %1$s</string>
     <string name="galleryblock_pagecount" translatable="false">%dP</string>
+    <string name="galleryblock_pagecount_progress" translatable="false">%1$d/%2$dP</string>
 
     <!-- READER -->
 
@@ -293,6 +294,12 @@
     <string name="tag_add_favorite">Add to favorite tags</string>
     <string name="tag_remove_favorite">Remove from favorite tags</string>
     <string name="gallery_open">Open in the reader</string>
+    <string name="gallery_download">Download</string>
+    <string name="gallery_download_progress" translatable="false">%1$d / %2$d</string>
+    <string name="gallery_saved">Saved</string>
+    <string name="gallery_remove_download_title">Remove download?</string>
+    <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
+    <string name="gallery_remove_download_confirm">Remove</string>
     <string name="gallery_close">Close</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
