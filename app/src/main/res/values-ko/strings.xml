@@ -170,6 +170,7 @@
     <string name="main_menu_sort_popular_year">인기순 (이번 해)</string>
     <string name="search_bar_edit_tag">태그 편집</string>
     <string name="search_remove_query_item_description">검색어 항목 삭제</string>
+    <string name="search_clear_query">모든 태그 지우기</string>
     <string name="search_banned_tags_title">차단 태그</string>
     <string name="search_banned_tags_description">이 태그 중 하나라도 포함된 갤러리는 모든 검색에서 숨겨집니다.</string>
     <string name="search_banned_tags_remove">태그 차단 해제</string>
