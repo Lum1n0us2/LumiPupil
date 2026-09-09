@@ -22,6 +22,12 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
@@ -31,7 +37,22 @@ import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.Preferences
 
-private const val QUERY_PREFERENCE_KEY = "search_query"
+private const val STATE_PREFERENCE_KEY = "search_state"
+
+/** Scrolling moves the bar every frame, so a burst settles before it is written. */
+private const val STATE_WRITE_DEBOUNCE_MS = 500L
+
+/** Every field defaults, so a partial or unreadable state degrades field by field. */
+private val stateJson = Json { ignoreUnknownKeys = true }
+
+/** Where the search screen was left, kept across process death. */
+@Serializable
+internal data class SearchState(
+    val query: SearchQuery? = null,
+    val sortMode: SortMode = SortMode.DATE_ADDED,
+    val page: Int = 1,
+    val searchBarOffset: Int = 0,
+)
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.SearchScreen].
@@ -51,7 +72,27 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     private var cachedSortMode: SortMode? = null
 
     init {
-        restoreQuery(storedQuery())
+        storedState().let {
+            sortMode = it.sortMode
+            searchBarOffset = it.searchBarOffset
+            restore(storedQuery = it.query, storedPage = it.page)
+        }
+
+        // Watching the state beats writing from each setter: the page also moves
+        // when a load clamps it, which no caller goes through.
+        viewModelScope.launch {
+            snapshotFlow {
+                SearchState(
+                    query = query,
+                    sortMode = sortMode,
+                    page = currentPage,
+                    searchBarOffset = searchBarOffset,
+                )
+            }
+                .drop(1)
+                .debounce(STATE_WRITE_DEBOUNCE_MS)
+                .collect { store(it) }
+        }
     }
 
     override suspend fun galleryIDs(): IntArray {
@@ -73,19 +114,14 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         return ids
     }
 
-    override fun onQueryChange(newQuery: SearchQuery?) {
-        super.onQueryChange(newQuery)
-        storeQuery(newQuery)
-    }
-
-    private fun storedQuery(): SearchQuery? =
-        Preferences.get<String>(QUERY_PREFERENCE_KEY)
+    private fun storedState(): SearchState =
+        Preferences.get<String>(STATE_PREFERENCE_KEY)
             .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { Json.decodeFromString<SearchQuery>(it) }.getOrNull() }
+            ?.let { runCatching { stateJson.decodeFromString<SearchState>(it) }.getOrNull() }
+            ?: SearchState()
 
-    private fun storeQuery(newQuery: SearchQuery?) {
-        if (newQuery == null) Preferences.remove(QUERY_PREFERENCE_KEY)
-        else Preferences[QUERY_PREFERENCE_KEY] = Json.encodeToString(newQuery)
+    private fun store(state: SearchState) {
+        Preferences[STATE_PREFERENCE_KEY] = stateJson.encodeToString(state)
     }
 
     fun onDefaultQueryChange() {

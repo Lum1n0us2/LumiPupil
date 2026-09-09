@@ -92,15 +92,19 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
         load()
     }
 
-    open fun onQueryChange(newQuery: SearchQuery?) {
+    fun onQueryChange(newQuery: SearchQuery?) {
         if (newQuery == query) return
         query = newQuery
         goToFirstPage()
     }
 
-    /** Seeds the query without loading, for a subclass restoring a stored one. */
-    protected fun restoreQuery(storedQuery: SearchQuery?) {
+    /**
+     * Seeds the list without loading, for a subclass restoring what it stored.
+     * [load] clamps a page the list has since shrunk past.
+     */
+    protected fun restore(storedQuery: SearchQuery?, storedPage: Int) {
         query = storedQuery
+        currentPage = storedPage.coerceAtLeast(1)
     }
 
     protected fun goToFirstPage() {
