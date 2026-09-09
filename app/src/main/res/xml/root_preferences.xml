@@ -22,14 +22,20 @@
             app:useSimpleSummaryProvider="true"/>
 
         <Preference
-            app:key="default_query"
+            app:key="default_query_moved"
             app:title="@string/settings_default_query"
-            app:useSimpleSummaryProvider="true"/>
+            app:summary="@string/default_query_moved_summary"/>
 
     </PreferenceCategory>
 
     <PreferenceCategory
         app:title="@string/settings_reader_title">
+
+        <SwitchPreferenceCompat
+            app:key="tap_sides"
+            app:title="@string/settings_tap_sides_title"
+            app:summary="@string/settings_tap_sides_summary"
+            app:defaultValue="true"/>
 
         <SwitchPreferenceCompat
             app:key="multipage"

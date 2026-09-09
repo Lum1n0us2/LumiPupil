@@ -156,6 +156,8 @@
     <!-- SETTINGS/READER -->
 
     <string name="settings_reader_title">Reader Settings</string>
+    <string name="settings_tap_sides_title">Tap sides to turn pages</string>
+    <string name="settings_tap_sides_summary">A tap on the side the reading starts from goes back; otherwise every tap goes forward</string>
     <string name="settings_multipage_title">Multipage view</string>
     <string name="settings_multipage_summary">Show two pages at once</string>
     <string name="settings_multipage_portrait_title">Allow in portrait</string>
@@ -256,8 +258,9 @@
 
     <!-- SETTINGS/DEFAULT QUERY DIALOG -->
 
-    <string name="default_query_dialog_title">Set default query</string>
-    <string name="default_query_dialog_language">Language: </string>
+    <string name="default_query_moved_summary">Moved to the search screen</string>
+    <string name="default_query_moved_message">Tap the search bar to open it, then pick a language or open the filters from the bar at the bottom of the card.</string>
+    <string name="default_query_moved_screenshot_description">The language and filter controls at the bottom of the search card</string>
     <string name="default_query_dialog_filter_BL">Filter BL</string>
     <string name="default_query_dialog_filter_guro">Filter Guro</string>
     <string name="default_query_dialog_filter_loli">I\'m not a pedophile</string>

@@ -112,6 +112,8 @@
     <string name="settings_default_query">検索語句の初期値</string>
 
     <string name="settings_reader_title">ビューア設定</string>
+    <string name="settings_tap_sides_title">左右タップでめくる</string>
+    <string name="settings_tap_sides_summary">読み始める側をタップすると戻ります。オフならどこを押しても進みます</string>
     <string name="settings_multipage_title">見開き表示</string>
     <string name="settings_multipage_summary">2ページずつ表示する</string>
     <string name="settings_multipage_portrait_title">縦画面でも使う</string>
@@ -194,8 +196,9 @@
     <string name="settings_lock_remove_message">ロックを無効にしますか？</string>
     <string name="settings_lock_wrong_confirm">ロックが一致しません。やり直してください。</string>
 
-    <string name="default_query_dialog_title">検索語句の初期値を設定</string>
-    <string name="default_query_dialog_language">"言語: "</string>
+    <string name="default_query_moved_summary">検索画面に移動しました</string>
+    <string name="default_query_moved_message">検索バーをタップして開き、カード下部のバーから言語を選ぶかフィルターを開いてください。</string>
+    <string name="default_query_moved_screenshot_description">検索カード下部の言語とフィルターのボタン</string>
     <string name="default_query_dialog_filter_BL">BLフィルター</string>
     <string name="default_query_dialog_filter_guro">グロフィルター</string>
     <string name="default_query_dialog_filter_loli">登場人物を全て18歳以上にする</string>

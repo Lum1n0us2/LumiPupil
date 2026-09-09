@@ -86,13 +86,8 @@ class SettingsFragment :
                 "download_folder" -> {
                     DownloadLocationDialogFragment().show(parentFragmentManager, "Download Location Dialog")
                 }
-                "default_query" -> {
-                    DefaultQueryDialog().apply {
-                        onPositiveButtonClickListener = { newTags ->
-                            Preferences["default_query"] = newTags.toString()
-                            summary = newTags.toString()
-                        }
-                    }.show(parentFragmentManager, "Default Query Dialog")
+                "default_query_moved" -> {
+                    DefaultQueryMovedDialogFragment().show(parentFragmentManager, "Default Query Moved Dialog")
                 }
                 "app_lock" -> {
                     val intent = Intent(requireContext(), LockActivity::class.java).apply {
@@ -224,9 +219,7 @@ class SettingsFragment :
 
                             onPreferenceChangeListener = this@SettingsFragment
                         }
-                        "default_query" -> {
-                            summary = Preferences.get<String>("default_query")
-
+                        "default_query_moved" -> {
                             onPreferenceClickListener = this@SettingsFragment
                         }
                         "app_lock" -> {

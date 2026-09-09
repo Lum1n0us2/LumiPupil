@@ -213,8 +213,9 @@
 
     <!-- SETTINGS/DEFAULT QUERY DIALOG -->
 
-    <string name="default_query_dialog_title">Kelola kueri pencarian default</string>
-    <string name="default_query_dialog_language">Bahasa: </string>
+    <string name="default_query_moved_summary">Dipindahkan ke layar pencarian</string>
+    <string name="default_query_moved_message">Ketuk bilah pencarian untuk membukanya, lalu pilih bahasa atau buka filter dari bilah di bagian bawah kartu.</string>
+    <string name="default_query_moved_screenshot_description">Tombol bahasa dan filter di bagian bawah kartu pencarian</string>
     <string name="default_query_dialog_filter_BL">Jangan tampilkan BL</string>
     <string name="default_query_dialog_filter_guro">Jangan tampilkan Guro</string>
     <string name="default_query_dialog_filter_loli">Saya bukan pedo</string>
@@ -272,6 +273,8 @@
     <string name="game_cg">CG Game</string>
     <string name="image_set">Kumpulan Gambar</string>
     <string name="settings_reader_title">Pengaturan pembaca</string>
+    <string name="settings_tap_sides_title">Ketuk sisi untuk membalik halaman</string>
+    <string name="settings_tap_sides_summary">Ketukan pada sisi awal membaca kembali ke halaman sebelumnya; jika mati, ketukan di mana pun maju</string>
     <string name="settings_multipage_title">Tampilan dua halaman</string>
     <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
     <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
