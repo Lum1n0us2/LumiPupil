@@ -236,6 +236,7 @@
 
     <string name="search_bar_edit_tag">Ubah tag</string>
     <string name="search_remove_query_item_description">Hapus item kueri</string>
+    <string name="search_clear_query">Hapus semua tag</string>
     <string name="search_banned_tags_title">Tag yang diblokir</string>
     <string name="search_banned_tags_description">Galeri yang memuat salah satu tag ini disembunyikan dari semua pencarian.</string>
     <string name="search_banned_tags_remove">Batalkan blokir tag</string>
