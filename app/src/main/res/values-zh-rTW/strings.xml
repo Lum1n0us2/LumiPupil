@@ -256,6 +256,8 @@
     <string name="search_required_tags_remove">移除必要標籤</string>
     <string name="tag_add_favorite">加入收藏的標籤</string>
     <string name="tag_remove_favorite">從收藏的標籤移除</string>
+    <string name="tag_ban">封鎖 %1$s</string>
+    <string name="tag_unban">解除封鎖 %1$s</string>
     <string name="gallery_open">在閱讀器中開啟</string>
     <string name="gallery_download">下載</string>
     <string name="gallery_read_later">稍後閱讀</string>

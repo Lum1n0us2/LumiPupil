@@ -236,11 +236,9 @@ fun GalleryBlockCard(
                         val shown = if (expanded) tags else tags.take(MAX_CHIPS)
 
                         shown.forEach { tag ->
-                            // Disabled so the tap falls through to the card;
-                            // only the star swallows it.
                             FavoritableTagChip(
                                 tag = tag,
-                                enabled = false,
+                                onClick = { onClick() },
                                 content = { _, label ->
                                     Text((translations[label] ?: label).wordCapitalize())
                                 },

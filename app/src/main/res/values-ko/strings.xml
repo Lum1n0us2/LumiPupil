@@ -185,6 +185,8 @@
     <string name="search_required_tags_remove">필수 태그 삭제</string>
     <string name="tag_add_favorite">즐겨찾기 태그에 추가</string>
     <string name="tag_remove_favorite">즐겨찾기 태그에서 삭제</string>
+    <string name="tag_ban">%1$s 차단</string>
+    <string name="tag_unban">%1$s 차단 해제</string>
     <string name="gallery_open">뷰어에서 열기</string>
     <string name="gallery_download">다운로드</string>
     <string name="gallery_read_later">나중에 읽기</string>

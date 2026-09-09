@@ -252,6 +252,8 @@
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
     <string name="tag_add_favorite">Tambahkan ke tag favorit</string>
     <string name="tag_remove_favorite">Hapus dari tag favorit</string>
+    <string name="tag_ban">Blokir %1$s</string>
+    <string name="tag_unban">Buka blokir %1$s</string>
     <string name="gallery_open">Buka di pembaca</string>
     <string name="gallery_download">Unduh</string>
     <string name="gallery_read_later">Baca nanti</string>
