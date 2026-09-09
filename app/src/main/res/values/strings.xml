@@ -156,6 +156,8 @@
     <!-- SETTINGS/READER -->
 
     <string name="settings_reader_title">Reader Settings</string>
+    <string name="settings_tap_sides_title">Tap sides to turn pages</string>
+    <string name="settings_tap_sides_summary">A tap on the side the reading starts from goes back; otherwise every tap goes forward</string>
     <string name="settings_multipage_title">Multipage view</string>
     <string name="settings_multipage_summary">Show two pages at once</string>
     <string name="settings_multipage_portrait_title">Allow in portrait</string>

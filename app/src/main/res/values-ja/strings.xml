@@ -112,6 +112,8 @@
     <string name="settings_default_query">検索語句の初期値</string>
 
     <string name="settings_reader_title">ビューア設定</string>
+    <string name="settings_tap_sides_title">左右タップでめくる</string>
+    <string name="settings_tap_sides_summary">読み始める側をタップすると戻ります。オフならどこを押しても進みます</string>
     <string name="settings_multipage_title">見開き表示</string>
     <string name="settings_multipage_summary">2ページずつ表示する</string>
     <string name="settings_multipage_portrait_title">縦画面でも使う</string>

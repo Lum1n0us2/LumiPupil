@@ -276,6 +276,8 @@
     <string name="game_cg">遊戲CG</string>
     <string name="image_set">圖集</string>
     <string name="settings_reader_title">閱讀器設定</string>
+    <string name="settings_tap_sides_title">點按兩側翻頁</string>
+    <string name="settings_tap_sides_summary">點按閱讀起始的一側會往回翻；關閉時點按任何位置都會往前翻</string>
     <string name="settings_multipage_title">雙頁顯示</string>
     <string name="settings_multipage_summary">一次顯示兩頁</string>
     <string name="settings_multipage_portrait_title">直向時也啟用</string>

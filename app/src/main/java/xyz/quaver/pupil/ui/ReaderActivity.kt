@@ -100,6 +100,9 @@ class ReaderActivity : BaseActivity() {
     //-1 when the tap lands on the side the reading starts from
     private val turn: Int
         get() {
+            if (!Preferences["tap_sides", true])
+                return 1
+
             val layoutManager = binding.recyclerview.layoutManager as? LinearLayoutManager ?: return 1
 
             return if (touchX < binding.recyclerview.width/2 != layoutManager.reverseLayout) -1 else 1
