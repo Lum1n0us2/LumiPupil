@@ -114,6 +114,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         return ids
     }
 
+    override fun invalidateQueryCache() {
+        cachedIDs = null
+    }
+
     private fun storedState(): SearchState =
         Preferences.get<String>(STATE_PREFERENCE_KEY)
             .takeIf { it.isNotEmpty() }

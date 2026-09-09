@@ -54,8 +54,9 @@ import java.io.OutputStream
  */
 class SetStore<T : Any>(
     private val fileName: String,
-    private val legacyFileName: String,
     elementSerializer: KSerializer<T>,
+    // Null for a set that never had a [SavedSet] file to import.
+    private val legacyFileName: String? = null,
 ) {
     private val serializer = ListSerializer(elementSerializer)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -74,12 +75,14 @@ class SetStore<T : Any>(
                 Crashlytics.recordException(it)
                 emptyList()
             },
-            migrations = listOf(
-                SavedSetMigration(
-                    File(ContextCompat.getDataDir(context), legacyFileName),
-                    serializer,
+            migrations = legacyFileName?.let {
+                listOf(
+                    SavedSetMigration(
+                        File(ContextCompat.getDataDir(context), it),
+                        serializer,
+                    )
                 )
-            ),
+            } ?: emptyList(),
             scope = scope,
             produceFile = { context.dataStoreFile(fileName) },
         )

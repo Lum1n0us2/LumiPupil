@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -73,6 +75,7 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.translations
@@ -328,8 +331,9 @@ fun GalleryBlockCard(
 }
 
 /**
- * What the card offers to do with its gallery: open its detail page, save it or
- * give it back, and search for whoever it is credited to.
+ * What the card offers to do with its gallery: open its detail page, put it
+ * aside to read later, save it or give it back, and search for whoever it is
+ * credited to.
  */
 @Composable
 private fun GalleryBlockMenu(
@@ -344,6 +348,8 @@ private fun GalleryBlockMenu(
 
     val save = rememberSaveAction(galleryBlock.id)
 
+    val isReadLater = readLater.contains(galleryBlock.id)
+
     var confirmRemove by remember(galleryBlock.id) { mutableStateOf(false) }
 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) {
@@ -353,6 +359,24 @@ private fun GalleryBlockMenu(
             onClick = {
                 onDismissRequest()
                 onShowDetail()
+            },
+        )
+
+        MenuItem(
+            text = stringResource(
+                if (isReadLater) R.string.gallery_unmark_read_later
+                else R.string.gallery_read_later
+            ),
+            icon = {
+                Icon(
+                    imageVector = if (isReadLater) Icons.Default.BookmarkRemove
+                    else Icons.Default.BookmarkAdd,
+                    contentDescription = null,
+                )
+            },
+            onClick = {
+                onDismissRequest()
+                readLater.toggle(galleryBlock.id)
             },
         )
 

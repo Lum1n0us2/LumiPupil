@@ -66,18 +66,22 @@ import javax.net.ssl.X509TrustManager
 
 val histories = SetStore(
     fileName = "histories.json",
-    legacyFileName = "histories.json",
     elementSerializer = Int.serializer(),
+    legacyFileName = "histories.json",
 )
 val favorites = SetStore(
     fileName = "favorites.json",
-    legacyFileName = "favorites.json",
     elementSerializer = Int.serializer(),
+    legacyFileName = "favorites.json",
 )
 val favoriteTags = SetStore(
     fileName = "favorite_tags.json",
-    legacyFileName = "favorites_tags.json",
     elementSerializer = Tag.serializer(),
+    legacyFileName = "favorites_tags.json",
+)
+val readLater = SetStore(
+    fileName = "read_later.json",
+    elementSerializer = Int.serializer(),
 )
 val nightMode = NightModeStore(fileName = "night_mode")
 lateinit var searchHistory: SavedSet<String>
@@ -285,6 +289,7 @@ class Pupil : Application() {
         histories.init(this)
         favorites.init(this)
         favoriteTags.init(this)
+        readLater.init(this)
         nightMode.init(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })

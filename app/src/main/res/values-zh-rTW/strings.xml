@@ -69,6 +69,7 @@
     <string name="search_show_histories">顯示歷史</string>
     <string name="search_show_tags">顯示收藏的標籤</string>
     <string name="search_favorite_artists">收藏的作者</string>
+    <string name="search_read_later">稍後閱讀</string>
 
     <string name="gallery_details">詳情</string>
     <string name="gallery_thumbnails">縮圖</string>
@@ -257,6 +258,8 @@
     <string name="tag_remove_favorite">從收藏的標籤移除</string>
     <string name="gallery_open">在閱讀器中開啟</string>
     <string name="gallery_download">下載</string>
+    <string name="gallery_read_later">稍後閱讀</string>
+    <string name="gallery_unmark_read_later">從稍後閱讀移除</string>
     <string name="gallery_cancel_download">取消下載</string>
     <string name="gallery_remove_download">刪除下載</string>
     <string name="gallery_saved">已儲存</string>
