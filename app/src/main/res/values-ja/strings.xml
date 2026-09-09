@@ -217,6 +217,7 @@
 
     <string name="search_bar_edit_tag">タグを編集</string>
     <string name="search_remove_query_item_description">検索語句の項目を削除</string>
+    <string name="search_clear_query">すべてのタグを消去</string>
     <string name="search_banned_tags_title">ブロックタグ</string>
     <string name="search_banned_tags_description">これらのタグを一つでも含む作品は、すべての検索から除外されます。</string>
     <string name="search_banned_tags_remove">タグのブロックを解除</string>

@@ -548,11 +548,12 @@ fun HitomiSearchBar(
         if (state == HitomiSearchBarState.NORMAL) onQueryChange(controller.root.toSearchQuery())
     }
 
-    BackHandler(isFocused) {
-        onStateChange(
-            if (state == HitomiSearchBarState.FILTERS) HitomiSearchBarState.SEARCH
-            else HitomiSearchBarState.NORMAL
-        )
+    BackHandler(isFocused || query != null) {
+        when (state) {
+            HitomiSearchBarState.FILTERS -> onStateChange(HitomiSearchBarState.SEARCH)
+            HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
+            HitomiSearchBarState.NORMAL -> onQueryChange(null)
+        }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -621,6 +622,8 @@ fun HitomiSearchBar(
                         onFiltersClick = {
                             onStateChange(HitomiSearchBarState.FILTERS)
                         },
+                        onClearClick = controller::clear,
+                        clearEnabled = controller.root.query.value != null,
                     )
                 }
 
