@@ -22,9 +22,9 @@
             app:useSimpleSummaryProvider="true"/>
 
         <Preference
-            app:key="default_query"
+            app:key="default_query_moved"
             app:title="@string/settings_default_query"
-            app:useSimpleSummaryProvider="true"/>
+            app:summary="@string/default_query_moved_summary"/>
 
     </PreferenceCategory>
 
