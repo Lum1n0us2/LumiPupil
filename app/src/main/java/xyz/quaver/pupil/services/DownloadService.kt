@@ -285,16 +285,14 @@ class DownloadService : Service() {
 
         histories.add(galleryID)
 
-        Downloads.begin(galleryID, galleryInfo.files.size)
+        // Brings over anything cached before the gallery became a download, and
+        // answers which images are in the folder this job writes to.
+        val present = cache.reconcile()
 
-        cache.metadata.imageList?.forEachIndexed { index, image ->
-            if (image != null) Downloads.complete(galleryID, index)
-        }
+        Downloads.begin(galleryID, galleryInfo.files.size)
+        present.forEach { index -> Downloads.complete(galleryID, index) }
 
         if (Downloads.state(galleryID) is DownloadState.Complete) {
-            if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
-                cache.moveToDownload()
-
             notificationManager.cancel(galleryID)
             return
         }
@@ -324,10 +322,6 @@ class DownloadService : Service() {
                 }
             }
         }
-
-        if (Downloads.state(galleryID) is DownloadState.Complete &&
-            DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null)
-            cache.moveToDownload()
 
         preempted.forEach { download(it) }
     }
