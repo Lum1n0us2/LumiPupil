@@ -253,6 +253,11 @@
     <string name="tag_add_favorite">加入收藏的標籤</string>
     <string name="tag_remove_favorite">從收藏的標籤移除</string>
     <string name="gallery_open">在閱讀器中開啟</string>
+    <string name="gallery_download">下載</string>
+    <string name="gallery_saved">已儲存</string>
+    <string name="gallery_remove_download_title">要移除下載嗎？</string>
+    <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
+    <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>

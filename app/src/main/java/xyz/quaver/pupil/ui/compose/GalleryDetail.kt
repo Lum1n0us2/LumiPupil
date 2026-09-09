@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -46,28 +48,39 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +96,7 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGallery
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
@@ -187,11 +201,23 @@ private fun GalleryDetail(
         item { Header(gallery) }
 
         item {
-            Button(
-                onClick = { onOpen(galleryID) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.gallery_open))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onOpen(galleryID) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.gallery_open),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                DownloadButton(
+                    galleryID = galleryID,
+                    title = gallery.title,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -220,6 +246,119 @@ private fun GalleryDetail(
             }
         }
     }
+}
+
+/**
+ * Saves the gallery, shows how far that has got, and gives it back.
+ *
+ * While it runs the button is its own progress bar -- the fill is the container of
+ * a filled tonal button, drawn to the fraction that has landed -- rather than a
+ * separate indicator under one.
+ */
+@Composable
+private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
+    val download = rememberGalleryDownload(galleryID)
+    val save = rememberSaveAction(galleryID)
+
+    var confirmRemove by remember { mutableStateOf(false) }
+
+    // The service registers the download folder before it fetches anything, and
+    // that can take a request of its own, so the button waits rather than looking
+    // like the tap missed.
+    var starting by remember(galleryID) { mutableStateOf(false) }
+
+    LaunchedEffect(download) {
+        if (download !is GalleryDownload.None) starting = false
+    }
+
+    when (download) {
+        GalleryDownload.None -> FilledTonalButton(
+            onClick = {
+                starting = true
+                save()
+            },
+            modifier = modifier,
+            enabled = !starting,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_download),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.gallery_download), maxLines = 1)
+        }
+
+        is GalleryDownload.Running -> FilledTonalButton(
+            onClick = { DownloadService.unsave(context, galleryID) },
+            modifier = modifier,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .fillMaxWidth(
+                            if (download.total > 0)
+                                download.completed / download.total.toFloat()
+                            else
+                                0f
+                        )
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                )
+
+                Text(
+                    text = stringResource(
+                        R.string.gallery_download_progress,
+                        download.completed,
+                        download.total,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        GalleryDownload.Saved -> OutlinedButton(
+            onClick = { confirmRemove = true },
+            modifier = modifier,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.gallery_saved), maxLines = 1)
+        }
+    }
+
+    // The files go the moment this is confirmed, and getting them back costs the
+    // network again.
+    if (confirmRemove)
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(stringResource(R.string.gallery_remove_download_title)) },
+            text = { Text(stringResource(R.string.gallery_remove_download_message, title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        DownloadService.unsave(context, galleryID)
+                        confirmRemove = false
+                    }
+                ) {
+                    Text(stringResource(R.string.gallery_remove_download_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
 }
 
 /**

@@ -249,6 +249,11 @@
     <string name="tag_add_favorite">Tambahkan ke tag favorit</string>
     <string name="tag_remove_favorite">Hapus dari tag favorit</string>
     <string name="gallery_open">Buka di pembaca</string>
+    <string name="gallery_download">Unduh</string>
+    <string name="gallery_saved">Tersimpan</string>
+    <string name="gallery_remove_download_title">Hapus unduhan?</string>
+    <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
+    <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
