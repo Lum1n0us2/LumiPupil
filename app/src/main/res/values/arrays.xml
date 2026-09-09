@@ -116,6 +116,22 @@
         <item>@string/settings_multipage_fit_fill</item>
     </string-array>
 
+    <string-array name="lock_timeout">
+        <item>0</item>
+        <item>1</item>
+        <item>5</item>
+        <item>15</item>
+        <item>30</item>
+    </string-array>
+
+    <string-array name="lock_timeout_text">
+        <item>@string/settings_lock_timeout_immediately</item>
+        <item>@string/settings_lock_timeout_1</item>
+        <item>@string/settings_lock_timeout_5</item>
+        <item>@string/settings_lock_timeout_15</item>
+        <item>@string/settings_lock_timeout_30</item>
+    </string-array>
+
     <string-array name="night_mode">
         <item>system</item>
         <item>on</item>

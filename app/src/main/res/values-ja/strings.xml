@@ -189,6 +189,12 @@
     <string name="settings_lock_none">なし</string>
     <string name="settings_lock_pattern">パターン</string>
     <string name="settings_lock_password">パスワード</string>
+    <string name="settings_lock_timeout">自動ロックまでの時間</string>
+    <string name="settings_lock_timeout_immediately">即時</string>
+    <string name="settings_lock_timeout_1">1分</string>
+    <string name="settings_lock_timeout_5">5分</string>
+    <string name="settings_lock_timeout_15">15分</string>
+    <string name="settings_lock_timeout_30">30分</string>
     <string name="settings_lock_biometrics">生体認証</string>
     <string name="settings_lock_fingerprint">指紋</string>
     <string name="settings_lock_fingerprint_without_lock">予備のロックが設定されていないと指紋ロックは使用できません</string>

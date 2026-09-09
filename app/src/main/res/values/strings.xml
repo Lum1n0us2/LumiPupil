@@ -247,6 +247,12 @@
     <string name="settings_lock_pattern">Pattern</string>
     <string name="settings_lock_pin" translatable="false">PIN</string>
     <string name="settings_lock_password">Password</string>
+    <string name="settings_lock_timeout">Auto-lock after</string>
+    <string name="settings_lock_timeout_immediately">Immediately</string>
+    <string name="settings_lock_timeout_1">1 minute</string>
+    <string name="settings_lock_timeout_5">5 minutes</string>
+    <string name="settings_lock_timeout_15">15 minutes</string>
+    <string name="settings_lock_timeout_30">30 minutes</string>
     <string name="settings_lock_biometrics">Biometrics</string>
     <string name="settings_lock_fingerprint">Fingerprint</string>
     <string name="settings_lock_fingerprint_without_lock">Fingerprint can be only enabled if one of the other locks are enabled</string>

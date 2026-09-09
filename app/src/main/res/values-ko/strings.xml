@@ -61,6 +61,12 @@
     <string name="settings_app_lock">앱 잠금</string>
     <string name="settings_app_lock_type">앱 잠금 종류</string>
     <string name="settings_app_version_title">앱 버전(업데이트 확인)</string>
+    <string name="settings_lock_timeout">자동 잠금 시간</string>
+    <string name="settings_lock_timeout_immediately">즉시</string>
+    <string name="settings_lock_timeout_1">1분</string>
+    <string name="settings_lock_timeout_5">5분</string>
+    <string name="settings_lock_timeout_15">15분</string>
+    <string name="settings_lock_timeout_30">30분</string>
     <string name="settings_lock_biometrics">생체 인식</string>
     <string name="settings_lock_confirm">잠금 확인을 위해 한번 더 입력해주세요</string>
     <string name="settings_lock_enabled">사용 중</string>
