@@ -463,6 +463,7 @@ fun TagInputField(
     onOpenGallery: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
     onCommitFavoriteArtists: (() -> Unit)? = null,
+    onSubmitEmpty: (() -> Unit)? = null,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
@@ -557,8 +558,11 @@ fun TagInputField(
                     onNamespaceChange = { namespace = it },
                     onTagChange = { tag = it },
                     onDone = {
-                        if (galleryID == null) commit(namespace, tag)
-                        else openRequested = true
+                        when {
+                            tag.isBlank() -> onSubmitEmpty?.invoke()
+                            galleryID == null -> commit(namespace, tag)
+                            else -> openRequested = true
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     focusRequester = focusRequester,
@@ -884,6 +888,7 @@ fun QueryEditorQueryView(
 fun QueryEditor(
     controller: QueryEditorController,
     onOpenGallery: (Int) -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -936,6 +941,7 @@ fun QueryEditor(
             onOpenGallery = onOpenGallery,
             modifier = Modifier.fillMaxWidth(),
             onCommitFavoriteArtists = controller::commitFavoriteArtists,
+            onSubmitEmpty = onSubmit,
             leading = {
                 ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
             },
