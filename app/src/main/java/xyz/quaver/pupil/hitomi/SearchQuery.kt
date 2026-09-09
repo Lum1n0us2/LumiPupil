@@ -21,6 +21,8 @@ package xyz.quaver.pupil.hitomi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import xyz.quaver.pupil.favoriteTags
 
 val validNamespace = listOf(
@@ -41,8 +43,14 @@ val validNamespace = listOf(
  * [doSearch] only understands a flat "positive terms, minus `-` terms" string,
  * so it cannot express OR at all. This tree can, and [evaluate] resolves it
  * against the same [getGalleryIDsForQuery] primitive.
+ *
+ * The [SerialName]s end up in stored queries, so they are spelled out rather
+ * than derived from the class names, which are free to move.
  */
+@Serializable
 sealed interface SearchQuery {
+    @Serializable
+    @SerialName("tag")
     data class Tag(
         val namespace: String? = null,
         val tag: String,
@@ -50,18 +58,24 @@ sealed interface SearchQuery {
         override fun toString() = if (namespace == null) tag else "$namespace:$tag"
     }
 
+    @Serializable
+    @SerialName("and")
     data class And(val queries: List<SearchQuery>) : SearchQuery {
         init {
             require(queries.isNotEmpty()) { "queries cannot be empty" }
         }
     }
 
+    @Serializable
+    @SerialName("or")
     data class Or(val queries: List<SearchQuery>) : SearchQuery {
         init {
             require(queries.isNotEmpty()) { "queries cannot be empty" }
         }
     }
 
+    @Serializable
+    @SerialName("not")
     data class Not(val query: SearchQuery) : SearchQuery
 
     /**
@@ -72,6 +86,8 @@ sealed interface SearchQuery {
      * Resolved when the query runs, so favouriting an artist widens searches
      * already built around it.
      */
+    @Serializable
+    @SerialName("favoriteArtists")
     data object FavoriteArtists : SearchQuery
 }
 
