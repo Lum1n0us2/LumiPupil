@@ -32,8 +32,9 @@
     <string name="default_query_dialog_language_selector_none">미선택</string>
     <string name="default_query_dialog_filter_BL">BL물 필터</string>
     <string name="default_query_dialog_filter_guro">고어물 필터</string>
-    <string name="default_query_dialog_language">"언어: "</string>
-    <string name="default_query_dialog_title">기본 검색어 설정</string>
+    <string name="default_query_moved_summary">검색 화면으로 옮겨졌습니다</string>
+    <string name="default_query_moved_message">검색창을 눌러 펼친 뒤, 카드 아래쪽 바에서 언어를 고르거나 필터를 열 수 있습니다.</string>
+    <string name="default_query_moved_screenshot_description">검색 카드 아래쪽의 언어 및 필터 버튼</string>
     <string name="main_drawer_group_contact_email">메일 보내기!</string>
     <string name="main_drawer_group_contact_github">Github</string>
     <string name="main_drawer_group_contact_help">도움말</string>
@@ -211,6 +212,8 @@
     <string name="game_cg">게임 CG</string>
     <string name="image_set">이미지 모음</string>
     <string name="settings_reader_title">뷰어 설정</string>
+    <string name="settings_tap_sides_title">좌우를 눌러 넘기기</string>
+    <string name="settings_tap_sides_summary">읽기 시작하는 쪽을 누르면 뒤로 갑니다. 끄면 어디를 눌러도 앞으로 넘어갑니다</string>
     <string name="settings_multipage_title">두 쪽 보기</string>
     <string name="settings_multipage_summary">두 페이지를 한 번에 보여줍니다</string>
     <string name="settings_multipage_portrait_title">세로 화면에서도 사용</string>
