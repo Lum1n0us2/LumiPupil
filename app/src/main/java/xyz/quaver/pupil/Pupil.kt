@@ -80,6 +80,7 @@ val favoriteTags = SetStore(
     elementSerializer = Tag.serializer(),
 )
 val nightMode = NightModeStore(fileName = "night_mode")
+val searchState = SearchStateStore(fileName = "search_state.json")
 lateinit var searchHistory: SavedSet<String>
     private set
 
@@ -286,6 +287,7 @@ class Pupil : Application() {
         favorites.init(this)
         favoriteTags.init(this)
         nightMode.init(this)
+        searchState.init(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 

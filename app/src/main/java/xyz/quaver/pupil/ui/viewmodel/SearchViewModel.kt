@@ -27,32 +27,17 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.searchState
 import xyz.quaver.pupil.util.DefaultQuery
-import xyz.quaver.pupil.util.Preferences
-
-private const val STATE_PREFERENCE_KEY = "search_state"
+import xyz.quaver.pupil.util.SearchState
 
 /** Scrolling moves the bar every frame, so a burst settles before it is written. */
 private const val STATE_WRITE_DEBOUNCE_MS = 500L
-
-/** Every field defaults, so a partial or unreadable state degrades field by field. */
-private val stateJson = Json { ignoreUnknownKeys = true }
-
-/** Where the search screen was left, kept across process death. */
-@Serializable
-internal data class SearchState(
-    val query: SearchQuery? = null,
-    val sortMode: SortMode = SortMode.DATE_ADDED,
-    val page: Int = 1,
-    val searchBarOffset: Int = 0,
-)
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.SearchScreen].
@@ -72,7 +57,7 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     private var cachedSortMode: SortMode? = null
 
     init {
-        storedState().let {
+        searchState.state.let {
             sortMode = it.sortMode
             searchBarOffset = it.searchBarOffset
             restore(storedQuery = it.query, storedPage = it.page)
@@ -91,7 +76,7 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
             }
                 .drop(1)
                 .debounce(STATE_WRITE_DEBOUNCE_MS)
-                .collect { store(it) }
+                .collect(searchState::set)
         }
     }
 
@@ -112,16 +97,6 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedSortMode = sortMode
 
         return ids
-    }
-
-    private fun storedState(): SearchState =
-        Preferences.get<String>(STATE_PREFERENCE_KEY)
-            .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { stateJson.decodeFromString<SearchState>(it) }.getOrNull() }
-            ?: SearchState()
-
-    private fun store(state: SearchState) {
-        Preferences[STATE_PREFERENCE_KEY] = stateJson.encodeToString(state)
     }
 
     fun onDefaultQueryChange() {
