@@ -122,12 +122,25 @@ jobs:
         run: |
           set -euo pipefail
           # Every commit since the previous release tag, with full body, merges excluded.
+          # Commits that touch nothing but the build, the CI workflows or the
+          # README never reach the model, so it cannot report them as changes
+          # to the app however the prompt is worded. A commit that also touches
+          # app code still comes through.
           PREV="${{ steps.ver.outputs.prev_tag }}"
           if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
-          LOG="$(git log "$RANGE" --no-merges --pretty=format:'- %s%n%b')"
-          PROMPT=$(printf '%s\n\n%s\n%s' \
-            "You write release notes for Pupil, an open-source Android app (a Hitomi.la manga/doujin viewer)." \
-            "From the git commit log below, write concise, user-facing release notes in English, Korean, and Japanese. Cover only user-visible changes — skip refactors, build and CI work, and dependency bumps. Group related commits into at most 12 bullets per language, one line each, most significant first. Return markdown bullet points for each language, with no version header. Commit log:" \
+          LOG="$(git log "$RANGE" --no-merges --pretty=format:'- %s%n%b' -- . \
+            ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
+            ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
+            ':(exclude)README.md')"
+          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+            "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
+            "From the git commit log below, write release notes in English, Korean and Japanese. Follow these rules:" \
+            "1. Write what changed for someone using the app: what they can now do, what behaves differently, what has stopped going wrong. Do not describe what a developer did to the code, and do not reuse the imperative voice of the commit subjects." \
+            "2. Never name internal machinery. No libraries, frameworks, classes, files, or architectural terms — no Compose, DataStore, Ktor, ViewModel, insets, cold start, migration, refactor. Say what the user sees instead." \
+            "3. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, describe the bug and not the rewrite." \
+            "4. At most 10 bullets per language, most significant first, one line each, in plain language. All three languages must cover the same changes." \
+            "For example: a commit that moves favorites to DataStore is invisible and should be dropped, and one that fixes the app lock after the Compose migration becomes a line saying the app lock works again on the main screen." \
+            "Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
           REQ=$(jq -n --arg p "$PROMPT" '{
