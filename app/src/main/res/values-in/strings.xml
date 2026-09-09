@@ -87,6 +87,9 @@
     <string name="galleryblock_series">Seri: %1$s</string>
     <string name="galleryblock_type">Jenis: %1$s</string>
     <string name="galleryblock_language">Bahasa: %1$s</string>
+    <string name="galleryblock_menu">Tindakan lain</string>
+    <string name="galleryblock_menu_artist">Karya lain oleh %1$s</string>
+    <string name="galleryblock_menu_group">Karya lain dari %1$s</string>
 
     <!-- READER -->
 
@@ -250,6 +253,8 @@
     <string name="tag_remove_favorite">Hapus dari tag favorit</string>
     <string name="gallery_open">Buka di pembaca</string>
     <string name="gallery_download">Unduh</string>
+    <string name="gallery_cancel_download">Batalkan unduhan</string>
+    <string name="gallery_remove_download">Hapus unduhan</string>
     <string name="gallery_saved">Tersimpan</string>
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
