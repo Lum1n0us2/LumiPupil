@@ -149,6 +149,7 @@
     <string name="search_show_histories">검색 기록 보기</string>
     <string name="search_show_tags">즐겨찾기 태그 보기</string>
     <string name="search_favorite_artists">즐겨찾기 작가</string>
+    <string name="search_read_later">나중에 읽기</string>
     <string name="reader_fab_auto_cancel">눈 깜빡임 감지 중지</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>
     <string name="no_camera">이 장치에는 전면 카메라가 없습니다</string>
@@ -189,6 +190,8 @@
     <string name="tag_unban">%1$s 차단 해제</string>
     <string name="gallery_open">뷰어에서 열기</string>
     <string name="gallery_download">다운로드</string>
+    <string name="gallery_read_later">나중에 읽기</string>
+    <string name="gallery_unmark_read_later">나중에 읽기에서 빼기</string>
     <string name="gallery_cancel_download">다운로드 취소</string>
     <string name="gallery_remove_download">다운로드 삭제</string>
     <string name="gallery_saved">저장됨</string>
