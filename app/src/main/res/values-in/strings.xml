@@ -73,6 +73,7 @@
     <string name="search_show_histories">Tampilkan riwayat</string>
     <string name="search_show_tags">Tampilkan tag favorit</string>
     <string name="search_favorite_artists">Artis Favorit</string>
+    <string name="search_read_later">Baca Nanti</string>
 
     <string name="gallery_details">Rincian</string>
     <string name="gallery_thumbnails">Thumbnail</string>
@@ -87,6 +88,9 @@
     <string name="galleryblock_series">Seri: %1$s</string>
     <string name="galleryblock_type">Jenis: %1$s</string>
     <string name="galleryblock_language">Bahasa: %1$s</string>
+    <string name="galleryblock_menu">Tindakan lain</string>
+    <string name="galleryblock_menu_artist">Karya lain oleh %1$s</string>
+    <string name="galleryblock_menu_group">Karya lain dari %1$s</string>
 
     <!-- READER -->
 
@@ -234,6 +238,7 @@
 
     <string name="search_bar_edit_tag">Ubah tag</string>
     <string name="search_remove_query_item_description">Hapus item kueri</string>
+    <string name="search_clear_query">Hapus semua tag</string>
     <string name="search_banned_tags_title">Tag yang diblokir</string>
     <string name="search_banned_tags_description">Galeri yang memuat salah satu tag ini disembunyikan dari semua pencarian.</string>
     <string name="search_banned_tags_remove">Batalkan blokir tag</string>
@@ -249,7 +254,18 @@
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
     <string name="tag_add_favorite">Tambahkan ke tag favorit</string>
     <string name="tag_remove_favorite">Hapus dari tag favorit</string>
+    <string name="tag_ban">Blokir %1$s</string>
+    <string name="tag_unban">Buka blokir %1$s</string>
     <string name="gallery_open">Buka di pembaca</string>
+    <string name="gallery_download">Unduh</string>
+    <string name="gallery_read_later">Baca nanti</string>
+    <string name="gallery_unmark_read_later">Hapus dari baca nanti</string>
+    <string name="gallery_cancel_download">Batalkan unduhan</string>
+    <string name="gallery_remove_download">Hapus unduhan</string>
+    <string name="gallery_saved">Tersimpan</string>
+    <string name="gallery_remove_download_title">Hapus unduhan?</string>
+    <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
+    <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>

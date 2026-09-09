@@ -99,6 +99,7 @@
     <string name="search_show_histories">Show histories</string>
     <string name="search_show_tags">Show favorite tags</string>
     <string name="search_favorite_artists">Favorite Artists</string>
+    <string name="search_read_later">Read Later</string>
 
     <string name="gallery_details">Details</string>
     <string name="gallery_thumbnails">Thumbnails</string>
@@ -114,6 +115,10 @@
     <string name="galleryblock_type">Type: %1$s</string>
     <string name="galleryblock_language">Language: %1$s</string>
     <string name="galleryblock_pagecount" translatable="false">%dP</string>
+    <string name="galleryblock_pagecount_progress" translatable="false">%1$d/%2$dP</string>
+    <string name="galleryblock_menu">More actions</string>
+    <string name="galleryblock_menu_artist">More by %1$s</string>
+    <string name="galleryblock_menu_group">More from %1$s</string>
 
     <!-- READER -->
 
@@ -278,6 +283,7 @@
 
     <string name="search_bar_edit_tag">Edit tag</string>
     <string name="search_remove_query_item_description">Remove query item</string>
+    <string name="search_clear_query">Clear all tags</string>
     <string name="search_language_more">%1$s +%2$d</string>
     <string name="search_error_title">An Error occurred</string>
     <string name="search_error_detail">Detail</string>
@@ -293,7 +299,19 @@
     <string name="search_required_tags_remove">Remove required tag</string>
     <string name="tag_add_favorite">Add to favorite tags</string>
     <string name="tag_remove_favorite">Remove from favorite tags</string>
+    <string name="tag_ban">Ban %1$s</string>
+    <string name="tag_unban">Unban %1$s</string>
     <string name="gallery_open">Open in the reader</string>
+    <string name="gallery_download">Download</string>
+    <string name="gallery_read_later">Read later</string>
+    <string name="gallery_unmark_read_later">Unmark as read later</string>
+    <string name="gallery_download_progress" translatable="false">%1$d / %2$d</string>
+    <string name="gallery_cancel_download">Cancel download</string>
+    <string name="gallery_remove_download">Remove download</string>
+    <string name="gallery_saved">Saved</string>
+    <string name="gallery_remove_download_title">Remove download?</string>
+    <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
+    <string name="gallery_remove_download_confirm">Remove</string>
     <string name="gallery_close">Close</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>

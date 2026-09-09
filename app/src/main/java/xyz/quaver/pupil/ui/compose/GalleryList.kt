@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 
 /**
@@ -72,6 +74,7 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onTagClick: (SearchQuery.Tag) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -86,10 +89,26 @@ fun GalleryList(
     // reference implementation's SearchLayout.
     val nestedScroll = remember(searchBarTravelPx, viewModel) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            fun slide(delta: Float) {
                 viewModel.searchBarOffset =
-                    (viewModel.searchBarOffset + available.y.roundToInt())
+                    (viewModel.searchBarOffset + delta.roundToInt())
                         .coerceIn(-searchBarTravelPx, 0)
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y > 0f) slide(available.y)
+                return Offset.Zero
+            }
+
+            // Hiding follows what the list actually moved, so a drag it could
+            // not use -- a page shorter than the screen, a pull to turn the
+            // page -- leaves the bar alone.
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (consumed.y < 0f) slide(consumed.y)
                 return Offset.Zero
             }
         }
@@ -102,6 +121,22 @@ fun GalleryList(
     val listState = rememberLazyListState()
 
     LaunchedEffect(viewModel.currentPage) { listState.scrollToItem(0) }
+
+    val listShown = viewModel.exception == null && viewModel.galleries.isNotEmpty()
+    val listAtTop by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+
+    // Only a scrolling list brings the bar back, so it may only be away while
+    // there is one under it that has left the top. Everything that puts the
+    // list back at the top without scrolling it -- a page turn, an error, an
+    // offset restored from the last session -- is covered without having to
+    // remember to reset the offset itself.
+    LaunchedEffect(listShown, listAtTop) {
+        if (!listShown || listAtTop) viewModel.searchBarOffset = 0
+    }
 
     HitomiSearchBar(
         query = viewModel.query,
@@ -162,7 +197,8 @@ fun GalleryList(
                             GalleryBlockCard(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
-                                onLongClick = { onShowDetail(galleryBlock.id) },
+                                onShowDetail = { onShowDetail(galleryBlock.id) },
+                                onTagClick = onTagClick,
                             )
                         }
                     }

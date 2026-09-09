@@ -65,6 +65,7 @@
     <string name="search_show_histories">履歴を見る</string>
     <string name="search_show_tags">お気に入りのタグを見る</string>
     <string name="search_favorite_artists">お気に入りの作家</string>
+    <string name="search_read_later">あとで読む</string>
 
     <string name="gallery_details">作品情報</string>
     <string name="gallery_thumbnails">サムネイル</string>
@@ -79,6 +80,9 @@
     <string name="galleryblock_series">シリーズ: %1$s</string>
     <string name="galleryblock_type">タイプ: %1$s</string>
     <string name="galleryblock_language">言語: %1$s</string>
+    <string name="galleryblock_menu">その他の操作</string>
+    <string name="galleryblock_menu_artist">%1$s の作品をもっと見る</string>
+    <string name="galleryblock_menu_group">%1$s の作品をもっと見る</string>
 
     <!-- READER -->
     <string name="reader_loading">読込中</string>
@@ -214,6 +218,7 @@
 
     <string name="search_bar_edit_tag">タグを編集</string>
     <string name="search_remove_query_item_description">検索語句の項目を削除</string>
+    <string name="search_clear_query">すべてのタグを消去</string>
     <string name="search_banned_tags_title">ブロックタグ</string>
     <string name="search_banned_tags_description">これらのタグを一つでも含む作品は、すべての検索から除外されます。</string>
     <string name="search_banned_tags_remove">タグのブロックを解除</string>
@@ -229,7 +234,18 @@
     <string name="search_required_tags_remove">必須タグを解除</string>
     <string name="tag_add_favorite">お気に入りのタグに追加</string>
     <string name="tag_remove_favorite">お気に入りのタグから削除</string>
+    <string name="tag_ban">%1$s をブロック</string>
+    <string name="tag_unban">%1$s のブロックを解除</string>
     <string name="gallery_open">ビューアで開く</string>
+    <string name="gallery_download">ダウンロード</string>
+    <string name="gallery_read_later">あとで読む</string>
+    <string name="gallery_unmark_read_later">あとで読むから削除</string>
+    <string name="gallery_cancel_download">ダウンロードを中止</string>
+    <string name="gallery_remove_download">ダウンロードを削除</string>
+    <string name="gallery_saved">保存済み</string>
+    <string name="gallery_remove_download_title">ダウンロードを削除しますか？</string>
+    <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
+    <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_close">閉じる</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫画</string>

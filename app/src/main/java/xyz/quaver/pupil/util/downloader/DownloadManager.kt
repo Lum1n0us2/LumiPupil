@@ -86,6 +86,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         }
 
 
+    /** A gallery being saved, as opposed to one merely being cached for the reader. */
     @Synchronized
     fun isDownloading(galleryID: Int): Boolean =
         downloadFolderMap.containsKey(galleryID) && DownloadService.isDownloading(galleryID)

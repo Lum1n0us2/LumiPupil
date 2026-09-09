@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 
 /** Galleries from [histories], most recently opened first. */
@@ -30,6 +31,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onTagClick: (SearchQuery.Tag) -> Unit = {},
     viewModel: HistoryViewModel = viewModel(),
 ) {
     GalleryList(
@@ -37,5 +39,6 @@ fun HistoryScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onTagClick = onTagClick,
     )
 }

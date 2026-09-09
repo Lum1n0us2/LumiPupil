@@ -46,6 +46,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,6 +64,19 @@ fun PupilApp(
     // navigation bar the way the dialog it replaced did.
     val searchViewModel: SearchViewModel = viewModel()
     val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf<Int>() }
+
+    val onTagClick: (SearchQuery.Tag) -> Unit = { tag ->
+        searchViewModel.onQueryChange(tag)
+        detailStack.clear()
+        // A tag can be picked from history or downloads too, where the query it
+        // sets would land on a screen nobody is looking at.
+        if (currentRoute != Destination.Home.route)
+            navController.navigate(Destination.Home.route) {
+                popUpTo(Destination.Home.route) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -115,6 +129,7 @@ fun PupilApp(
                     SearchScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        onTagClick = onTagClick,
                         viewModel = searchViewModel,
                     )
                 }
@@ -123,6 +138,7 @@ fun PupilApp(
                     HistoryScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        onTagClick = onTagClick,
                     )
                 }
 
@@ -130,6 +146,7 @@ fun PupilApp(
                     FavoritesScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        onTagClick = onTagClick,
                     )
                 }
 
@@ -137,6 +154,7 @@ fun PupilApp(
                     DownloadsScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        onTagClick = onTagClick,
                     )
                 }
             }
@@ -150,19 +168,8 @@ fun PupilApp(
                     galleryID = galleryID,
                     onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
                     onOpen = onGalleryClick,
-                    onTagClick = { tag ->
-                        searchViewModel.onQueryChange(tag)
-                        detailStack.clear()
-                        // The detail can be reached from history too, where the
-                        // query it sets would land on a screen nobody is looking at.
-                        if (currentRoute != Destination.Home.route)
-                            navController.navigate(Destination.Home.route) {
-                                popUpTo(Destination.Home.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                    },
-                    onRelatedLongClick = { detailStack.add(it) },
+                    onTagClick = onTagClick,
+                    onShowRelatedDetail = { detailStack.add(it) },
                 )
             }
         }

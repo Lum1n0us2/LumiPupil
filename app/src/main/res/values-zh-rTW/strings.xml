@@ -69,6 +69,7 @@
     <string name="search_show_histories">顯示歷史</string>
     <string name="search_show_tags">顯示收藏的標籤</string>
     <string name="search_favorite_artists">收藏的作者</string>
+    <string name="search_read_later">稍後閱讀</string>
 
     <string name="gallery_details">詳情</string>
     <string name="gallery_thumbnails">縮圖</string>
@@ -84,6 +85,9 @@
     <string name="galleryblock_type">類別: %1$s</string>
     <string name="galleryblock_language">語言: %1$s</string>
     <string name="galleryblock_pagecount" translatable="false">%dP</string>
+    <string name="galleryblock_menu">更多操作</string>
+    <string name="galleryblock_menu_artist">更多 %1$s 的作品</string>
+    <string name="galleryblock_menu_group">更多 %1$s 的作品</string>
 
     <!-- READER -->
 
@@ -231,6 +235,7 @@
 
     <string name="search_bar_edit_tag">編輯標籤</string>
     <string name="search_remove_query_item_description">移除查詢項目</string>
+    <string name="search_clear_query">清除所有標籤</string>
     <string name="search_banned_tags_title">封鎖標籤</string>
     <string name="search_banned_tags_description">含有其中任一標籤的相簿將從所有搜尋中隱藏。</string>
     <string name="search_banned_tags_remove">解除封鎖標籤</string>
@@ -253,7 +258,18 @@
     <string name="search_required_tags_remove">移除必要標籤</string>
     <string name="tag_add_favorite">加入收藏的標籤</string>
     <string name="tag_remove_favorite">從收藏的標籤移除</string>
+    <string name="tag_ban">封鎖 %1$s</string>
+    <string name="tag_unban">解除封鎖 %1$s</string>
     <string name="gallery_open">在閱讀器中開啟</string>
+    <string name="gallery_download">下載</string>
+    <string name="gallery_read_later">稍後閱讀</string>
+    <string name="gallery_unmark_read_later">從稍後閱讀移除</string>
+    <string name="gallery_cancel_download">取消下載</string>
+    <string name="gallery_remove_download">刪除下載</string>
+    <string name="gallery_saved">已儲存</string>
+    <string name="gallery_remove_download_title">要移除下載嗎？</string>
+    <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
+    <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>

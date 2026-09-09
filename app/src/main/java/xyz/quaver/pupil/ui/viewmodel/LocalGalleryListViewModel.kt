@@ -60,6 +60,10 @@ abstract class LocalGalleryListViewModel(application: Application) :
         viewModelScope.launch { source().drop(1).collect { load() } }
     }
 
+    override fun invalidateQueryCache() {
+        cachedMatches = null
+    }
+
     final override suspend fun galleryIDs(): IntArray {
         val ids = localIDs()
 

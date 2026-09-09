@@ -137,6 +137,8 @@ sealed interface EditableSearchQueryState {
 
     class FavoriteArtists : EditableSearchQueryState
 
+    class ReadLater : EditableSearchQueryState
+
     class Root(query: EditableSearchQueryState? = null) {
         val query = mutableStateOf(query)
     }
@@ -148,6 +150,7 @@ private fun SearchQuery.toEditableStateInternal(): EditableSearchQueryState = wh
     is SearchQuery.Or -> EditableSearchQueryState.Or(queries.map { it.toEditableStateInternal() })
     is SearchQuery.Not -> EditableSearchQueryState.Not(query.toEditableStateInternal())
     is SearchQuery.FavoriteArtists -> EditableSearchQueryState.FavoriteArtists()
+    is SearchQuery.ReadLater -> EditableSearchQueryState.ReadLater()
 }
 
 fun SearchQuery?.toEditableState(): EditableSearchQueryState.Root =
@@ -171,6 +174,8 @@ private fun EditableSearchQueryState.toSearchQueryInternal(): SearchQuery? = whe
         query.value?.toSearchQueryInternal()?.let { SearchQuery.Not(it) }
 
     is EditableSearchQueryState.FavoriteArtists -> SearchQuery.FavoriteArtists
+
+    is EditableSearchQueryState.ReadLater -> SearchQuery.ReadLater
 }
 
 fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
@@ -205,6 +210,8 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
 
     fun commitFavoriteArtists() = commitLeaf(EditableSearchQueryState.FavoriteArtists())
 
+    fun commitReadLater() = commitLeaf(EditableSearchQueryState.ReadLater())
+
     private fun commitLeaf(leaf: EditableSearchQueryState) {
         val term: EditableSearchQueryState =
             if (notMode) EditableSearchQueryState.Not(leaf) else leaf
@@ -226,6 +233,11 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         if (term === openOrGroup) openOrGroup = null
 
         replace(term, null)
+    }
+
+    fun clear() {
+        openOrGroup = null
+        root.query.value = null
     }
 
     private fun and(term: EditableSearchQueryState) {
@@ -274,16 +286,17 @@ private fun TagSuggestionList(
     namespace: String?,
     tag: String,
     onPickFavoriteArtists: (() -> Unit)? = null,
+    onPickReadLater: (() -> Unit)? = null,
     onPick: (SearchQuery.Tag) -> Unit,
 ) {
-    val showFavorites = namespace == null && tag.isBlank()
+    val showPresets = namespace == null && tag.isBlank()
 
     var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
 
-        if (showFavorites) return@LaunchedEffect
+        if (showPresets) return@LaunchedEffect
 
         delay(200) // debounce keystrokes
 
@@ -298,7 +311,7 @@ private fun TagSuggestionList(
         }
     }
 
-    val suggestions = if (showFavorites)
+    val suggestions = if (showPresets)
         favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
     else
         suggestionList
@@ -307,13 +320,20 @@ private fun TagSuggestionList(
         null -> LoadingRow()
 
         else -> {
-            val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showFavorites }
+            val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showPresets }
+            val pickReadLater = onPickReadLater.takeIf { showPresets }
 
-            if (suggestions.isNotEmpty() || pickFavoriteArtists != null) Column(
+            val hasContent = suggestions.isNotEmpty() ||
+                pickFavoriteArtists != null ||
+                pickReadLater != null
+
+            if (hasContent) Column(
                 modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (pickFavoriteArtists != null) FavoriteArtistsChip(onClick = pickFavoriteArtists)
+
+                if (pickReadLater != null) ReadLaterChip(onClick = pickReadLater)
 
                 suggestions.forEach { suggestion ->
                     FavoritableTagChip(
@@ -463,6 +483,8 @@ fun TagInputField(
     onOpenGallery: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
     onCommitFavoriteArtists: (() -> Unit)? = null,
+    onCommitReadLater: (() -> Unit)? = null,
+    onSubmitEmpty: (() -> Unit)? = null,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
@@ -557,8 +579,11 @@ fun TagInputField(
                     onNamespaceChange = { namespace = it },
                     onTagChange = { tag = it },
                     onDone = {
-                        if (galleryID == null) commit(namespace, tag)
-                        else openRequested = true
+                        when {
+                            tag.isBlank() -> onSubmitEmpty?.invoke()
+                            galleryID == null -> commit(namespace, tag)
+                            else -> openRequested = true
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     focusRequester = focusRequester,
@@ -578,6 +603,9 @@ fun TagInputField(
                     tag = tag,
                     onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
                         { commitFavorites(); reset() }
+                    },
+                    onPickReadLater = onCommitReadLater?.let { commitReadLater ->
+                        { commitReadLater(); reset() }
                     },
                     onPick = { commit(it.namespace, it.tag) },
                 )
@@ -823,6 +851,19 @@ fun QueryEditorQueryView(
             },
         )
 
+        is EditableSearchQueryState.ReadLater -> ReadLaterChip(
+            rightIcon = { _, _ ->
+                Icon(
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .size(16.dp)
+                        .clickable { onQueryRemove(state) },
+                    imageVector = Icons.Default.RemoveCircleOutline,
+                    contentDescription = stringResource(R.string.search_remove_query_item_description),
+                )
+            },
+        )
+
         is EditableSearchQueryState.Or -> GroupCard(
             label = "OR",
             containerColor = Blue300,
@@ -884,6 +925,7 @@ fun QueryEditorQueryView(
 fun QueryEditor(
     controller: QueryEditorController,
     onOpenGallery: (Int) -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -936,6 +978,8 @@ fun QueryEditor(
             onOpenGallery = onOpenGallery,
             modifier = Modifier.fillMaxWidth(),
             onCommitFavoriteArtists = controller::commitFavoriteArtists,
+            onCommitReadLater = controller::commitReadLater,
+            onSubmitEmpty = onSubmit,
             leading = {
                 ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
             },
