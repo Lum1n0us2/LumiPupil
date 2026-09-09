@@ -285,6 +285,8 @@ class Pupil : Application() {
             Preferences["reset_secure"] = true
         }
 
+        AppLock.observeProcessLifecycle()
+
         searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
 
         histories.init(this)

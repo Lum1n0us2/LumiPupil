@@ -38,11 +38,11 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.databinding.LockActivityBinding
 import xyz.quaver.pupil.ui.fragment.PINLockFragment
 import xyz.quaver.pupil.ui.fragment.PatternLockFragment
+import xyz.quaver.pupil.util.AppLock
 import xyz.quaver.pupil.util.Lock
 import xyz.quaver.pupil.util.LockManager
 import xyz.quaver.pupil.util.Preferences
 
-private var lastUnlocked = 0L
 class LockActivity : AppCompatActivity() {
 
     private lateinit var lockManager: LockManager
@@ -58,7 +58,7 @@ class LockActivity : AppCompatActivity() {
                     val result = lockManager.check(it)
 
                     if (result == true) {
-                        lastUnlocked = System.currentTimeMillis()
+                        AppLock.unlock()
                         setResult(Activity.RESULT_OK)
                         finish()
                     } else
@@ -93,7 +93,7 @@ class LockActivity : AppCompatActivity() {
                     val result = lockManager.check(it)
 
                     if (result == true) {
-                        lastUnlocked = System.currentTimeMillis()
+                        AppLock.unlock()
                         setResult(Activity.RESULT_OK)
                         finish()
                     } else {
@@ -165,7 +165,7 @@ class LockActivity : AppCompatActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    lastUnlocked = System.currentTimeMillis()
+                    AppLock.unlock()
                     setResult(RESULT_OK)
                     finish()
                     return
@@ -234,8 +234,7 @@ class LockActivity : AppCompatActivity() {
                     return
                 }
 
-                if (System.currentTimeMillis() - lastUnlocked < 5*60*1000 && !force) {
-                    lastUnlocked = System.currentTimeMillis()
+                if (AppLock.isUnlocked && !force) {
                     setResult(RESULT_OK)
                     finish()
                     return

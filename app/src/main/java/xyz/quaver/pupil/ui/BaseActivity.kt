@@ -20,32 +20,21 @@ package xyz.quaver.pupil.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.CallSuper
 import androidx.appcompat.app.AppCompatActivity
-import xyz.quaver.pupil.R
+import xyz.quaver.pupil.util.AppLock
 import xyz.quaver.pupil.util.LockManager
 import xyz.quaver.pupil.util.Preferences
-import xyz.quaver.pupil.util.normalizeID
 
 open class BaseActivity : AppCompatActivity() {
 
-    private var locked: Boolean = false
-
     private val lockLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK)
-            locked = false
+            AppLock.unlock()
         else
             finish()
-    }
-
-    @CallSuper
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        locked = LockManager(this).isNotEmpty()
     }
 
     @CallSuper
@@ -59,7 +48,7 @@ open class BaseActivity : AppCompatActivity() {
         else
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
-        if (locked)
+        if (!AppLock.isUnlocked && LockManager(this).isNotEmpty())
             lockLauncher.launch(Intent(this, LockActivity::class.java))
     }
 

@@ -6,7 +6,7 @@ androidxCollection = "1.5.0"
 androidxDatastore = "1.1.7"
 androidxComposeBom = "2025.02.00"
 androidxNavigationCompose = "2.8.5"
-androidxLifecycleCompose = "2.8.7"
+androidxLifecycle = "2.8.7"
 appcompat = "1.7.0"
 bigimageviewer = "1.8.1"
 biometric = "1.1.0"
@@ -116,7 +116,8 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityKtx" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigationCompose" }
-androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycleCompose" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidxLifecycle" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -21,6 +21,9 @@ package xyz.quaver.pupil.util
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -63,6 +66,51 @@ data class Lock(val type: Type, val hash: String, val salt: String) {
 
     fun match(password: String): Boolean {
         return hash(password+salt) == hash
+    }
+}
+
+/**
+ * Whether the lock has been passed, held for the process rather than for one
+ * activity.
+ *
+ * Tracking it per activity re-locks on ordinary navigation, because opening the
+ * reader stops the screen behind it and Activity.onStop cannot tell that apart
+ * from the user leaving the app. [ProcessLifecycleOwner] can: it holds the
+ * process started across a handover between two activities and reports a stop
+ * only once nothing is visible.
+ */
+object AppLock {
+
+    // Stepping out to another app for a moment shouldn't cost a PIN entry. The
+    // window runs from leaving, so time spent reading never eats into it.
+    private const val GRACE_PERIOD = 5 * 60 * 1000L
+
+    private var leftAt: Long? = null
+
+    var isUnlocked: Boolean = false
+        private set
+
+    fun unlock() {
+        isUnlocked = true
+    }
+
+    fun observeProcessLifecycle() {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            // The expiry is settled on the way in rather than read on demand:
+            // this runs from an activity's onStart, ahead of the onResume that
+            // asks whether to show the lock.
+            override fun onStart(owner: LifecycleOwner) {
+                leftAt?.let {
+                    if (System.currentTimeMillis() - it >= GRACE_PERIOD) isUnlocked = false
+                }
+
+                leftAt = null
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                leftAt = System.currentTimeMillis()
+            }
+        })
     }
 }
 
