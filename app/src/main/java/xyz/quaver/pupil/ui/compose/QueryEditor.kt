@@ -228,6 +228,11 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         replace(term, null)
     }
 
+    fun clear() {
+        openOrGroup = null
+        root.query.value = null
+    }
+
     private fun and(term: EditableSearchQueryState) {
         val current = root.query.value
 

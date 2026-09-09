@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Checkbox
@@ -66,7 +67,12 @@ fun rememberLanguageOptions(): List<Pair<String, String>> {
 }
 
 @Composable
-fun SearchCardFooter(onFiltersClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchCardFooter(
+    onFiltersClick: () -> Unit,
+    onClearClick: () -> Unit,
+    clearEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -76,6 +82,13 @@ fun SearchCardFooter(onFiltersClick: () -> Unit, modifier: Modifier = Modifier) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LanguageSelector(Modifier.weight(1f))
+
+        IconButton(onClick = onClearClick, enabled = clearEnabled) {
+            Icon(
+                imageVector = Icons.Default.DeleteSweep,
+                contentDescription = stringResource(R.string.search_clear_query),
+            )
+        }
 
         val filterCount = DefaultQuery.bannedTags.size + DefaultQuery.requiredTags.size
 

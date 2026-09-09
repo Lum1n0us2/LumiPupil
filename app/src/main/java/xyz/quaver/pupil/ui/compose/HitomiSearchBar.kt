@@ -528,6 +528,8 @@ fun HitomiSearchBar(
                         onFiltersClick = {
                             onStateChange(HitomiSearchBarState.FILTERS)
                         },
+                        onClearClick = controller::clear,
+                        clearEnabled = controller.root.query.value != null,
                     )
                 }
 
