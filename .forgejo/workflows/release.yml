@@ -163,7 +163,7 @@ jobs:
             ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
             ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
             ':(exclude)README.md')"
-          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
             "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
             "Past releases set the house style. Match it:" \
             "  v5.3.22  English: Fixed No Result / Fixed Image loading" \
@@ -178,7 +178,10 @@ jobs:
             "2. Write each language in its own idiom rather than translating the English. Korean bullets end in a noun form such as 수정, 추가, 개선. Japanese bullets end in a form such as を修正, を追加, に対応. English bullets read like Fixed image loading or Added read later." \
             "3. Never use a word that means something only to someone who has read the source code. This covers synonyms: if cold start is out, so is cold launch. Name what the reader sees on screen." \
             "4. Leave out anything a user cannot observe: internal rewrites, tests, build, CI and release-process work, and dependency updates. If a rewrite changed nothing visible, drop it; if it fixed a visible bug, name the bug and not the rewrite." \
-            "5. At most 10 bullets per language, most significant first. All three languages cover the same changes." \
+            "5. Say what actually happened. Fixed is for something that was broken and now works. Added is for what did not exist before. Improved is for what worked and now works better. Never call a new feature a fix." \
+            "6. Every bullet must trace to a commit below. Do not invent a change, and do not infer one that is not there." \
+            "7. At most 15 bullets per language, most significant first — a change many people will notice outranks a small one, and a feature that was wholly unusable outranks a cosmetic tweak." \
+            "8. All three languages cover the same changes." \
             "Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
