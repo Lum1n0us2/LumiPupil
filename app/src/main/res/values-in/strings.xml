@@ -199,6 +199,12 @@
     <string name="settings_lock_none">Tidak ada</string>
     <string name="settings_lock_pattern">Pola</string>
     <string name="settings_lock_password">Kata Sandi</string>
+    <string name="settings_lock_timeout">Kunci otomatis setelah</string>
+    <string name="settings_lock_timeout_immediately">Langsung</string>
+    <string name="settings_lock_timeout_1">1 menit</string>
+    <string name="settings_lock_timeout_5">5 menit</string>
+    <string name="settings_lock_timeout_15">15 menit</string>
+    <string name="settings_lock_timeout_30">30 menit</string>
     <string name="settings_lock_biometrics">Biometrik</string>
     <string name="settings_lock_fingerprint">Sidik Jari</string>
     <string name="settings_lock_fingerprint_without_lock">Sidik Jari hanya bisa dipakai jika jenis kunci lain juga aktif</string>

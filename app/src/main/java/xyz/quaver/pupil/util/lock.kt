@@ -81,9 +81,13 @@ data class Lock(val type: Type, val hash: String, val salt: String) {
  */
 object AppLock {
 
-    // Stepping out to another app for a moment shouldn't cost a PIN entry. The
-    // window runs from leaving, so time spent reading never eats into it.
-    private const val GRACE_PERIOD = 5 * 60 * 1000L
+    private const val DEFAULT_TIMEOUT_MINUTES = 5L
+
+    // Read per dispatch rather than held, so a change in the settings applies to
+    // the next time the app is left instead of the next time it is started.
+    private val timeout: Long
+        get() = (Preferences.get<String>("lock_timeout").toLongOrNull()
+            ?: DEFAULT_TIMEOUT_MINUTES) * 60 * 1000
 
     private var leftAt: Long? = null
 
@@ -101,12 +105,14 @@ object AppLock {
             // asks whether to show the lock.
             override fun onStart(owner: LifecycleOwner) {
                 leftAt?.let {
-                    if (System.currentTimeMillis() - it >= GRACE_PERIOD) isUnlocked = false
+                    if (System.currentTimeMillis() - it >= timeout) isUnlocked = false
                 }
 
                 leftAt = null
             }
 
+            // Timed from leaving rather than from the last unlock, so that time
+            // spent reading never eats into the window.
             override fun onStop(owner: LifecycleOwner) {
                 leftAt = System.currentTimeMillis()
             }

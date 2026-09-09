@@ -197,6 +197,12 @@
     <string name="settings_lock_pattern">圖形</string>
     <string name="settings_lock_pin" translatable="false">PIN</string>
     <string name="settings_lock_password">密碼</string>
+    <string name="settings_lock_timeout">自動鎖定時間</string>
+    <string name="settings_lock_timeout_immediately">立即</string>
+    <string name="settings_lock_timeout_1">1 分鐘</string>
+    <string name="settings_lock_timeout_5">5 分鐘</string>
+    <string name="settings_lock_timeout_15">15 分鐘</string>
+    <string name="settings_lock_timeout_30">30 分鐘</string>
     <string name="settings_lock_biometrics">生物辨識</string>
     <string name="settings_lock_fingerprint">指紋辨識</string>
     <string name="settings_lock_fingerprint_without_lock">只有在啟用其他鎖定方式後才能啟用指紋。</string>

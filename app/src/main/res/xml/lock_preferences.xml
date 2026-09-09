@@ -14,6 +14,14 @@
         app:title="@string/settings_lock_password"
         app:key="lock_password"/>
 
+    <ListPreference
+        app:key="lock_timeout"
+        app:title="@string/settings_lock_timeout"
+        app:entries="@array/lock_timeout_text"
+        app:entryValues="@array/lock_timeout"
+        app:defaultValue="5"
+        app:useSimpleSummaryProvider="true"/>
+
     <PreferenceCategory
         app:title="@string/settings_lock_biometrics">
 

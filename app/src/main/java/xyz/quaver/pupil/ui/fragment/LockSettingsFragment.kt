@@ -50,6 +50,8 @@ class LockSettingsFragment : PreferenceFragmentCompat() {
             else
                 ""
 
+        findPreference<Preference>("lock_timeout")?.isEnabled = lockManager.isNotEmpty()
+
         if (lockManager.isEmpty()) {
             (findPreference<Preference>("lock_fingerprint") as SwitchPreferenceCompat).isChecked = false
 
