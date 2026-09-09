@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 
 /**
@@ -72,6 +73,7 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onTagClick: (SearchQuery.Tag) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -162,7 +164,8 @@ fun GalleryList(
                             GalleryBlockCard(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
-                                onLongClick = { onShowDetail(galleryBlock.id) },
+                                onShowDetail = { onShowDetail(galleryBlock.id) },
+                                onTagClick = onTagClick,
                             )
                         }
                     }

@@ -79,6 +79,9 @@
     <string name="galleryblock_series">シリーズ: %1$s</string>
     <string name="galleryblock_type">タイプ: %1$s</string>
     <string name="galleryblock_language">言語: %1$s</string>
+    <string name="galleryblock_menu">その他の操作</string>
+    <string name="galleryblock_menu_artist">%1$s の作品をもっと見る</string>
+    <string name="galleryblock_menu_group">%1$s の作品をもっと見る</string>
 
     <!-- READER -->
     <string name="reader_loading">読込中</string>
@@ -230,6 +233,8 @@
     <string name="tag_remove_favorite">お気に入りのタグから削除</string>
     <string name="gallery_open">ビューアで開く</string>
     <string name="gallery_download">ダウンロード</string>
+    <string name="gallery_cancel_download">ダウンロードを中止</string>
+    <string name="gallery_remove_download">ダウンロードを削除</string>
     <string name="gallery_saved">保存済み</string>
     <string name="gallery_remove_download_title">ダウンロードを削除しますか？</string>
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>

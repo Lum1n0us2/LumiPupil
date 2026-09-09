@@ -23,12 +23,17 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import xyz.quaver.pupil.R
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -109,6 +114,36 @@ fun rememberSaveAction(galleryID: Int): () -> Unit {
                 DownloadService.download(context, galleryID, save = true)
             }
     }
+}
+
+/**
+ * Asks before [galleryID]'s files go: they are deleted the moment this is
+ * confirmed, and getting them back costs the network again.
+ */
+@Composable
+fun RemoveDownloadDialog(galleryID: Int, title: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gallery_remove_download_title)) },
+        text = { Text(stringResource(R.string.gallery_remove_download_message, title)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    DownloadService.unsave(context, galleryID)
+                    onDismiss()
+                }
+            ) {
+                Text(stringResource(R.string.gallery_remove_download_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

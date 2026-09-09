@@ -115,6 +115,9 @@
     <string name="galleryblock_language">Language: %1$s</string>
     <string name="galleryblock_pagecount" translatable="false">%dP</string>
     <string name="galleryblock_pagecount_progress" translatable="false">%1$d/%2$dP</string>
+    <string name="galleryblock_menu">More actions</string>
+    <string name="galleryblock_menu_artist">More by %1$s</string>
+    <string name="galleryblock_menu_group">More from %1$s</string>
 
     <!-- READER -->
 
@@ -296,6 +299,8 @@
     <string name="gallery_open">Open in the reader</string>
     <string name="gallery_download">Download</string>
     <string name="gallery_download_progress" translatable="false">%1$d / %2$d</string>
+    <string name="gallery_cancel_download">Cancel download</string>
+    <string name="gallery_remove_download">Remove download</string>
     <string name="gallery_saved">Saved</string>
     <string name="gallery_remove_download_title">Remove download?</string>
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>

@@ -49,7 +49,6 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -60,7 +59,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,7 +114,7 @@ fun GalleryDetailPage(
     onDismiss: () -> Unit,
     onOpen: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRelatedLongClick: (Int) -> Unit,
+    onShowRelatedDetail: (Int) -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
 
@@ -159,7 +157,7 @@ fun GalleryDetailPage(
                             gallery = galleryDetail,
                             onOpen = onOpen,
                             onTagClick = onTagClick,
-                            onRelatedLongClick = onRelatedLongClick,
+                            onShowRelatedDetail = onShowRelatedDetail,
                         )
                     },
                     onFailure = {
@@ -180,7 +178,7 @@ private fun GalleryDetail(
     gallery: Gallery,
     onOpen: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRelatedLongClick: (Int) -> Unit,
+    onShowRelatedDetail: (Int) -> Unit,
 ) {
     val related by produceState(emptyList<GalleryBlock>(), gallery.related) {
         value = withContext(Dispatchers.IO) {
@@ -241,7 +239,8 @@ private fun GalleryDetail(
                 GalleryBlockCard(
                     galleryBlock = block,
                     onClick = { onOpen(block.id) },
-                    onLongClick = { onRelatedLongClick(block.id) },
+                    onShowDetail = { onShowRelatedDetail(block.id) },
+                    onTagClick = onTagClick,
                 )
             }
         }
@@ -336,28 +335,11 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
         }
     }
 
-    // The files go the moment this is confirmed, and getting them back costs the
-    // network again.
     if (confirmRemove)
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.gallery_remove_download_title)) },
-            text = { Text(stringResource(R.string.gallery_remove_download_message, title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        DownloadService.unsave(context, galleryID)
-                        confirmRemove = false
-                    }
-                ) {
-                    Text(stringResource(R.string.gallery_remove_download_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+        RemoveDownloadDialog(
+            galleryID = galleryID,
+            title = title,
+            onDismiss = { confirmRemove = false },
         )
 }
 
