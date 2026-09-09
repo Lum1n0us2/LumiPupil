@@ -73,6 +73,7 @@
     <string name="search_show_histories">Tampilkan riwayat</string>
     <string name="search_show_tags">Tampilkan tag favorit</string>
     <string name="search_favorite_artists">Artis Favorit</string>
+    <string name="search_read_later">Baca Nanti</string>
 
     <string name="gallery_details">Rincian</string>
     <string name="gallery_thumbnails">Thumbnail</string>
@@ -255,6 +256,8 @@
     <string name="tag_unban">Buka blokir %1$s</string>
     <string name="gallery_open">Buka di pembaca</string>
     <string name="gallery_download">Unduh</string>
+    <string name="gallery_read_later">Baca nanti</string>
+    <string name="gallery_unmark_read_later">Hapus dari baca nanti</string>
     <string name="gallery_cancel_download">Batalkan unduhan</string>
     <string name="gallery_remove_download">Hapus unduhan</string>
     <string name="gallery_saved">Tersimpan</string>

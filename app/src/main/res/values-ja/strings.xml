@@ -65,6 +65,7 @@
     <string name="search_show_histories">履歴を見る</string>
     <string name="search_show_tags">お気に入りのタグを見る</string>
     <string name="search_favorite_artists">お気に入りの作家</string>
+    <string name="search_read_later">あとで読む</string>
 
     <string name="gallery_details">作品情報</string>
     <string name="gallery_thumbnails">サムネイル</string>
@@ -235,6 +236,8 @@
     <string name="tag_unban">%1$s のブロックを解除</string>
     <string name="gallery_open">ビューアで開く</string>
     <string name="gallery_download">ダウンロード</string>
+    <string name="gallery_read_later">あとで読む</string>
+    <string name="gallery_unmark_read_later">あとで読むから削除</string>
     <string name="gallery_cancel_download">ダウンロードを中止</string>
     <string name="gallery_remove_download">ダウンロードを削除</string>
     <string name="gallery_saved">保存済み</string>
