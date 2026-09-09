@@ -193,9 +193,14 @@ jobs:
             "Return markdown bullet points for each language, with no version header. Commit log:" \
             "$LOG")
 
+          # Opus rather than Haiku: Haiku kept inverting the Korean and Japanese
+          # — it wrote that the app unlocks when backgrounded — and no wording
+          # reliably stops a semantic inversion. Thinking is on by default on
+          # this model and is drawn from max_tokens, hence the raised ceiling;
+          # the notes themselves are about a thousand tokens.
           REQ=$(jq -n --arg p "$PROMPT" '{
-            model: "claude-haiku-4-5",
-            max_tokens: 16000,
+            model: "claude-opus-5",
+            max_tokens: 32000,
             output_config: { format: { type: "json_schema", schema: {
               type: "object",
               properties: { en: {type:"string"}, ko: {type:"string"}, ja: {type:"string"} },
