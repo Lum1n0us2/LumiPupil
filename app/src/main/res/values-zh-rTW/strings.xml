@@ -208,8 +208,9 @@
 
     <!-- SETTINGS/DEFAULT QUERY DIALOG -->
 
-    <string name="default_query_dialog_title">設定預設查詢</string>
-    <string name="default_query_dialog_language">語言: </string>
+    <string name="default_query_moved_summary">已移至搜尋畫面</string>
+    <string name="default_query_moved_message">點一下搜尋列將其展開，然後在卡片底部的列中選擇語言或開啟篩選條件。</string>
+    <string name="default_query_moved_screenshot_description">搜尋卡片底部的語言與篩選按鈕</string>
     <string name="default_query_dialog_filter_BL">過濾 BL</string>
     <string name="default_query_dialog_filter_guro">過濾 Guro</string>
     <string name="default_query_dialog_filter_loli">合法18+模式</string>
