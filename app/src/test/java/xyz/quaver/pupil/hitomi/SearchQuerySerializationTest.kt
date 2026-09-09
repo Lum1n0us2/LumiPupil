@@ -22,6 +22,7 @@ class SearchQuerySerializationTest {
                             SearchQuery.FavoriteArtists,
                         ),
                     ),
+                    SearchQuery.ReadLater,
                     SearchQuery.Not(SearchQuery.Tag("female", "loli")),
                 ),
             ),
@@ -32,13 +33,14 @@ class SearchQuerySerializationTest {
     fun `writes the names a stored query is read back by`() {
         assertEquals(
             """{"type":"or","queries":[{"type":"tag","tag":"a"},{"type":"not",""" +
-                """"query":{"type":"favoriteArtists"}},{"type":"and","queries":""" +
-                """[{"type":"tag","tag":"b"}]}]}""",
+                """"query":{"type":"favoriteArtists"}},{"type":"readLater"},""" +
+                """{"type":"and","queries":[{"type":"tag","tag":"b"}]}]}""",
             Json.encodeToString<SearchQuery>(
                 SearchQuery.Or(
                     listOf(
                         SearchQuery.Tag(tag = "a"),
                         SearchQuery.Not(SearchQuery.FavoriteArtists),
+                        SearchQuery.ReadLater,
                         SearchQuery.And(listOf(SearchQuery.Tag(tag = "b"))),
                     ),
                 ),

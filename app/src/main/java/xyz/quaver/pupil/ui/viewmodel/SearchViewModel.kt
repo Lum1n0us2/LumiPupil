@@ -99,6 +99,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         return ids
     }
 
+    override fun invalidateQueryCache() {
+        cachedIDs = null
+    }
+
     fun onDefaultQueryChange() {
         goToFirstPage()
     }

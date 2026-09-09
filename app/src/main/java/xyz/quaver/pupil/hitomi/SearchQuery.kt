@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import xyz.quaver.pupil.favoriteTags
+import xyz.quaver.pupil.readLater
 
 val validNamespace = listOf(
     "female",
@@ -89,6 +90,16 @@ sealed interface SearchQuery {
     @Serializable
     @SerialName("favoriteArtists")
     data object FavoriteArtists : SearchQuery
+
+    /**
+     * Every gallery put aside to read later, newest first.
+     *
+     * Resolved when the query runs, so a gallery marked while a search is built
+     * around this is in the next set of results.
+     */
+    @Serializable
+    @SerialName("readLater")
+    data object ReadLater : SearchQuery
 }
 
 private val favoriteArtistNamespaces = setOf("artist", "group")
@@ -101,12 +112,31 @@ private fun favoriteArtistTags(): List<SearchQuery.Tag> =
 private suspend fun HitomiClient.allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
-private fun SearchQuery.containsOr(): Boolean = when (this) {
-    is SearchQuery.Tag -> false
+/**
+ * Whether the result comes back in no order at all: a union takes the order of
+ * whichever branch reached an ID first, which is an artifact of the request
+ * rather than anything to show a reader.
+ *
+ * [SearchQuery.ReadLater] is not such a case. Its order is the order the
+ * galleries were put aside in, which is worth keeping -- and keeping it also
+ * spares a query built only from local state the whole index it would be
+ * ranked against.
+ */
+private fun SearchQuery.needsRanking(): Boolean = when (this) {
+    is SearchQuery.Tag, is SearchQuery.ReadLater -> false
     is SearchQuery.FavoriteArtists -> true
     is SearchQuery.Or -> true
-    is SearchQuery.And -> queries.any { it.containsOr() }
-    is SearchQuery.Not -> query.containsOr()
+    is SearchQuery.And -> queries.any { it.needsRanking() }
+    is SearchQuery.Not -> query.needsRanking()
+}
+
+/** Whether [readLater] decides part of the result, so a change to it changes the list. */
+fun SearchQuery.usesReadLater(): Boolean = when (this) {
+    is SearchQuery.ReadLater -> true
+    is SearchQuery.Tag, is SearchQuery.FavoriteArtists -> false
+    is SearchQuery.And -> queries.any { it.usesReadLater() }
+    is SearchQuery.Or -> queries.any { it.usesReadLater() }
+    is SearchQuery.Not -> query.usesReadLater()
 }
 
 suspend fun HitomiClient.evaluate(query: SearchQuery, sortMode: SortMode): IntArray {
@@ -117,7 +147,7 @@ suspend fun HitomiClient.evaluate(query: SearchQuery, sortMode: SortMode): IntAr
 
         sortMode == SortMode.RANDOM -> ids.also { it.shuffle() }
 
-        !query.containsOr() -> ids
+        !query.needsRanking() -> ids
 
         else -> ids.rankedBy(allGalleryIDs(sortMode))
     }
@@ -134,6 +164,8 @@ private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: Sort
                     if (artists.isEmpty()) IntArray(0)
                     else evaluateNode(SearchQuery.Or(artists), sortMode)
                 }
+
+            is SearchQuery.ReadLater -> readLater.items.asReversed().toIntArray()
 
             is SearchQuery.And -> {
                 val (negative, positive) = query.queries.partition { it is SearchQuery.Not }

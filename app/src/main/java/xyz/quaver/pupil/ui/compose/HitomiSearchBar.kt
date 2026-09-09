@@ -60,6 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Face
@@ -139,6 +140,7 @@ object TagColors {
     val Female = Color(0xFFD81B60)
     val Male = Color(0xFF1976D2)
     val Favorite = Color(0xFFFF9800)
+    val ReadLater = Color(0xFF00897B)
 }
 
 /** Hitomi's language names to the flag that stands in for the Translate icon. */
@@ -324,6 +326,30 @@ fun FavoriteArtistsChip(
     )
 }
 
+/** Chip standing for [SearchQuery.ReadLater]. */
+@Composable
+fun ReadLaterChip(
+    onClick: (() -> Unit)? = null,
+    rightIcon: @Composable (String, String) -> Unit = { _, _ -> Spacer(Modifier.width(16.dp)) },
+) {
+    TagChip(
+        tag = stringResource(R.string.search_read_later),
+        containerColor = TagColors.ReadLater,
+        enabled = onClick != null,
+        onClick = { onClick?.invoke() },
+        leftIcon = { _, _ ->
+            Icon(
+                imageVector = Icons.Default.Bookmark,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+        },
+        rightIcon = rightIcon,
+    )
+}
+
 /**
  * Namespace-coloured chip: male is blue, female is pink, a favourited tag is
  * orange, everything else takes the surface colour.
@@ -333,6 +359,7 @@ fun FavoriteArtistsChip(
 fun TagChip(
     tag: String,
     isFavorite: Boolean = false,
+    containerColor: Color? = null,
     enabled: Boolean = true,
     onClick: (String) -> Unit = { },
     onLongClick: (() -> Unit)? = null,
@@ -344,7 +371,7 @@ fun TagChip(
         if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
     }
 
-    val surfaceColor = if (isFavorite) TagColors.Favorite else when (area) {
+    val surfaceColor = containerColor ?: if (isFavorite) TagColors.Favorite else when (area) {
         "male" -> TagColors.Male
         "female" -> TagColors.Female
         else -> MaterialTheme.colorScheme.surfaceVariant
@@ -438,6 +465,8 @@ fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
         is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
 
         is SearchQuery.FavoriteArtists -> FavoriteArtistsChip()
+
+        is SearchQuery.ReadLater -> ReadLaterChip()
 
         is SearchQuery.And -> Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -32,11 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.usesReadLater
+import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import kotlin.math.ceil
@@ -81,8 +85,27 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
 
     private var loadJob: Job? = null
 
+    init {
+        // Read later is the one term a query answers out of local state, and the
+        // card menu changes it from inside the results: a gallery unmarked there
+        // has to leave the list it was unmarked from.
+        viewModelScope.launch {
+            snapshotFlow { readLater.items }
+                .drop(1)
+                .collect {
+                    if (query?.usesReadLater() != true) return@collect
+
+                    invalidateQueryCache()
+                    load()
+                }
+        }
+    }
+
     /** IDs to page through, in display order. Called on [Dispatchers.IO]. */
     protected abstract suspend fun galleryIDs(): IntArray
+
+    /** Drops whatever a subclass kept from the last run of the active query. */
+    protected open fun invalidateQueryCache() = Unit
 
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
