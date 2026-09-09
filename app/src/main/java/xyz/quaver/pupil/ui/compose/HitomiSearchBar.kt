@@ -516,6 +516,7 @@ fun HitomiSearchBar(
                     QueryEditor(
                         controller = controller,
                         onOpenGallery = onOpenGallery,
+                        onSubmit = { onStateChange(HitomiSearchBarState.NORMAL) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
