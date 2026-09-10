@@ -103,6 +103,17 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     /** Replaces every entry, for the settings screen rebuilding them from the folders. */
     fun replaceDownloadFolders(folders: Map<Int, String>) = update { folders }
 
+    /**
+     * Reorders the downloads by when each folder was last modified, oldest first.
+     * Queries every folder, so keep it off the main thread.
+     */
+    fun restoreDownloadOrder() = update { folders ->
+        folders.entries
+            .map { it to downloadFolder.getChild(it.value).lastModified() }
+            .sortedBy { (_, lastModified) -> lastModified }
+            .associate { (entry, _) -> entry.key to entry.value }
+    }
+
     /** A gallery being saved, as opposed to one merely being cached for the reader. */
     @Synchronized
     fun isDownloading(galleryID: Int): Boolean =

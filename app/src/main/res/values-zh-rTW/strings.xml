@@ -137,6 +137,8 @@
     <string name="settings_clear_cache">清除快取</string>
     <string name="settings_clear_cache_alert_message">快取清除後會影響影像載入速度，確定嗎？</string>
     <string name="settings_recover_downloads">重建下載資料庫</string>
+    <string name="settings_restore_download_order">還原下載順序</string>
+    <string name="settings_restore_download_order_summary">依各下載資料夾的最後修改時間排序下載項目</string>
     <string name="settings_clear_history">清除歷史記錄</string>
     <string name="settings_clear_history_alert_message">你想清除歷史記錄嗎？</string>
     <string name="settings_clear_history_summary">有 %1$d 條歷史記錄</string>
