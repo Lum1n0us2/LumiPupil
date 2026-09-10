@@ -97,6 +97,9 @@
     <string name="reader_fab_retry">重試</string>
     <string name="reader_fab_auto">眨眼捲動</string>
     <string name="reader_fab_auto_cancel">眨眼停止捲動</string>
+    <string name="reader_fab_timer">計時翻頁</string>
+    <string name="reader_fab_timer_cancel">停止計時翻頁</string>
+    <string name="reader_timer_interval">每頁秒數</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
