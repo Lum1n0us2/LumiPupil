@@ -41,12 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
+import xyz.quaver.pupil.ui.viewmodel.FavoritesViewModel
+import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
+import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,19 +68,6 @@ fun PupilApp(
     // navigation bar the way the dialog it replaced did.
     val searchViewModel: SearchViewModel = viewModel()
     val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf<Int>() }
-
-    val onTagClick: (SearchQuery.Tag) -> Unit = { tag ->
-        searchViewModel.onQueryChange(tag)
-        detailStack.clear()
-        // A tag can be picked from history or downloads too, where the query it
-        // sets would land on a screen nobody is looking at.
-        if (currentRoute != Destination.Home.route)
-            navController.navigate(Destination.Home.route) {
-                popUpTo(Destination.Home.route) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -129,7 +120,6 @@ fun PupilApp(
                     SearchScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
-                        onTagClick = onTagClick,
                         viewModel = searchViewModel,
                     )
                 }
@@ -138,7 +128,6 @@ fun PupilApp(
                     HistoryScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
-                        onTagClick = onTagClick,
                     )
                 }
 
@@ -146,7 +135,6 @@ fun PupilApp(
                     FavoritesScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
-                        onTagClick = onTagClick,
                     )
                 }
 
@@ -154,7 +142,6 @@ fun PupilApp(
                     DownloadsScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
-                        onTagClick = onTagClick,
                     )
                 }
             }
@@ -163,17 +150,42 @@ fun PupilApp(
         // Keyed, so a detail opened from a detail starts at its own top instead
         // of inheriting the scroll position of the one underneath it.
         detailStack.lastOrNull()?.let { galleryID ->
+            val listViewModel = listViewModelFor(currentRoute, backStackEntry, searchViewModel)
+
             key(galleryID) {
                 GalleryDetailPage(
                     galleryID = galleryID,
                     onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
                     onOpen = onGalleryClick,
-                    onTagClick = onTagClick,
+                    onTagClick = { tag ->
+                        listViewModel.onQueryChange(tag)
+                        detailStack.clear()
+                    },
                     onShowRelatedDetail = { detailStack.add(it) },
                 )
             }
         }
     }
+}
+
+/**
+ * The list under the detail overlay, so a tag picked there searches the
+ * destination it was picked from rather than sending the reader home.
+ *
+ * Looked up on the destination's own entry, and only while a detail is open, so
+ * a list is still not built until its tab is visited.
+ */
+@Composable
+private fun listViewModelFor(
+    route: String?,
+    entry: NavBackStackEntry?,
+    searchViewModel: SearchViewModel,
+): GalleryListViewModel = when {
+    entry == null -> searchViewModel
+    route == Destination.History.route -> viewModel<HistoryViewModel>(entry)
+    route == Destination.Favorites.route -> viewModel<FavoritesViewModel>(entry)
+    route == Destination.Downloads.route -> viewModel<DownloadsViewModel>(entry)
+    else -> searchViewModel
 }
 
 private val detailStackSaver = listSaver<SnapshotStateList<Int>, Int>(

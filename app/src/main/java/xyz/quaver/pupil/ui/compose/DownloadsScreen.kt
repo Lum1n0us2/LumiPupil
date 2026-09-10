@@ -21,7 +21,6 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 
 /** Galleries with a download folder, most recently downloaded first. */
@@ -30,7 +29,6 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onTagClick: (SearchQuery.Tag) -> Unit = {},
     viewModel: DownloadsViewModel = viewModel(),
 ) {
     GalleryList(
@@ -38,6 +36,5 @@ fun DownloadsScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onTagClick = onTagClick,
     )
 }
