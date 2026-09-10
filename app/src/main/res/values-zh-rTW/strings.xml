@@ -104,6 +104,7 @@
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
     <string name="reader_notification_complete">下載完成</string>
+    <string name="volume_page_turn_notice">音量鍵可以翻頁，可在設定中關閉。</string>
 
     <string name="camera_denied">權限遭到拒絕，眨眼捲動無法運作。</string>
     <string name="no_camera">這臺裝置沒有前置攝像頭。</string>
@@ -285,7 +286,7 @@
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_remove_history">從歷史記錄移除</string>
-    <string name="gallery_close">關閉</string>
+    <string name="close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>
     <string name="artist_cg">畫師CG</string>
@@ -307,4 +308,6 @@
     <string name="settings_multipage_order_rtl">由右至左</string>
     <string name="settings_multipage_cover_title">封面單獨顯示</string>
     <string name="settings_multipage_cover_summary">封面之後的頁面依照印刷順序成對顯示</string>
+    <string name="settings_volume_page_turn_title">使用音量鍵翻頁</string>
+    <string name="settings_volume_page_turn_summary">音量增加為上一頁，音量減少為下一頁</string>
 </resources>

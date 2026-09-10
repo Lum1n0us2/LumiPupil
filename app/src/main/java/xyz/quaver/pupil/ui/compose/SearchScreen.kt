@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.drop
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 import xyz.quaver.pupil.util.DefaultQuery
@@ -59,7 +58,6 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onTagClick: (SearchQuery.Tag) -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
     // Kick off the first page once, rather than on every recomposition.
@@ -78,7 +76,6 @@ fun SearchScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onTagClick = onTagClick,
     ) {
         SortModeMenu(
             sortMode = viewModel.sortMode,

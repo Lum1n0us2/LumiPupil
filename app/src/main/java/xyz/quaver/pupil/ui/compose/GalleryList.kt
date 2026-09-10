@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 
 /**
@@ -75,7 +74,6 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onTagClick: (SearchQuery.Tag) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -153,11 +151,22 @@ fun GalleryList(
         },
         actions = actions,
     ) {
+        // Turning while a page is still loading would race the fetch.
+        val canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading
+        val canTurnNext = viewModel.nextPageAvailable && !viewModel.loading
+
+        // The keys stay the list's while it is on screen, whether or not this
+        // page is one it can leave: a volume key that turns nothing is better
+        // than one that jumps the volume mid-list.
+        VolumePageTurnHandler { delta ->
+            if (if (delta < 0) canTurnPrev else canTurnNext)
+                viewModel.goToPage(viewModel.currentPage + delta)
+        }
+
         PageTurnBox(
             currentPage = viewModel.currentPage,
-            // Turning while a page is still loading would race the fetch.
-            canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading,
-            canTurnNext = viewModel.nextPageAvailable && !viewModel.loading,
+            canTurnPrev = canTurnPrev,
+            canTurnNext = canTurnNext,
             onPageTurn = viewModel::goToPage,
             modifier = modifier.fillMaxSize(),
         ) {
@@ -200,7 +209,7 @@ fun GalleryList(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
                                 onShowDetail = { onShowDetail(galleryBlock.id) },
-                                onTagClick = onTagClick,
+                                onTagClick = viewModel::onQueryChange,
                                 onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
                                     { remove(galleryBlock.id) }
                                 },

@@ -120,6 +120,10 @@ fun GalleryDetailPage(
 ) {
     BackHandler(onBack = onDismiss)
 
+    // Nothing to page through here, and the list underneath is not the reader's
+    // to turn while it is covered.
+    VolumePageTurnHandler(null)
+
     val gallery by produceState<Result<Gallery>?>(null, galleryID) {
         value = withContext(Dispatchers.IO) {
             runCatching { hitomiClient.getGallery(galleryID) }
@@ -139,7 +143,7 @@ fun GalleryDetailPage(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.gallery_close),
+                    contentDescription = stringResource(R.string.close),
                 )
             }
         },
