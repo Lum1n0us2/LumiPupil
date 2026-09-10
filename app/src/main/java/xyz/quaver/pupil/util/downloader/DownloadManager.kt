@@ -21,8 +21,8 @@ package xyz.quaver.pupil.util.downloader
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -59,32 +59,49 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         }
 
     private var prevDownloadFolder: FileX? = null
-    private var downloadFolderMapInstance: SnapshotStateMap<Int, String>? = null
+    private var downloadFolderMapInstance: MutableState<Map<Int, String>>? = null
 
-    // Snapshot state, so a screen listing the downloads follows them being
-    // added and removed from the reader and the settings screen.
-    val downloadFolderMap: MutableMap<Int, String>
-        @Synchronized
-        get() {
-            if (prevDownloadFolder != downloadFolder) {
-                prevDownloadFolder = downloadFolder
-                downloadFolderMapInstance = run {
-                    val file = downloadFolder.getChild(".download")
-                    val data = if (file.exists())
-                        kotlin.runCatching {
-                            file.readText()?.let{ Json.decodeFromString<Map<Int, String>>(it) }
-                        }.onFailure { file.delete() }.getOrNull()
-                    else
-                        null
-                    if (data == null) file.createNewFile()
+    // An ordered map in snapshot state, rather than a SnapshotStateMap: a screen
+    // listing the downloads has to follow them being added and removed from the
+    // reader and the settings screen, and has to list them in the order they
+    // were downloaded, which a hash map does not keep.
+    val downloadFolderMap: Map<Int, String>
+        get() = downloadFolderMapState().value
 
-                    mutableStateMapOf<Int, String>().apply { data?.let { putAll(it) } }
-                }
+    @Synchronized
+    private fun downloadFolderMapState(): MutableState<Map<Int, String>> {
+        if (prevDownloadFolder != downloadFolder) {
+            prevDownloadFolder = downloadFolder
+            downloadFolderMapInstance = run {
+                val file = downloadFolder.getChild(".download")
+                val data = if (file.exists())
+                    kotlin.runCatching {
+                        file.readText()?.let{ Json.decodeFromString<Map<Int, String>>(it) }
+                    }.onFailure { file.delete() }.getOrNull()
+                else
+                    null
+                if (data == null) file.createNewFile()
+
+                mutableStateOf(data.orEmpty())
             }
-
-            return downloadFolderMapInstance ?: mutableStateMapOf()
         }
 
+        return downloadFolderMapInstance!!
+    }
+
+    /** Rewrites `.download`, whose key order is the order things were downloaded. */
+    @Synchronized
+    private fun update(transform: (Map<Int, String>) -> Map<Int, String>) {
+        val state = downloadFolderMapState()
+
+        state.value = transform(state.value)
+
+        downloadFolder.getChild(".download").let { if (!it.exists()) it.createNewFile() }
+        downloadFolder.getChild(".download").writeText(Json.encodeToString(state.value))
+    }
+
+    /** Replaces every entry, for the settings screen rebuilding them from the folders. */
+    fun replaceDownloadFolders(folders: Map<Int, String>) = update { folders }
 
     /** A gallery being saved, as opposed to one merely being cached for the reader. */
     @Synchronized
@@ -108,10 +125,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
         val folder = downloadFolder.getChild(name)
 
-        downloadFolderMap[galleryID] = name
-
-        downloadFolder.getChild(".download").let { if (!it.exists()) it.createNewFile() }
-        downloadFolder.getChild(".download").writeText(Json.encodeToString(downloadFolderMap))
+        update { it + (galleryID to name) }
 
         if (folder.exists()) return@withContext
         folder.mkdir()
@@ -122,10 +136,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         downloadFolderMap[galleryID]?.let {
             kotlin.runCatching {
                 downloadFolder.getChild(it).deleteRecursively()
-                downloadFolderMap.remove(galleryID)
-
-                downloadFolder.getChild(".download").let { if (!it.exists()) it.createNewFile() }
-                downloadFolder.getChild(".download").writeText(Json.encodeToString(downloadFolderMap))
+                update { map -> map - galleryID }
             }
         }
     }

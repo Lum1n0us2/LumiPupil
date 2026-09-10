@@ -360,15 +360,20 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!volumePageTurnEnabled)
+            return super.onKeyDown(keyCode, event)
+
         //currentPage is 1-based
         return when(keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread-1, 0)
+                showVolumePageTurnNotice(binding.root)
 
                 true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 (binding.recyclerview.layoutManager as LinearLayoutManager?)?.scrollToPositionWithOffset(currentSpread+1, 0)
+                showVolumePageTurnNotice(binding.root)
 
                 true
             }

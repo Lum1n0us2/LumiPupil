@@ -75,6 +75,12 @@
             app:defaultValue="true"
             app:dependency="multipage"/>
 
+        <SwitchPreferenceCompat
+            app:key="volume_page_turn"
+            app:title="@string/settings_volume_page_turn_title"
+            app:summary="@string/settings_volume_page_turn_summary"
+            app:defaultValue="true"/>
+
     </PreferenceCategory>
 
     <PreferenceCategory

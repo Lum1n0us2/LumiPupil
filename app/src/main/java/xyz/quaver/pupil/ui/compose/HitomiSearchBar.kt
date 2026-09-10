@@ -112,6 +112,7 @@ import androidx.compose.ui.focus.focusRequester
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.searchHistory
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.translations
@@ -122,6 +123,7 @@ enum class HitomiSearchBarState {
     SEARCH,
 
     FILTERS,
+    HISTORY,
 }
 
 private val iconMap: Map<String, ImageVector> = mapOf(
@@ -217,12 +219,14 @@ fun TagChipIcon(area: String, tag: String = "") {
 
 /**
  * [TagChip] that paints itself as a favourite and toggles it from a trailing
- * star, and offers the tag to [TagBanMenu] on a long press.
+ * star, and offers the tag to [TagBanMenu] on a long press. Drop the star with
+ * [showFavoriteToggle] where the chip is only there to be picked.
  */
 @Composable
 fun FavoritableTagChip(
     tag: String,
     enabled: Boolean = true,
+    showFavoriteToggle: Boolean = true,
     onClick: (String) -> Unit = { },
     content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
 ) {
@@ -240,7 +244,7 @@ fun FavoritableTagChip(
             onLongClick = { banMenuExpanded = true },
             content = content,
             rightIcon = { _, _ ->
-                Icon(
+                if (showFavoriteToggle) Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
                     contentDescription = stringResource(
                         if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
@@ -250,6 +254,7 @@ fun FavoritableTagChip(
                         .size(20.dp)
                         .clickable { favoriteTags.toggle(parsed) },
                 )
+                else Spacer(Modifier.width(16.dp))
             },
         )
 
@@ -545,12 +550,22 @@ fun HitomiSearchBar(
         }
 
         // Collapsing commits whatever the editor currently holds.
-        if (state == HitomiSearchBarState.NORMAL) onQueryChange(controller.root.toSearchQuery())
+        if (state == HitomiSearchBarState.NORMAL) {
+            val committed = controller.root.toSearchQuery()
+
+            // Entering composition commits the query already showing, which
+            // is not a search anyone just ran.
+            if (committed != null && committed != query) searchHistory.add(committed)
+
+            onQueryChange(committed)
+        }
     }
 
     BackHandler(isFocused || query != null) {
         when (state) {
-            HitomiSearchBarState.FILTERS -> onStateChange(HitomiSearchBarState.SEARCH)
+            HitomiSearchBarState.FILTERS,
+            HitomiSearchBarState.HISTORY -> onStateChange(HitomiSearchBarState.SEARCH)
+
             HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
             HitomiSearchBarState.NORMAL -> onQueryChange(null)
         }
@@ -598,7 +613,7 @@ fun HitomiSearchBar(
                     when (state) {
                         HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
                         HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
-                        HitomiSearchBarState.FILTERS -> Unit
+                        HitomiSearchBarState.FILTERS, HitomiSearchBarState.HISTORY -> Unit
                     }
                 },
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
@@ -619,6 +634,9 @@ fun HitomiSearchBar(
                     HorizontalDivider()
 
                     SearchCardFooter(
+                        onHistoryClick = {
+                            onStateChange(HitomiSearchBarState.HISTORY)
+                        },
                         onFiltersClick = {
                             onStateChange(HitomiSearchBarState.FILTERS)
                         },
@@ -629,6 +647,15 @@ fun HitomiSearchBar(
 
                 HitomiSearchBarState.FILTERS -> SearchFilterEditor(
                     onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                HitomiSearchBarState.HISTORY -> SearchHistoryList(
+                    onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
+                    onPick = { picked ->
+                        controller.replaceWith(picked)
+                        onStateChange(HitomiSearchBarState.SEARCH)
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
