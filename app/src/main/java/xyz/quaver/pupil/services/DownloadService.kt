@@ -283,8 +283,6 @@ class DownloadService : Service() {
             return
         }
 
-        histories.add(galleryID)
-
         // Brings over anything cached before the gallery became a download, and
         // answers which images are in the folder this job writes to.
         val present = cache.reconcile()
