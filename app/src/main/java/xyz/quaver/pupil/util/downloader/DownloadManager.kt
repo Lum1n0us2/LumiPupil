@@ -23,6 +23,7 @@ import android.content.ContextWrapper
 import android.util.Log
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -82,7 +83,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
                     null
                 if (data == null) file.createNewFile()
 
-                mutableStateOf(data.orEmpty())
+                mutableStateOf(data.orEmpty(), referentialEqualityPolicy())
             }
         }
 
@@ -93,11 +94,12 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     @Synchronized
     private fun update(transform: (Map<Int, String>) -> Map<Int, String>) {
         val state = downloadFolderMapState()
+        val folders = transform(state.value)
 
-        state.value = transform(state.value)
+        state.value = folders
 
         downloadFolder.getChild(".download").let { if (!it.exists()) it.createNewFile() }
-        downloadFolder.getChild(".download").writeText(Json.encodeToString(state.value))
+        downloadFolder.getChild(".download").writeText(Json.encodeToString(folders))
     }
 
     /** Replaces every entry, for the settings screen rebuilding them from the folders. */
