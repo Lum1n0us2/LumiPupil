@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import xyz.quaver.pupil.favorites
-import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.FavoritesViewModel
 
 /** Galleries from [favorites], most recently favourited first. */
@@ -31,7 +30,6 @@ fun FavoritesScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onTagClick: (SearchQuery.Tag) -> Unit = {},
     viewModel: FavoritesViewModel = viewModel(),
 ) {
     GalleryList(
@@ -39,6 +37,5 @@ fun FavoritesScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onTagClick = onTagClick,
     )
 }
