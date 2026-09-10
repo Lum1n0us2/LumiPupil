@@ -66,7 +66,8 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
  * The gallery list every top level destination is built from: a floating search
  * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
  *
- * [actions] fills the collapsed search bar's trailing row.
+ * [actions] fills the collapsed search bar's trailing row. [onRemoveFromHistory]
+ * is only for the history list, the one list a card can be dropped from.
  */
 @Composable
 fun GalleryList(
@@ -75,6 +76,7 @@ fun GalleryList(
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     onTagClick: (SearchQuery.Tag) -> Unit = {},
+    onRemoveFromHistory: ((Int) -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -210,6 +212,9 @@ fun GalleryList(
                                 onClick = { onGalleryClick(galleryBlock.id) },
                                 onShowDetail = { onShowDetail(galleryBlock.id) },
                                 onTagClick = onTagClick,
+                                onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                    { remove(galleryBlock.id) }
+                                },
                             )
                         }
                     }

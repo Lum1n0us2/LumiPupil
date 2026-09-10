@@ -97,6 +97,9 @@
     <string name="reader_fab_retry">重試</string>
     <string name="reader_fab_auto">眨眼捲動</string>
     <string name="reader_fab_auto_cancel">眨眼停止捲動</string>
+    <string name="reader_fab_timer">計時翻頁</string>
+    <string name="reader_fab_timer_cancel">停止計時翻頁</string>
+    <string name="reader_timer_interval">每頁秒數</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
@@ -277,6 +280,7 @@
     <string name="gallery_remove_download_title">要移除下載嗎？</string>
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
+    <string name="gallery_remove_history">從歷史記錄移除</string>
     <string name="close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>

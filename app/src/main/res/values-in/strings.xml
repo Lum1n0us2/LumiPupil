@@ -100,6 +100,9 @@
     <string name="reader_fab_retry">Coba lagi</string>
     <string name="reader_fab_auto">Gulir dengan kedipan mata</string>
     <string name="reader_fab_auto_cancel">Berhenti gulir dengan kedipan mata</string>
+    <string name="reader_fab_timer">Balik halaman dengan pengatur waktu</string>
+    <string name="reader_fab_timer_cancel">Berhenti balik halaman dengan pengatur waktu</string>
+    <string name="reader_timer_interval">Detik per halaman</string>
     <string name="reader_fab_download">Unduhan latar belakang</string>
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
@@ -273,6 +276,7 @@
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
+    <string name="gallery_remove_history">Hapus dari riwayat</string>
     <string name="close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>

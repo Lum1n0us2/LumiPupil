@@ -159,6 +159,9 @@
     <string name="search_favorite_artists">즐겨찾기 작가</string>
     <string name="search_read_later">나중에 읽기</string>
     <string name="reader_fab_auto_cancel">눈 깜빡임 감지 중지</string>
+    <string name="reader_fab_timer">타이머로 페이지 넘기기</string>
+    <string name="reader_fab_timer_cancel">타이머로 페이지 넘기기 중지</string>
+    <string name="reader_timer_interval">페이지당 시간(초)</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>
     <string name="no_camera">이 장치에는 전면 카메라가 없습니다</string>
     <string name="error">오류</string>
@@ -206,6 +209,7 @@
     <string name="gallery_remove_download_title">다운로드를 삭제할까요?</string>
     <string name="gallery_remove_download_message">%1$s이(가) 이 기기에서 삭제됩니다. 기록에는 그대로 남아 있고, 언제든지 다시 다운로드할 수 있습니다.</string>
     <string name="gallery_remove_download_confirm">삭제</string>
+    <string name="gallery_remove_history">기록에서 삭제</string>
     <string name="close">닫기</string>
     <string name="doujinshi">동인지</string>
     <string name="manga">만화</string>

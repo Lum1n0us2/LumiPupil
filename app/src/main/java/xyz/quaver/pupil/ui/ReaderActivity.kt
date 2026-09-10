@@ -42,6 +42,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -52,6 +55,7 @@ import com.google.mlkit.vision.face.Face
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.R
@@ -72,6 +76,9 @@ import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
 import xyz.quaver.pupil.util.startCamera
+
+private const val MAX_PAGE_TURN_INTERVAL = 60
+private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 
 class ReaderActivity : BaseActivity() {
 
@@ -135,6 +142,8 @@ class ReaderActivity : BaseActivity() {
         LEFT,
         RIGHT
     }
+
+    private var pageTurnTimer: Job? = null
 
     private var cameraEnabled = false
     private var eyeType: Eye? = null
@@ -529,6 +538,14 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
+        with(binding.timerFab) {
+            setImageResource(R.drawable.timer_white)
+            setOnClickListener {
+                binding.fab.close(true)
+                togglePageTurnTimer()
+            }
+        }
+
         with(binding.fullscreenFab) {
             setImageResource(R.drawable.ic_fullscreen)
             setOnClickListener {
@@ -538,6 +555,85 @@ class ReaderActivity : BaseActivity() {
                 binding.fab.close(true)
             }
         }
+    }
+
+    private fun togglePageTurnTimer() {
+        if (pageTurnTimer != null) {
+            stopPageTurnTimer()
+            return
+        }
+
+        val dialogBinding = NumberpickerDialogBinding.inflate(layoutInflater, binding.root, false)
+
+        dialogBinding.title.setText(R.string.reader_timer_interval)
+
+        with(dialogBinding.numberPicker) {
+            minValue = 1
+            maxValue = MAX_PAGE_TURN_INTERVAL
+            value = Preferences["reader_timer_interval", DEFAULT_PAGE_TURN_INTERVAL]
+        }
+
+        val dialog = AlertDialog.Builder(this).setView(dialogBinding.root).create()
+
+        dialogBinding.okButton.setOnClickListener {
+            val interval = dialogBinding.numberPicker.value
+            Preferences["reader_timer_interval"] = interval
+
+            startPageTurnTimer(interval)
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun startPageTurnTimer(interval: Int) {
+        with(binding.timerFab) {
+            setImageResource(R.drawable.timer_off_white)
+            labelText = getString(R.string.reader_fab_timer_cancel)
+        }
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        pageTurnTimer = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(interval * 1000L)
+
+                    val layoutManager =
+                        binding.recyclerview.layoutManager as? LinearLayoutManager ?: continue
+
+                    if (binding.recyclerview.adapter?.itemCount == 0) continue
+
+                    if (!binding.recyclerview.canTurnFurther(layoutManager)) {
+                        stopPageTurnTimer()
+                        return@repeatOnLifecycle
+                    }
+
+                    layoutManager.scrollToPositionWithOffset(currentSpread + 1, 0)
+                }
+            }
+        }
+    }
+
+    // The last spread never becomes the first visible one while scrolling
+    // vertically, so how far the list can still travel is what says the gallery
+    // is over.
+    private fun RecyclerView.canTurnFurther(layoutManager: LinearLayoutManager) =
+        if (layoutManager.orientation == LinearLayoutManager.VERTICAL)
+            canScrollVertically(1)
+        else
+            canScrollHorizontally(if (layoutManager.reverseLayout) -1 else 1)
+
+    private fun stopPageTurnTimer() {
+        pageTurnTimer?.cancel()
+        pageTurnTimer = null
+
+        with(binding.timerFab) {
+            setImageResource(R.drawable.timer_white)
+            labelText = getString(R.string.reader_fab_timer)
+        }
+
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun fullscreen(isFullscreen: Boolean) {
