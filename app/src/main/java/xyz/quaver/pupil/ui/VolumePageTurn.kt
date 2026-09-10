@@ -42,13 +42,20 @@ fun Activity.showVolumePageTurnNotice(anchor: View) {
 
     Preferences[VOLUME_PAGE_TURN_NOTICE] = true
 
-    Snackbar
-        .make(anchor, R.string.volume_page_turn_notice, Snackbar.LENGTH_LONG)
+    val notice = Snackbar
+        .make(anchor, R.string.volume_page_turn_notice, Snackbar.LENGTH_INDEFINITE)
         .setAction(R.string.settings_title) {
             startActivity(
                 Intent(this, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_HIGHLIGHT_PREFERENCE, VOLUME_PAGE_TURN)
             )
         }
-        .show()
+
+    // Said once per install and never again, so it waits to be read instead of
+    // timing out. A tap anywhere on it puts it away -- the reader's
+    // CoordinatorLayout also gives it a swipe, which the Compose screen's
+    // content view cannot.
+    notice.view.setOnClickListener { notice.dismiss() }
+
+    notice.show()
 }
