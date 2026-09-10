@@ -345,6 +345,7 @@ private fun TagSuggestionList(
                 suggestions.forEach { suggestion ->
                     FavoritableTagChip(
                         tag = suggestion.toString(),
+                        showFavoriteToggle = false,
                         onClick = { onPick(suggestion) },
                     )
                 }

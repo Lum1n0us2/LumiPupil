@@ -219,12 +219,14 @@ fun TagChipIcon(area: String, tag: String = "") {
 
 /**
  * [TagChip] that paints itself as a favourite and toggles it from a trailing
- * star, and offers the tag to [TagBanMenu] on a long press.
+ * star, and offers the tag to [TagBanMenu] on a long press. Drop the star with
+ * [showFavoriteToggle] where the chip is only there to be picked.
  */
 @Composable
 fun FavoritableTagChip(
     tag: String,
     enabled: Boolean = true,
+    showFavoriteToggle: Boolean = true,
     onClick: (String) -> Unit = { },
     content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
 ) {
@@ -242,7 +244,7 @@ fun FavoritableTagChip(
             onLongClick = { banMenuExpanded = true },
             content = content,
             rightIcon = { _, _ ->
-                Icon(
+                if (showFavoriteToggle) Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
                     contentDescription = stringResource(
                         if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
@@ -252,6 +254,7 @@ fun FavoritableTagChip(
                         .size(20.dp)
                         .clickable { favoriteTags.toggle(parsed) },
                 )
+                else Spacer(Modifier.width(16.dp))
             },
         )
 
