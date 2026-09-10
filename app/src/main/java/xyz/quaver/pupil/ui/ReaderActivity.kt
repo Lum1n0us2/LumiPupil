@@ -374,7 +374,10 @@ class ReaderActivity : BaseActivity() {
         Snackbar
             .make(binding.root, R.string.reader_volume_page_turn_notice, Snackbar.LENGTH_LONG)
             .setAction(R.string.settings_title) {
-                startActivity(Intent(this, SettingsActivity::class.java))
+                startActivity(
+                    Intent(this, SettingsActivity::class.java)
+                        .putExtra(SettingsActivity.EXTRA_HIGHLIGHT_PREFERENCE, "volume_page_turn")
+                )
             }
             .show()
     }
