@@ -17,6 +17,10 @@ jobs:
       # git. Has NO Node, so the JS actions (checkout, cache, upload-artifact)
       # are unavailable and each step below does its own work in shell.
       image: ghcr.io/cirruslabs/android-sdk:36
+      volumes:
+        - pupil-gradle:/gradle-home
+    env:
+      GRADLE_USER_HOME: /gradle-home
     steps:
       - name: Checkout (manual — image has no Node for JS actions)
         env:
