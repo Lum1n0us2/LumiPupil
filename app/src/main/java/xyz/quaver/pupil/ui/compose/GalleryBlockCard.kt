@@ -219,16 +219,16 @@ fun GalleryBlockCard(
                 } else {
                     // Favourites first, then female / male / everything else.
                     val tags = remember(galleryBlock.id) {
-                        galleryBlock.relatedTags.sortedBy { tag ->
-                            val parsed = Tag.parseNamespaced(tag)
-
-                            when {
-                                favoriteTags.contains(parsed) -> -1
-                                parsed.area == "female" -> 0
-                                parsed.area == "male" -> 1
-                                else -> 2
+                        galleryBlock.relatedTags
+                            .map { Tag.parseNamespaced(it) }
+                            .sortedBy { tag ->
+                                when {
+                                    favoriteTags.contains(tag) -> -1
+                                    tag.area == "female" -> 0
+                                    tag.area == "male" -> 1
+                                    else -> 2
+                                }
                             }
-                        }
                     }
 
                     var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
@@ -242,8 +242,8 @@ fun GalleryBlockCard(
 
                         shown.forEach { tag ->
                             FavoritableTagChip(
-                                tag = tag,
-                                onClick = { onClick() },
+                                tag = tag.toString(),
+                                onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
                                 content = { _, label ->
                                     Text((translations[label] ?: label).wordCapitalize())
                                 },
