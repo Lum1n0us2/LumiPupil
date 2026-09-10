@@ -344,20 +344,39 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!Preferences["volume_page_turn", true])
+            return super.onKeyDown(keyCode, event)
+
         //currentPage is 1-based
         return when(keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread-1, 0)
+                showVolumePageTurnNotice()
 
                 true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 (binding.recyclerview.layoutManager as LinearLayoutManager?)?.scrollToPositionWithOffset(currentSpread+1, 0)
+                showVolumePageTurnNotice()
 
                 true
             }
             else -> super.onKeyDown(keyCode, event)
         }
+    }
+
+    private fun showVolumePageTurnNotice() {
+        if (Preferences["volume_page_turn_notice", false])
+            return
+
+        Preferences["volume_page_turn_notice"] = true
+
+        Snackbar
+            .make(binding.root, R.string.reader_volume_page_turn_notice, Snackbar.LENGTH_LONG)
+            .setAction(R.string.settings_title) {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+            .show()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
