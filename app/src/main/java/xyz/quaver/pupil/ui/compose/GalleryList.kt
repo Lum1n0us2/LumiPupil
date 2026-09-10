@@ -65,8 +65,9 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
  * The gallery list every top level destination is built from: a floating search
  * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
  *
- * [actions] fills the collapsed search bar's trailing row. [onRemoveFromHistory]
- * is only for the history list, the one list a card can be dropped from.
+ * [actions] lead the collapsed search bar's trailing row, ahead of the jump to
+ * page action every list has. [onRemoveFromHistory] is only for the history
+ * list, the one list a card can be dropped from.
  */
 @Composable
 fun GalleryList(
@@ -149,7 +150,15 @@ fun GalleryList(
             searchBarState = HitomiSearchBarState.NORMAL
             onShowDetail(galleryID)
         },
-        actions = actions,
+        actions = {
+            actions()
+
+            JumpToPageMenu(
+                currentPage = viewModel.currentPage,
+                maxPage = viewModel.maxPage,
+                onPageChange = viewModel::goToPage,
+            )
+        },
     ) {
         // Turning while a page is still loading would race the fetch.
         val canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading
