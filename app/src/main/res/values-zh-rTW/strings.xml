@@ -262,6 +262,11 @@
     <string name="search_filters_title">搜尋篩選</string>
     <string name="search_filters_back">返回查詢</string>
     <string name="search_filters_action_count">搜尋篩選，已套用 %d 個</string>
+    <string name="search_history_title">最近搜尋</string>
+    <string name="search_history_back">返回查詢</string>
+    <string name="search_history_empty">您搜尋過的內容會顯示在這裡。</string>
+    <string name="search_history_remove">從最近搜尋中移除</string>
+    <string name="search_history_clear">清除所有最近搜尋</string>
     <string name="search_required_tags_title">必要標籤</string>
     <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
     <string name="search_required_tags_remove">移除必要標籤</string>
