@@ -28,6 +28,21 @@ jobs:
       # this tag does NOT cap which SDK you can build against.
       image: ghcr.io/cirruslabs/android-sdk:36
     steps:
+      # A dispatch runs the copy of this file that lives on the ref it was
+      # dispatched from, so this guard cannot stop a release started from
+      # another branch — that run never reads this line. What it does is refuse
+      # the case where the dispatch reaches a branch that has the guard, and
+      # state where releases are cut from.
+      - name: Release from dev only
+        run: |
+          set -euo pipefail
+          REF="${{ github.ref }}"
+          if [ "$REF" != "refs/heads/dev" ]; then
+            echo "Releases are cut from dev; this run was dispatched from $REF."
+            echo "Re-run the workflow with dev selected as the branch."
+            exit 1
+          fi
+
       - name: Install tooling
         run: |
           apt-get update -qq
