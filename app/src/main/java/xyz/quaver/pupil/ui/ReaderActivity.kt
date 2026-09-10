@@ -63,6 +63,7 @@ import xyz.quaver.pupil.adapters.ReaderAdapter
 import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
@@ -328,6 +329,12 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
 
         Downloads.priority = 0
+
+        // Every resume, not just the first: coming back to this gallery from
+        // another one is the read that history is meant to be ordered by. The
+        // guard below is about not re-commanding a fetch, which is a different
+        // question.
+        histories.add(galleryID)
 
         if (Downloads.state(galleryID) == null)
             DownloadService.download(this, galleryID, true)
