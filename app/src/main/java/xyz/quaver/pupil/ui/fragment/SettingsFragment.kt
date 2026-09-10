@@ -18,14 +18,21 @@
 
 package xyz.quaver.pupil.ui.fragment
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.*
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.animation.doOnEnd
+import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import androidx.preference.*
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.gms.oss.licenses.OssLicensesMenuActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +179,41 @@ class SettingsFragment :
         Preferences.registerOnSharedPreferenceChangeListener(this)
 
         initPreferences()
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        arguments?.getString(SettingsActivity.EXTRA_HIGHLIGHT_PREFERENCE)?.let(::highlightPreference)
+    }
+
+    private fun highlightPreference(key: String) {
+        val preference = findPreference<Preference>(key) ?: return
+        val position = (listView.adapter as? PreferenceGroup.PreferencePositionCallback)
+            ?.getPreferenceAdapterPosition(preference) ?: return
+
+        if (position == RecyclerView.NO_POSITION) return
+
+        // scrollToPosition always lays out again, so the row is guaranteed to
+        // have a holder by the time the pre-draw runs, whether or not the list
+        // actually had to move.
+        listView.scrollToPosition(position)
+        listView.doOnPreDraw {
+            listView.findViewHolderForAdapterPosition(position)?.itemView?.let(::flashRow)
+        }
+    }
+
+    private fun flashRow(row: View) {
+        val background = row.background
+        val highlight = ColorDrawable(ContextCompat.getColor(row.context, R.color.colorAccent))
+
+        row.background = highlight
+
+        ValueAnimator.ofInt(0, 96, 0, 96, 0).apply {
+            duration = 1200
+            addUpdateListener { highlight.alpha = it.animatedValue as Int }
+            doOnEnd { row.background = background }
+        }.start()
     }
 
     override fun onDestroy() {
