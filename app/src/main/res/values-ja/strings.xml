@@ -141,6 +141,8 @@
     <string name="settings_clear_cache">キャッシュを削除</string>
     <string name="settings_clear_cache_alert_message">キャッシュを削除すると画像の読込に時間がかかります。実行しますか？</string>
     <string name="settings_recover_downloads">ダウンロードデータベースを再構築</string>
+    <string name="settings_restore_download_order">ダウンロード順を復元</string>
+    <string name="settings_restore_download_order_summary">各ダウンロードフォルダの最終更新日時の順に並べ替えます</string>
     <string name="settings_clear_history">履歴を削除</string>
     <string name="settings_clear_history_alert_message">履歴を削除しますか？</string>
     <string name="settings_clear_history_summary">履歴数: %1$d</string>
