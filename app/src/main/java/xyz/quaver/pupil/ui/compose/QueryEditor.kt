@@ -349,6 +349,14 @@ private fun TagSuggestionList(
                         tag = suggestion.toString(),
                         showFavoriteToggle = false,
                         onClick = { onPick(suggestion) },
+                        content = { area, tagPart ->
+                            val label = tagLabel(area, tagPart)
+
+                            Text(
+                                if (label.equals(tagPart, ignoreCase = true)) label
+                                else "$label ($tagPart)"
+                            )
+                        },
                     )
                 }
             }
@@ -706,7 +714,8 @@ fun EditableTagChip(
                         TagChipIcon(namespace.orEmpty(), tag)
                         Text(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            text = tag.ifBlank { stringResource(R.string.search_bar_edit_tag) },
+                            text = if (tag.isBlank()) stringResource(R.string.search_bar_edit_tag)
+                            else tagLabel(namespace.orEmpty(), tag),
                         )
                         rightIcon()
                     }

@@ -19,16 +19,19 @@
 package xyz.quaver.pupil.util
 
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.network.pupilClient
 import java.util.Locale
 
-var translations: Map<String, String> = run {
+var translations: Map<String, String> by mutableStateOf(run {
     updateTranslations()
     emptyMap()
-}
+})
     private set
 
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
