@@ -184,6 +184,9 @@ class ReaderActivity : BaseActivity() {
 
         onBackPressedDispatcher.addCallback(this) {
             if (isScroll && !isFullscreen) {
+                if (!DownloadManager.getInstance(this@ReaderActivity).isDownloading(galleryID))
+                    DownloadService.cancel(this@ReaderActivity, galleryID)
+
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
                 return@addCallback
@@ -354,9 +357,6 @@ class ReaderActivity : BaseActivity() {
         super.onDestroy()
 
         update = false
-
-        if (!DownloadManager.getInstance(this).isDownloading(galleryID))
-            DownloadService.cancel(this, galleryID)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
