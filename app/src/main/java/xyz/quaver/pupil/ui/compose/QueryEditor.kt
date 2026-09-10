@@ -294,6 +294,7 @@ private fun TagSuggestionList(
     tag: String,
     onPickFavoriteArtists: (() -> Unit)? = null,
     onPickReadLater: (() -> Unit)? = null,
+    suggestFavorites: Boolean = true,
     onPick: (SearchQuery.Tag) -> Unit,
 ) {
     val showPresets = namespace == null && tag.isBlank()
@@ -318,10 +319,11 @@ private fun TagSuggestionList(
         }
     }
 
-    val suggestions = if (showPresets)
-        favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
-    else
-        suggestionList
+    val suggestions = when {
+        !showPresets -> suggestionList
+        suggestFavorites -> favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
+        else -> emptyList()
+    }
 
     when (suggestions) {
         null -> LoadingRow()
@@ -493,6 +495,7 @@ fun TagInputField(
     onCommitFavoriteArtists: (() -> Unit)? = null,
     onCommitReadLater: (() -> Unit)? = null,
     onSubmitEmpty: (() -> Unit)? = null,
+    suggestFavorites: Boolean = true,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
@@ -615,6 +618,7 @@ fun TagInputField(
                     onPickReadLater = onCommitReadLater?.let { commitReadLater ->
                         { commitReadLater(); reset() }
                     },
+                    suggestFavorites = suggestFavorites,
                     onPick = { commit(it.namespace, it.tag) },
                 )
             }
