@@ -49,12 +49,21 @@ jobs:
           apt-get install -y -qq jq curl >/dev/null
 
       - name: Checkout (manual — image has no Node for JS actions)
+        env:
+          CI_SSH_KEY: ${{ secrets.CI_SSH_KEY }}
         run: |
           set -euo pipefail
-          HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
+          if [ -z "${CI_SSH_KEY:-}" ]; then
+            echo "CI_SSH_KEY is unset; the release fetches over SSH and cannot continue without it."
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s' "$CI_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' 'codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB' > ~/.ssh/known_hosts
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git init -q
-          git remote add origin "https://${HOST}/${{ github.repository }}.git"
+          git remote add origin "git@codeberg.org:${{ github.repository }}.git"
           git fetch --tags --prune origin          # full history + tags
           git checkout --detach "${{ github.sha }}"
 
@@ -325,19 +334,25 @@ jobs:
       - name: Update download link in README on master
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          CI_SSH_KEY: ${{ secrets.CI_SSH_KEY }}
         run: |
           set -euo pipefail
           apt-get update -qq
-          apt-get install -y -qq git ca-certificates >/dev/null
+          apt-get install -y -qq git ca-certificates openssh-client >/dev/null
 
           TAG="${{ github.event.release.tag_name }}"
           V="${TAG#v}"
           REPO="${{ github.repository }}"
           HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
 
+          install -d -m 700 ~/.ssh
+          printf '%s' "$CI_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' 'codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB' > ~/.ssh/known_hosts
+
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git init -q
-          git remote add origin "https://${HOST}/${REPO}.git"
+          git remote add origin "git@codeberg.org:${REPO}.git"
           git fetch --no-tags --depth 1 origin master
           git checkout -B master FETCH_HEAD
 
