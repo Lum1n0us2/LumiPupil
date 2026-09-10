@@ -320,6 +320,7 @@
     <string name="gallery_remove_download_title">Remove download?</string>
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
+    <string name="gallery_remove_history">Remove from history</string>
     <string name="gallery_close">Close</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
