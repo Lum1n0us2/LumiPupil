@@ -135,6 +135,7 @@
     <string name="reader_fab_download_cancel">Cancel background download</string>
     <string name="reader_notification_text">Downloading&#8230;</string>
     <string name="reader_notification_complete">Download complete</string>
+    <string name="volume_page_turn_notice">Volume keys turn pages. You can turn this off in settings.</string>
 
     <string name="camera_denied">Eye blink detection cannot be used without a permission</string>
     <string name="no_camera">There is no front facing camera in this device</string>
@@ -174,6 +175,8 @@
     <string name="settings_multipage_order_rtl">Right to left</string>
     <string name="settings_multipage_cover_title">Show cover alone</string>
     <string name="settings_multipage_cover_summary">Pages after the cover pair up as they are printed</string>
+    <string name="settings_volume_page_turn_title">Turn pages with volume keys</string>
+    <string name="settings_volume_page_turn_summary">Volume up goes back, volume down goes forward</string>
 
     <!-- SETTINGS/STORAGE -->
 
@@ -302,6 +305,11 @@
     <string name="search_filters_title">Search filters</string>
     <string name="search_filters_back">Back to the query</string>
     <string name="search_filters_action_count">Search filters, %d active</string>
+    <string name="search_history_title">Recent searches</string>
+    <string name="search_history_back">Back to the query</string>
+    <string name="search_history_empty">Searches you run show up here.</string>
+    <string name="search_history_remove">Remove from recent searches</string>
+    <string name="search_history_clear">Clear recent searches</string>
     <string name="search_banned_tags_title">Banned tags</string>
     <string name="search_banned_tags_description">Galleries carrying any one of these tags are hidden from every search.</string>
     <string name="search_banned_tags_remove">Unban tag</string>
@@ -324,7 +332,7 @@
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
     <string name="gallery_remove_history">Remove from history</string>
-    <string name="gallery_close">Close</string>
+    <string name="close">Close</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
     <string name="artist_cg">Artist CG</string>
