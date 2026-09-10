@@ -104,6 +104,7 @@
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
     <string name="reader_notification_complete">Unduhan selesai</string>
+    <string name="reader_volume_page_turn_notice">Tombol volume membalik halaman. Anda dapat mematikannya di pengaturan.</string>
 
     <string name="camera_denied">Deteksi kedipan mata tidak bisa berfungsi tanpa izin kamera</string>
     <string name="no_camera">Tidak terdeteksi kamera depan di perangkat ini</string>
@@ -294,4 +295,6 @@
     <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
     <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
     <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
+    <string name="settings_volume_page_turn_title">Balik halaman dengan tombol volume</string>
+    <string name="settings_volume_page_turn_summary">Volume atas untuk mundur, volume bawah untuk maju</string>
 </resources>
