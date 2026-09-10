@@ -259,6 +259,11 @@
     <string name="search_filters_title">Filter pencarian</string>
     <string name="search_filters_back">Kembali ke kueri</string>
     <string name="search_filters_action_count">Filter pencarian, %d aktif</string>
+    <string name="search_history_title">Pencarian terakhir</string>
+    <string name="search_history_back">Kembali ke kueri</string>
+    <string name="search_history_empty">Pencarian yang Anda jalankan muncul di sini.</string>
+    <string name="search_history_remove">Hapus dari pencarian terakhir</string>
+    <string name="search_history_clear">Hapus semua pencarian terakhir</string>
     <string name="search_required_tags_title">Tag yang diwajibkan</string>
     <string name="search_required_tags_description">Hanya galeri yang memuat seluruh tag ini yang ditampilkan.</string>
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
