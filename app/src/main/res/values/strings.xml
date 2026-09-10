@@ -132,7 +132,7 @@
     <string name="reader_fab_download_cancel">Cancel background download</string>
     <string name="reader_notification_text">Downloading&#8230;</string>
     <string name="reader_notification_complete">Download complete</string>
-    <string name="reader_volume_page_turn_notice">Volume keys turn pages. You can turn this off in settings.</string>
+    <string name="volume_page_turn_notice">Volume keys turn pages. You can turn this off in settings.</string>
 
     <string name="camera_denied">Eye blink detection cannot be used without a permission</string>
     <string name="no_camera">There is no front facing camera in this device</string>

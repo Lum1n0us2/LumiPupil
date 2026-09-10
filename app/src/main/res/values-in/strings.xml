@@ -104,7 +104,7 @@
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
     <string name="reader_notification_complete">Unduhan selesai</string>
-    <string name="reader_volume_page_turn_notice">Tombol volume membalik halaman. Anda dapat mematikannya di pengaturan.</string>
+    <string name="volume_page_turn_notice">Tombol volume membalik halaman. Anda dapat mematikannya di pengaturan.</string>
 
     <string name="camera_denied">Deteksi kedipan mata tidak bisa berfungsi tanpa izin kamera</string>
     <string name="no_camera">Tidak terdeteksi kamera depan di perangkat ini</string>

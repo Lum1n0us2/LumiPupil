@@ -95,7 +95,7 @@
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>
     <string name="reader_notification_text">ダウンロード中…</string>
     <string name="reader_notification_complete">ダウンロード完了</string>
-    <string name="reader_volume_page_turn_notice">音量キーでページをめくれます。設定でオフにできます。</string>
+    <string name="volume_page_turn_notice">音量キーでページをめくれます。設定でオフにできます。</string>
 
     <string name="camera_denied">カメラ権限が拒否されているため、まばたき検知使用できません</string>
     <string name="no_camera">この機器には前面カメラが装着されていません</string>

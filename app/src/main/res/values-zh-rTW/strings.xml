@@ -101,7 +101,7 @@
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
     <string name="reader_notification_complete">下載完成</string>
-    <string name="reader_volume_page_turn_notice">音量鍵可以翻頁，可在設定中關閉。</string>
+    <string name="volume_page_turn_notice">音量鍵可以翻頁，可在設定中關閉。</string>
 
     <string name="camera_denied">權限遭到拒絕，眨眼捲動無法運作。</string>
     <string name="no_camera">這臺裝置沒有前置攝像頭。</string>
