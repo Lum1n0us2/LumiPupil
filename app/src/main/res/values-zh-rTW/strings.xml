@@ -279,6 +279,7 @@
     <string name="gallery_remove_download_title">要移除下載嗎？</string>
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
+    <string name="gallery_remove_history">從歷史記錄移除</string>
     <string name="gallery_close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>

@@ -22,6 +22,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -524,30 +526,36 @@ private fun Gallery.contentTags(): List<Tag> = tags
         }
     }
 
+private const val THUMBNAIL_COLUMNS = 3
+private const val THUMBNAILS_PER_PAGE = THUMBNAIL_COLUMNS * 3
+private const val THUMBNAIL_ASPECT_RATIO = 0.7f
+private val thumbnailSpacing = 8.dp
+
 @Composable
 private fun ThumbnailPager(thumbnails: List<String>) {
-    val pagerState = rememberPagerState { thumbnails.size }
+    val pages = remember(thumbnails) { thumbnails.chunked(THUMBNAILS_PER_PAGE) }
+    val pagerState = rememberPagerState { pages.size }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp),
-            pageSpacing = 8.dp,
-        ) { page ->
-            RemoteImage(
-                url = thumbnails[page],
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cellWidth =
+                (maxWidth - thumbnailSpacing * (THUMBNAIL_COLUMNS - 1)) / THUMBNAIL_COLUMNS
+            val rowHeight = cellWidth / THUMBNAIL_ASPECT_RATIO
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.height(rowHeight * 3 + thumbnailSpacing * 2),
+                pageSpacing = thumbnailSpacing,
+            ) { page ->
+                ThumbnailGrid(pages[page], rowHeight)
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(thumbnails.size) { page ->
+            repeat(pages.size) { page ->
                 val selected = page == pagerState.currentPage
 
                 Box(
@@ -559,6 +567,31 @@ private fun ThumbnailPager(thumbnails: List<String>) {
                             else MaterialTheme.colorScheme.surfaceVariant
                         )
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailGrid(thumbnails: List<String>, rowHeight: Dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(thumbnailSpacing)) {
+        thumbnails.chunked(THUMBNAIL_COLUMNS).forEach { row ->
+            Row(
+                modifier = Modifier.height(rowHeight),
+                horizontalArrangement = Arrangement.spacedBy(thumbnailSpacing),
+            ) {
+                row.forEach { thumbnail ->
+                    RemoteImage(
+                        url = thumbnail,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp)),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+
+                repeat(THUMBNAIL_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

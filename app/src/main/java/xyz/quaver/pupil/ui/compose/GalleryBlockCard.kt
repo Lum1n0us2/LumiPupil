@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
@@ -98,7 +99,8 @@ internal fun rememberLanguageNames(): Map<String, String> {
  * and a footer holding the gallery ID, page count and favourite toggle.
  *
  * The overflow button beside the title opens [GalleryBlockMenu], which holds
- * everything the card offers to do with the gallery.
+ * everything the card offers to do with the gallery. [onRemoveFromHistory]
+ * adds the entry the history list alone can drop.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -107,6 +109,7 @@ fun GalleryBlockCard(
     onClick: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
+    onRemoveFromHistory: (() -> Unit)? = null,
 ) {
     val languageNames = rememberLanguageNames()
 
@@ -172,6 +175,7 @@ fun GalleryBlockCard(
                             onDismissRequest = { menuExpanded = false },
                             onShowDetail = onShowDetail,
                             onTagClick = onTagClick,
+                            onRemoveFromHistory = onRemoveFromHistory,
                         )
                     }
                 }
@@ -335,8 +339,8 @@ fun GalleryBlockCard(
 
 /**
  * What the card offers to do with its gallery: open its detail page, put it
- * aside to read later, save it or give it back, and search for whoever it is
- * credited to.
+ * aside to read later, save it or give it back, drop it from the history when
+ * that is where the card sits, and search for whoever it is credited to.
  */
 @Composable
 private fun GalleryBlockMenu(
@@ -346,6 +350,7 @@ private fun GalleryBlockMenu(
     onDismissRequest: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
+    onRemoveFromHistory: (() -> Unit)?,
 ) {
     val context = LocalContext.current
 
@@ -413,6 +418,18 @@ private fun GalleryBlockMenu(
                 },
             )
         }
+
+        if (onRemoveFromHistory != null)
+            MenuItem(
+                text = stringResource(R.string.gallery_remove_history),
+                icon = {
+                    Icon(Icons.Default.HistoryToggleOff, contentDescription = null)
+                },
+                onClick = {
+                    onDismissRequest()
+                    onRemoveFromHistory()
+                },
+            )
 
         if (galleryBlock.artists.isNotEmpty() || galleryBlock.groups.isNotEmpty())
             HorizontalDivider()

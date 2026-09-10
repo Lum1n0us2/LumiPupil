@@ -25,7 +25,10 @@ import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 
-/** Galleries from [histories], most recently opened first. */
+/**
+ * Galleries from [histories], most recently opened first, each card able to
+ * drop its own entry.
+ */
 @Composable
 fun HistoryScreen(
     modifier: Modifier = Modifier,
@@ -40,5 +43,6 @@ fun HistoryScreen(
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
         onTagClick = onTagClick,
+        onRemoveFromHistory = histories::remove,
     )
 }
