@@ -19,12 +19,32 @@ jobs:
       image: ghcr.io/cirruslabs/android-sdk:36
     steps:
       - name: Checkout (manual — image has no Node for JS actions)
+        env:
+          CI_SSH_KEY: ${{ secrets.CI_SSH_KEY }}
         run: |
           set -euo pipefail
-          HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git init -q
-          git remote add origin "https://${HOST}/${{ github.repository }}.git"
+          # Codeberg's anonymous HTTPS endpoint takes around 35s to advertise
+          # this repo's refs and its gateway cuts the request off at 30, so the
+          # fetch below fails more often than it succeeds. The same
+          # advertisement over SSH comes back in about three seconds. The key
+          # is a read-only deploy key; a pull request from a fork is given no
+          # secrets and stays on HTTPS.
+          if [ -n "${CI_SSH_KEY:-}" ] && command -v ssh >/dev/null 2>&1; then
+            echo "Fetching over SSH."
+            install -d -m 700 ~/.ssh
+            printf '%s' "$CI_SSH_KEY" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+            # Pinned, not scanned: a host key fetched at run time is one an
+            # attacker in the middle is free to supply.
+            printf '%s\n' 'codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB' > ~/.ssh/known_hosts
+            git remote add origin "git@codeberg.org:${{ github.repository }}.git"
+          else
+            echo "No SSH key or no ssh client — falling back to HTTPS."
+            HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
+            git remote add origin "https://${HOST}/${{ github.repository }}.git"
+          fi
           # refs/pull/* as well as branches: on a pull_request event GITHUB_SHA
           # is the merge ref, which a branches-only fetch does not reach.
           git fetch --no-tags --prune origin \
