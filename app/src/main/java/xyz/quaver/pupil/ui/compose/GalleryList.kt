@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 
 /**
@@ -75,7 +74,6 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onTagClick: (SearchQuery.Tag) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -211,7 +209,7 @@ fun GalleryList(
                                 galleryBlock = galleryBlock,
                                 onClick = { onGalleryClick(galleryBlock.id) },
                                 onShowDetail = { onShowDetail(galleryBlock.id) },
-                                onTagClick = onTagClick,
+                                onTagClick = viewModel::onQueryChange,
                                 onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
                                     { remove(galleryBlock.id) }
                                 },
