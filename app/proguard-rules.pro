@@ -45,3 +45,10 @@
 # androidx.startup before reaching any of our code. Room 2.7 adds the member to
 # its own rule; until the upgrade, it lives here.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Same shape as the Room rule above. firebase-components ships
+# "-keep class * implements ...ComponentRegistrar" with no member spec, so R8
+# from AGP 9 drops the no-arg constructor that ComponentDiscovery reflects on.
+# Every Firebase component then goes missing, and FirebaseCrashlytics
+# .getInstance() throws "component is not present" out of Application.onCreate.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
