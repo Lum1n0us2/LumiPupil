@@ -23,6 +23,7 @@ import android.view.MenuItem
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.Insets
+import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -34,6 +35,10 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.ui.fragment.SettingsFragment
 
 class SettingsActivity : BaseActivity() {
+
+    companion object {
+        const val EXTRA_HIGHLIGHT_PREFERENCE = "highlight_preference"
+    }
 
     private var systemBars = Insets.NONE
 
@@ -60,7 +65,11 @@ class SettingsActivity : BaseActivity() {
 
         supportFragmentManager
             .beginTransaction()
-            .replace(R.id.settings, SettingsFragment())
+            .replace(R.id.settings, SettingsFragment().apply {
+                arguments = intent.getStringExtra(EXTRA_HIGHLIGHT_PREFERENCE)?.let {
+                    bundleOf(EXTRA_HIGHLIGHT_PREFERENCE to it)
+                }
+            })
             .commit()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 

@@ -20,10 +20,14 @@ package xyz.quaver.pupil.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import xyz.quaver.pupil.ui.compose.LocalVolumePageTurn
 import xyz.quaver.pupil.ui.compose.PupilApp
 import xyz.quaver.pupil.ui.compose.PupilTheme
+import xyz.quaver.pupil.ui.compose.VolumePageTurnDispatcher
 import xyz.quaver.pupil.util.checkUpdate
 
 /**
@@ -40,25 +44,46 @@ import xyz.quaver.pupil.util.checkUpdate
  * that overrides the configuration `isSystemInDarkTheme()` reads.
  */
 class MainComposeActivity : BaseActivity() {
+
+    private val volumePageTurn = VolumePageTurnDispatcher()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         setContent {
             PupilTheme {
-                PupilApp(
-                    onGalleryClick = { galleryID ->
-                        startActivity(
-                            Intent(this, ReaderActivity::class.java)
-                                .putExtra("galleryID", galleryID)
-                        )
-                    },
-                    onSettingsClick = {
-                        startActivity(Intent(this, SettingsActivity::class.java))
-                    },
-                )
+                CompositionLocalProvider(LocalVolumePageTurn provides volumePageTurn) {
+                    PupilApp(
+                        onGalleryClick = { galleryID ->
+                            startActivity(
+                                Intent(this, ReaderActivity::class.java)
+                                    .putExtra("galleryID", galleryID)
+                            )
+                        },
+                        onSettingsClick = {
+                            startActivity(Intent(this, SettingsActivity::class.java))
+                        },
+                    )
+                }
             }
         }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!volumePageTurnEnabled) return super.onKeyDown(keyCode, event)
+
+        val delta = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> -1
+            KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            else -> return super.onKeyDown(keyCode, event)
+        }
+
+        if (!volumePageTurn.turn(delta)) return super.onKeyDown(keyCode, event)
+
+        showVolumePageTurnNotice(findViewById(android.R.id.content))
+
+        return true
     }
 
     override fun onResume() {

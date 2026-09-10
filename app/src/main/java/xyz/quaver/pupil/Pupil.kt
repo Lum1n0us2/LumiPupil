@@ -45,10 +45,10 @@ import kotlinx.serialization.builtins.serializer
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import xyz.quaver.io.FileX
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
-import java.io.File
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -83,10 +83,12 @@ val readLater = SetStore(
     fileName = "read_later.json",
     elementSerializer = Int.serializer(),
 )
+val searchHistory = SetStore(
+    fileName = "search_history.json",
+    elementSerializer = SearchQuery.serializer(),
+)
 val nightMode = NightModeStore(fileName = "night_mode")
 val searchState = SearchStateStore(fileName = "search_state.json")
-lateinit var searchHistory: SavedSet<String>
-    private set
 
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
@@ -287,12 +289,11 @@ class Pupil : Application() {
 
         AppLock.observeProcessLifecycle()
 
-        searchHistory = SavedSet(File(ContextCompat.getDataDir(this), "search_histories.json"), "")
-
         histories.init(this)
         favorites.init(this)
         favoriteTags.init(this)
         readLater.init(this)
+        searchHistory.init(this)
         nightMode.init(this)
         searchState.init(this)
 
