@@ -18,15 +18,17 @@
 
 package xyz.quaver.pupil.util
 
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import xyz.quaver.pupil.network.pupilClient
+import kotlinx.serialization.json.Json
+import xyz.quaver.pupil.Pupil
 import java.util.Locale
+
+private const val TRANSLATIONS_DIR = "tags"
 
 var translations: Map<String, String> by mutableStateOf(run {
     updateTranslations()
@@ -35,19 +37,18 @@ var translations: Map<String, String> by mutableStateOf(run {
     private set
 
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
-    translations = emptyMap()
     translations = kotlin.runCatching {
-        pupilClient.getTranslations(
+        loadTranslations(
             Preferences["tag_translation", ""]
-                .let { if (it.isEmpty()) Locale.getDefault().language else it }
+                .ifEmpty { Locale.getDefault().toLanguageTag().substringBefore('-') }
         )
     }.getOrElse { emptyMap() }
 }
 
-suspend fun getAvailableLanguages(): List<String> =
-    kotlin.runCatching {
-        pupilClient.getAvailableLanguages()
-    }.getOrElse {
-        Log.e("PUPILD", "FAILED TO GET LANGUAGES", it)
-        emptyList()
-    }
+private fun loadTranslations(language: String): Map<String, String> =
+    Pupil.instance.assets.open("$TRANSLATIONS_DIR/$language.json").bufferedReader().use {
+        Json.decodeFromString<Map<String, String>>(it.readText())
+    }.filterValues { it.isNotEmpty() }
+
+fun getAvailableLanguages(): List<String> =
+    listOf("en") + Pupil.instance.assets.list(TRANSLATIONS_DIR).orEmpty().map { it.substringBefore('.') }.sorted()
