@@ -99,6 +99,14 @@
             app:srcCompat="@drawable/eye_white" />
 
         <com.github.clans.fab.FloatingActionButton
+            android:id="@+id/timer_fab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:fab_label="@string/reader_fab_timer"
+            app:fab_size="mini"
+            app:srcCompat="@drawable/timer_white" />
+
+        <com.github.clans.fab.FloatingActionButton
             android:id="@+id/fullscreen_fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

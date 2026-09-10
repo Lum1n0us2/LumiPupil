@@ -91,6 +91,9 @@
     <string name="reader_fab_retry">再試行</string>
     <string name="reader_fab_auto">まばたき検知スクロール</string>
     <string name="reader_fab_auto_cancel">まばたき検知を中止</string>
+    <string name="reader_fab_timer">タイマーでページめくり</string>
+    <string name="reader_fab_timer_cancel">タイマーでのページめくりを中止</string>
+    <string name="reader_timer_interval">1ページあたりの秒数</string>
     <string name="reader_fab_download">バックグラウンドでダウンロード</string>
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>
     <string name="reader_notification_text">ダウンロード中…</string>
