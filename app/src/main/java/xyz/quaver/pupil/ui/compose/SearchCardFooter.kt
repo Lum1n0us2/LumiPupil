@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -68,6 +69,7 @@ fun rememberLanguageOptions(): List<Pair<String, String>> {
 
 @Composable
 fun SearchCardFooter(
+    onHistoryClick: () -> Unit,
     onFiltersClick: () -> Unit,
     onClearClick: () -> Unit,
     clearEnabled: Boolean,
@@ -82,6 +84,13 @@ fun SearchCardFooter(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LanguageSelector(Modifier.weight(1f))
+
+        IconButton(onClick = onHistoryClick) {
+            Icon(
+                imageVector = Icons.Default.History,
+                contentDescription = stringResource(R.string.search_history_title),
+            )
+        }
 
         IconButton(onClick = onClearClick, enabled = clearEnabled) {
             Icon(

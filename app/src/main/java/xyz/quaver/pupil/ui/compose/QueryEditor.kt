@@ -240,6 +240,13 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         root.query.value = null
     }
 
+    fun replaceWith(query: SearchQuery?) {
+        openOrGroup = null
+        orMode = false
+        notMode = false
+        root.query.value = query.toEditableState().query.value
+    }
+
     private fun and(term: EditableSearchQueryState) {
         val current = root.query.value
 
@@ -338,6 +345,7 @@ private fun TagSuggestionList(
                 suggestions.forEach { suggestion ->
                     FavoritableTagChip(
                         tag = suggestion.toString(),
+                        showFavoriteToggle = false,
                         onClick = { onPick(suggestion) },
                     )
                 }

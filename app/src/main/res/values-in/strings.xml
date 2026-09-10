@@ -107,6 +107,7 @@
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
     <string name="reader_notification_complete">Unduhan selesai</string>
+    <string name="volume_page_turn_notice">Tombol volume membalik halaman. Anda dapat mematikannya di pengaturan.</string>
 
     <string name="camera_denied">Deteksi kedipan mata tidak bisa berfungsi tanpa izin kamera</string>
     <string name="no_camera">Tidak terdeteksi kamera depan di perangkat ini</string>
@@ -258,6 +259,11 @@
     <string name="search_filters_title">Filter pencarian</string>
     <string name="search_filters_back">Kembali ke kueri</string>
     <string name="search_filters_action_count">Filter pencarian, %d aktif</string>
+    <string name="search_history_title">Pencarian terakhir</string>
+    <string name="search_history_back">Kembali ke kueri</string>
+    <string name="search_history_empty">Pencarian yang Anda jalankan muncul di sini.</string>
+    <string name="search_history_remove">Hapus dari pencarian terakhir</string>
+    <string name="search_history_clear">Hapus semua pencarian terakhir</string>
     <string name="search_required_tags_title">Tag yang diwajibkan</string>
     <string name="search_required_tags_description">Hanya galeri yang memuat seluruh tag ini yang ditampilkan.</string>
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
@@ -276,7 +282,7 @@
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_remove_history">Hapus dari riwayat</string>
-    <string name="gallery_close">Tutup</string>
+    <string name="close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
     <string name="artist_cg">CG Artis</string>
@@ -298,4 +304,6 @@
     <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
     <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
     <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
+    <string name="settings_volume_page_turn_title">Balik halaman dengan tombol volume</string>
+    <string name="settings_volume_page_turn_summary">Volume atas untuk mundur, volume bawah untuk maju</string>
 </resources>

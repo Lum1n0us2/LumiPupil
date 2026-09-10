@@ -32,13 +32,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import xyz.quaver.io.FileX
 import xyz.quaver.io.SAFileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readText
-import xyz.quaver.io.util.writeText
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.json
@@ -103,9 +100,7 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
 
                     val downloadManager = DownloadManager.getInstance(context)
 
-                    val downloadFolderMap = downloadManager.downloadFolderMap
-
-                    downloadFolderMap.clear()
+                    val downloadFolderMap = mutableMapOf<Int, String>()
 
                     downloadManager.downloadFolder.listFiles { file -> file.isDirectory }?.forEach { folder ->
                         val metadataFile = FileX(context, folder, ".metadata")
@@ -123,11 +118,7 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
                         downloadFolderMap[galleryID] = folder.name
                     }
 
-                    downloadManager.downloadFolderMap.putAll(downloadFolderMap)
-                    val downloads = FileX(context, downloadManager.downloadFolder, ".download")
-
-                    if (!downloads.exists()) downloads.createNewFile()
-                    downloads.writeText(Json.encodeToString(downloadFolderMap))
+                    downloadManager.replaceDownloadFolders(downloadFolderMap)
 
                     this.icon = null
                     Toast.makeText(context, android.R.string.ok, Toast.LENGTH_SHORT).show()
