@@ -273,7 +273,7 @@
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
-    <string name="gallery_close">Tutup</string>
+    <string name="close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>
     <string name="artist_cg">CG Artis</string>

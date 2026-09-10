@@ -20,10 +20,18 @@ package xyz.quaver.pupil.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.TextView
+import androidx.core.view.updatePaddingRelative
 import com.google.android.material.snackbar.Snackbar
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.util.Preferences
+import kotlin.math.roundToInt
 
 const val VOLUME_PAGE_TURN = "volume_page_turn"
 
@@ -51,11 +59,36 @@ fun Activity.showVolumePageTurnNotice(anchor: View) {
             )
         }
 
-    // Said once per install and never again, so it waits to be read instead of
-    // timing out. A tap anywhere on it puts it away -- the reader's
-    // CoordinatorLayout also gives it a swipe, which the Compose screen's
-    // content view cannot.
-    notice.view.setOnClickListener { notice.dismiss() }
+    notice.addDismissButton()
 
     notice.show()
+}
+
+/**
+ * Snackbars have room for one action, and this one spends it on the way to the
+ * setting. An indefinite notice still needs a way out, so the close button is
+ * added to the layout the action sits in.
+ */
+private fun Snackbar.addDismissButton() {
+    val layout = view as ViewGroup
+    val context = layout.context
+    val message = layout.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+    val size = (48 * context.resources.displayMetrics.density).roundToInt()
+
+    val dismiss = ImageButton(context).apply {
+        setImageResource(R.drawable.close)
+        imageTintList = ColorStateList.valueOf(message.currentTextColor)
+        background = null
+        contentDescription = context.getString(R.string.close)
+        setOnClickListener { this@addDismissButton.dismiss() }
+    }
+
+    layout.addView(
+        dismiss,
+        FrameLayout.LayoutParams(size, size, Gravity.END or Gravity.CENTER_VERTICAL),
+    )
+
+    // The content fills the whole bar, so the message and the action would run
+    // under the button without this.
+    layout.getChildAt(0).updatePaddingRelative(end = size)
 }

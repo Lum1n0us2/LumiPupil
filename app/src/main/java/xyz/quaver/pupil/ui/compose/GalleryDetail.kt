@@ -141,7 +141,7 @@ fun GalleryDetailPage(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.gallery_close),
+                    contentDescription = stringResource(R.string.close),
                 )
             }
         },
