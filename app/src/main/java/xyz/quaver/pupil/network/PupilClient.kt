@@ -28,14 +28,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import xyz.quaver.pupil.client
 import java.io.IOException
-import java.util.Locale
-
-private const val TAGS_TREE_URL = "https://codeberg.org/api/v1/repos/pupil/Pupil/git/trees/tags"
-private const val TAGS_RAW_URL = "https://codeberg.org/pupil/Pupil/raw/branch/tags/"
 
 /**
  * Everything the app fetches that is not a hitomi resource. URLs live here rather
@@ -53,23 +47,6 @@ class PupilClient(private val http: HttpClient) {
         }.also {
             if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
         }.bodyAsText()
-
-    suspend fun getTranslations(language: String): Map<String, String> =
-        Json.decodeFromString<Map<String, String>>(getText("$TAGS_RAW_URL$language.json"))
-            .filterValues { it.isNotEmpty() }
-
-    suspend fun getAvailableLanguages(): List<String> {
-        val languages = Locale.getISOLanguages()
-
-        val tree = Json.parseToJsonElement(getText(TAGS_TREE_URL))
-            .jsonObject["tree"]?.jsonArray.orEmpty()
-
-        return listOf("en") + tree.mapNotNull { entry ->
-            val name = entry.jsonObject["path"]?.jsonPrimitive?.content?.takeWhile { it != '.' }
-
-            languages.firstOrNull { it.equals(name, ignoreCase = true) }
-        }
-    }
 
     /** The release feed, whose URL is a string resource so forks can point elsewhere. */
     suspend fun getReleases(url: String): JsonArray =

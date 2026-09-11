@@ -191,6 +191,7 @@ private fun TagSection(
         TagInputField(
             onCommit = onAdd,
             modifier = Modifier.fillMaxWidth(),
+            suggestFavorites = false,
             autoFocus = false,
         )
     }

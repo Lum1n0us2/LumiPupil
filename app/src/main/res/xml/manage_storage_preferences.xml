@@ -29,6 +29,12 @@
         app:iconSpaceReserved="true"/>
 
     <Preference
+        app:key="restore_download_order"
+        app:title="@string/settings_restore_download_order"
+        app:summary="@string/settings_restore_download_order_summary"
+        app:iconSpaceReserved="true"/>
+
+    <Preference
         app:key="clear_history"
         app:title="@string/settings_clear_history"/>
 

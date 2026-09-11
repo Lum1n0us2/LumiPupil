@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.ui.fragment
 
+import android.content.Context
 import android.graphics.ColorFilter
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -89,15 +90,7 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
                     }.show()
                 }
                 "recover_downloads" -> {
-                    val density = context.resources.displayMetrics.density
-                    this.icon = object: CircularProgressDrawable(context) {
-                        override fun getIntrinsicHeight() = (24*density).roundToInt()
-                        override fun getIntrinsicWidth() = (24*density).roundToInt()
-                    }.apply {
-                        setStyle(CircularProgressDrawable.DEFAULT)
-                        colorFilter = PorterDuffColorFilter(ContextCompat.getColor(context, R.color.colorAccent), PorterDuff.Mode.SRC_IN)
-                        start()
-                    }
+                    this.icon = progressIcon(context)
 
                     val downloadManager = DownloadManager.getInstance(context)
 
@@ -123,6 +116,20 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
 
                     this.icon = null
                     Toast.makeText(context, android.R.string.ok, Toast.LENGTH_SHORT).show()
+                }
+                "restore_download_order" -> {
+                    this.icon = progressIcon(context)
+                    isEnabled = false
+
+                    CoroutineScope(Dispatchers.IO).launch {
+                        DownloadManager.getInstance(context).restoreDownloadOrder()
+
+                        launch(Dispatchers.Main) {
+                            icon = null
+                            isEnabled = true
+                            Toast.makeText(context, android.R.string.ok, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
                 "clear_history" -> {
                     AlertDialog.Builder(context).apply {
@@ -179,6 +186,25 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
             this ?: return@with
 
             onPreferenceClickListener = this@ManageStorageFragment
+        }
+
+        with(findPreference<Preference>("restore_download_order")) {
+            this ?: return@with
+
+            onPreferenceClickListener = this@ManageStorageFragment
+        }
+    }
+
+    private fun progressIcon(context: Context): CircularProgressDrawable {
+        val density = context.resources.displayMetrics.density
+
+        return object: CircularProgressDrawable(context) {
+            override fun getIntrinsicHeight() = (24*density).roundToInt()
+            override fun getIntrinsicWidth() = (24*density).roundToInt()
+        }.apply {
+            setStyle(CircularProgressDrawable.DEFAULT)
+            colorFilter = PorterDuffColorFilter(ContextCompat.getColor(context, R.color.colorAccent), PorterDuff.Mode.SRC_IN)
+            start()
         }
     }
 

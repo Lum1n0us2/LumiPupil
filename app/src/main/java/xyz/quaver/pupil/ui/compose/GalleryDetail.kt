@@ -98,7 +98,6 @@ import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
-import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
 /**
@@ -488,8 +487,6 @@ private fun SectionTitle(title: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagGroup(tags: List<Tag>, onTagClick: (SearchQuery.Tag) -> Unit) {
-    val languageNames = rememberLanguageNames()
-
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -498,12 +495,6 @@ private fun TagGroup(tags: List<Tag>, onTagClick: (SearchQuery.Tag) -> Unit) {
             FavoritableTagChip(
                 tag = tag.toString(),
                 onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
-                content = { area, tagPart ->
-                    Text(
-                        if (area == "language") languageNames[tagPart] ?: tagPart
-                        else (translations[tagPart] ?: tagPart).wordCapitalize()
-                    )
-                },
             )
         }
     }

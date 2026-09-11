@@ -34,9 +34,6 @@ import androidx.core.view.doOnPreDraw
 import androidx.preference.*
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.gms.oss.licenses.OssLicensesMenuActivity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.R
@@ -289,23 +286,12 @@ class SettingsFragment :
                         "tag_translation" -> {
                             this as ListPreference
 
-                            isEnabled = false
+                            val languages = getAvailableLanguages().toTypedArray()
 
-                            CoroutineScope(Dispatchers.IO).launch {
-                                kotlin.runCatching {
-                                    val languages = getAvailableLanguages().distinct().toTypedArray()
-
-                                    entries = languages.map { Locale(it).let { loc -> loc.getDisplayLanguage(loc) } }.toTypedArray()
-                                    entryValues = languages
-
-                                    launch(Dispatchers.Main) {
-                                        isEnabled = true
-                                    }
-                                }
-                            }
+                            entries = languages.map { Locale(it).let { loc -> loc.getDisplayLanguage(loc) } }.toTypedArray()
+                            entryValues = languages
 
                             onPreferenceChangeListener = this@SettingsFragment
-
                         }
                         "night_mode" -> {
                             // Declared non-persistent: the store holds the value,
