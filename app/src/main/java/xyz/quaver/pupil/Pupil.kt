@@ -87,6 +87,7 @@ val searchHistory = SetStore(
     fileName = "search_history.json",
     elementSerializer = SearchQuery.serializer(),
 )
+val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
 val searchState = SearchStateStore(fileName = "search_state.json")
 
@@ -294,6 +295,7 @@ class Pupil : Application() {
         favoriteTags.init(this)
         readLater.init(this)
         searchHistory.init(this)
+        readProgress.init(this)
         nightMode.init(this)
         searchState.init(this)
 
