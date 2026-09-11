@@ -41,8 +41,10 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
 import xyz.quaver.pupil.readLater
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.heapUsage
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -54,7 +56,10 @@ import kotlin.math.min
  * A subclass only decides which IDs the list holds; the page arithmetic, the
  * concurrent block fetch and the loading/error state are the same everywhere.
  */
-abstract class GalleryListViewModel(application: Application) : AndroidViewModel(application) {
+abstract class GalleryListViewModel(
+    application: Application,
+    protected val listName: String,
+) : AndroidViewModel(application) {
 
     val galleries = mutableStateListOf<GalleryBlock>()
 
@@ -154,7 +159,12 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                 runCatching {
                     yield()
 
+                    Crashlytics.log("$listName: loading page $currentPage, ${heapUsage()}")
+
                     val ids = galleryIDs()
+
+                    Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
+
                     val pageCount = ceil(ids.size / itemsPerPage.toDouble()).toInt()
                     // The set backing a list can shrink under a page we are on.
                     val page = currentPage.coerceIn(1, max(pageCount, 1))
@@ -187,6 +197,7 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                         }
                 }.onFailure {
                     if (it is CancellationException) throw it
+                    if (it is OutOfMemoryError) Crashlytics.recordException(it)
                     withContext(Dispatchers.Main) { exception = it }
                 }
 

@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.hitomi.shape
+import xyz.quaver.pupil.util.Crashlytics
 
 /**
  * A list of gallery IDs the app keeps for itself -- history, favourites,
@@ -42,8 +44,8 @@ import xyz.quaver.pupil.hitomi.hitomiClient
  * it shows changes from the reader, a service or the settings screen while it
  * is on screen.
  */
-abstract class LocalGalleryListViewModel(application: Application) :
-    GalleryListViewModel(application) {
+abstract class LocalGalleryListViewModel(application: Application, listName: String) :
+    GalleryListViewModel(application, listName) {
 
     private class QueryMatches(
         val query: SearchQuery,
@@ -78,6 +80,14 @@ abstract class LocalGalleryListViewModel(application: Application) :
             ?: QueryMatches(currentQuery, emptyIntSet(), emptyIntSet())
 
         val unchecked = ids.filterNot { known.checked.contains(it) }.toIntArray()
+
+        if (unchecked.isNotEmpty()) {
+            Crashlytics.setCustomKey("last_query", "$listName ${currentQuery.shape()}")
+            Crashlytics.log(
+                "$listName: evaluating ${currentQuery.shape()} " +
+                    "within ${unchecked.size} of ${ids.size} galleries",
+            )
+        }
 
         val matches = if (unchecked.isEmpty()) known else QueryMatches(
             query = currentQuery,

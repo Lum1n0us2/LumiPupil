@@ -29,7 +29,7 @@ import xyz.quaver.pupil.favorites
  * its reverse. Unfavouriting one from its own card takes it off the list as
  * you watch, which is the store doing its job.
  */
-class FavoritesViewModel(application: Application) : LocalGalleryListViewModel(application) {
+class FavoritesViewModel(application: Application) : LocalGalleryListViewModel(application, "Favorites") {
 
     override fun localIDs() = favorites.items.asReversed()
 
