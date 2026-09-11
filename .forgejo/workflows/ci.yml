@@ -18,9 +18,7 @@ jobs:
       # are unavailable and each step below does its own work in shell.
       image: ghcr.io/cirruslabs/android-sdk:36
       volumes:
-        - pupil-gradle:/gradle-home
-    env:
-      GRADLE_USER_HOME: /gradle-home
+        - pupil-gradle:/gradle-homes
     steps:
       - name: Checkout (manual — image has no Node for JS actions)
         env:
@@ -92,6 +90,18 @@ jobs:
           # No assembleDebug: dexing and packaging an APK nothing installs cost
           # over half the run. Compile, resource and manifest errors still fail
           # here, and release.yml assembles for real.
+          # Gradle asks the holder of a cache lock to let go over loopback UDP,
+          # which cannot reach a build in another job container, so two builds
+          # on one Gradle home time out. Each run takes a home no other run
+          # holds, adding one when every existing home is busy.
+          slot=0
+          while :; do
+            exec 9>"/gradle-homes/slot-$slot.lock"
+            flock -n 9 && break
+            slot=$((slot + 1))
+          done
+          export GRADLE_USER_HOME="/gradle-homes/slot-$slot"
+          echo "Building on Gradle home slot $slot."
           ./gradlew --no-daemon testDebugUnitTest lintDebug
 
       - name: Report failing tests
