@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.hitomi
 
+import androidx.collection.IntSet
 import androidx.collection.MutableIntSet
 
 internal fun IntArray.toIntSet(): MutableIntSet =
@@ -33,6 +34,18 @@ internal fun IntArray.intersectIds(other: IntArray): IntArray {
     for (id in this) if (keep.contains(id)) out[n++] = id
 
     return if (n == size) out else out.copyOf(n)
+}
+
+internal fun IntArray.retainIds(keep: IntSet): IntArray {
+    var n = 0
+    for (id in this) if (keep.contains(id)) n++
+
+    val out = IntArray(n)
+    var i = 0
+
+    for (id in this) if (keep.contains(id)) out[i++] = id
+
+    return out
 }
 
 internal fun IntArray.subtractIds(other: IntArray): IntArray {

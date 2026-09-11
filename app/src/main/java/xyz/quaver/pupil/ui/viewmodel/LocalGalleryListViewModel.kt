@@ -19,13 +19,15 @@
 package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
+import androidx.collection.IntSet
+import androidx.collection.MutableIntSet
+import androidx.collection.emptyIntSet
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.hitomi.SearchQuery
-import xyz.quaver.pupil.hitomi.SortMode
-import xyz.quaver.pupil.hitomi.evaluate
+import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
 
 /**
@@ -43,10 +45,13 @@ import xyz.quaver.pupil.hitomi.hitomiClient
 abstract class LocalGalleryListViewModel(application: Application) :
     GalleryListViewModel(application) {
 
-    /** IDs matching the active query, sorted for [IntArray.binarySearch]. */
-    private var cachedMatches: IntArray? = null
+    private class QueryMatches(
+        val query: SearchQuery,
+        val checked: IntSet,
+        val matching: IntSet,
+    )
 
-    private var cachedQuery: SearchQuery? = null
+    private var cachedMatches: QueryMatches? = null
 
     /** The IDs to show when no query narrows them, newest first. */
     protected abstract fun localIDs(): List<Int>
@@ -69,13 +74,23 @@ abstract class LocalGalleryListViewModel(application: Application) :
 
         val currentQuery = query ?: return ids.toIntArray()
 
-        val matches = cachedMatches?.takeIf { cachedQuery == currentQuery }
-            ?: hitomiClient.evaluate(currentQuery, SortMode.DATE_ADDED).also {
-                it.sort()
-                cachedMatches = it
-                cachedQuery = currentQuery
-            }
+        val known = cachedMatches?.takeIf { it.query == currentQuery }
+            ?: QueryMatches(currentQuery, emptyIntSet(), emptyIntSet())
 
-        return ids.filter { matches.binarySearch(it) >= 0 }.toIntArray()
+        val unchecked = ids.filterNot { known.checked.contains(it) }.toIntArray()
+
+        val matches = if (unchecked.isEmpty()) known else QueryMatches(
+            query = currentQuery,
+            checked = known.checked + unchecked,
+            matching = known.matching + hitomiClient.evaluateWithin(currentQuery, unchecked),
+        ).also { cachedMatches = it }
+
+        return ids.filter { matches.matching.contains(it) }.toIntArray()
     }
+
+    private operator fun IntSet.plus(ids: IntArray): IntSet =
+        MutableIntSet(size + ids.size).also {
+            it += this
+            it += ids
+        }
 }
