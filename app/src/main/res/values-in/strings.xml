@@ -140,6 +140,8 @@
     <string name="settings_clear_cache">Bersihkan cache</string>
     <string name="settings_clear_cache_alert_message">Menghapus cache bisa mempengaruhi kecepatan memuat gambar, lanjutkan?</string>
     <string name="settings_recover_downloads">Buat ulang daftar terunduh</string>
+    <string name="settings_restore_download_order">Pulihkan urutan unduhan</string>
+    <string name="settings_restore_download_order_summary">Urutkan unduhan menurut waktu terakhir folder unduhan diubah</string>
     <string name="settings_clear_history">Hapus riwayat</string>
     <string name="settings_clear_history_alert_message">Ini akan menghapus seluruh isi riwayat, lanjutkan?</string>
     <string name="settings_clear_history_summary">%1$d entri riwayat disimpan</string>

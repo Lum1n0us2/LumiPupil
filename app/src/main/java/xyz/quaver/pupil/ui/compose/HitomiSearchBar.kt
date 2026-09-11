@@ -189,6 +189,14 @@ private val languageIconMap: Map<String, Int> = mapOf(
 fun languageIcon(language: String): Int? = languageIconMap[language]
 
 @Composable
+fun tagLabel(area: String, tag: String): String {
+    val languageNames = rememberLanguageNames()
+
+    return if (area == "language") languageNames[tag] ?: tag
+    else (translations[tag] ?: tag).wordCapitalize()
+}
+
+@Composable
 fun TagChipIcon(area: String, tag: String = "") {
     val flag = if (area == "language") languageIconMap[tag] else null
 
@@ -228,7 +236,7 @@ fun FavoritableTagChip(
     enabled: Boolean = true,
     showFavoriteToggle: Boolean = true,
     onClick: (String) -> Unit = { },
-    content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
+    content: @Composable (String, String) -> Unit = { area, tagPart -> Text(tagLabel(area, tagPart)) },
 ) {
     val parsed = remember(tag) { Tag.parseNamespaced(tag) }
     val isFavorite = favoriteTags.contains(parsed)
@@ -275,7 +283,7 @@ private fun TagBanMenu(
 ) {
     val isBanned = DefaultQuery.isBanned(tag)
 
-    val label = (translations[tag.tag] ?: tag.tag).wordCapitalize()
+    val label = tagLabel(tag.namespace.orEmpty(), tag.tag)
 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) {
         DropdownMenuItem(
@@ -328,6 +336,7 @@ fun FavoriteArtistsChip(
             )
         },
         rightIcon = rightIcon,
+        content = { _, label -> Text(label) },
     )
 }
 
@@ -352,6 +361,7 @@ fun ReadLaterChip(
             )
         },
         rightIcon = rightIcon,
+        content = { _, label -> Text(label) },
     )
 }
 
@@ -370,7 +380,7 @@ fun TagChip(
     onLongClick: (() -> Unit)? = null,
     leftIcon: @Composable (String, String) -> Unit = { area, tagPart -> TagChipIcon(area, tagPart) },
     rightIcon: @Composable (String, String) -> Unit = { _, _ -> Spacer(Modifier.width(16.dp)) },
-    content: @Composable (String, String) -> Unit = { _, tagPart -> Text(tagPart) },
+    content: @Composable (String, String) -> Unit = { area, tagPart -> Text(tagLabel(area, tagPart)) },
 ) {
     val (area, tagPart) = tag.split(':', limit = 2).let {
         if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it

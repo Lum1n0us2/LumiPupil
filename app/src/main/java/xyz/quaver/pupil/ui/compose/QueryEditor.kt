@@ -294,6 +294,7 @@ private fun TagSuggestionList(
     tag: String,
     onPickFavoriteArtists: (() -> Unit)? = null,
     onPickReadLater: (() -> Unit)? = null,
+    suggestFavorites: Boolean = true,
     onPick: (SearchQuery.Tag) -> Unit,
 ) {
     val showPresets = namespace == null && tag.isBlank()
@@ -318,10 +319,11 @@ private fun TagSuggestionList(
         }
     }
 
-    val suggestions = if (showPresets)
-        favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
-    else
-        suggestionList
+    val suggestions = when {
+        !showPresets -> suggestionList
+        suggestFavorites -> favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
+        else -> emptyList()
+    }
 
     when (suggestions) {
         null -> LoadingRow()
@@ -347,6 +349,14 @@ private fun TagSuggestionList(
                         tag = suggestion.toString(),
                         showFavoriteToggle = false,
                         onClick = { onPick(suggestion) },
+                        content = { area, tagPart ->
+                            val label = tagLabel(area, tagPart)
+
+                            Text(
+                                if (label.equals(tagPart, ignoreCase = true)) label
+                                else "$label ($tagPart)"
+                            )
+                        },
                     )
                 }
             }
@@ -493,6 +503,7 @@ fun TagInputField(
     onCommitFavoriteArtists: (() -> Unit)? = null,
     onCommitReadLater: (() -> Unit)? = null,
     onSubmitEmpty: (() -> Unit)? = null,
+    suggestFavorites: Boolean = true,
     autoFocus: Boolean = true,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
@@ -615,6 +626,7 @@ fun TagInputField(
                     onPickReadLater = onCommitReadLater?.let { commitReadLater ->
                         { commitReadLater(); reset() }
                     },
+                    suggestFavorites = suggestFavorites,
                     onPick = { commit(it.namespace, it.tag) },
                 )
             }
@@ -702,7 +714,8 @@ fun EditableTagChip(
                         TagChipIcon(namespace.orEmpty(), tag)
                         Text(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            text = tag.ifBlank { stringResource(R.string.search_bar_edit_tag) },
+                            text = if (tag.isBlank()) stringResource(R.string.search_bar_edit_tag)
+                            else tagLabel(namespace.orEmpty(), tag),
                         )
                         rightIcon()
                     }
