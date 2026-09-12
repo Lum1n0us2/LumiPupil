@@ -261,22 +261,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) {
-            val uri = intent.data
-            val lastPathSegment = uri?.lastPathSegment
-            if (uri != null && lastPathSegment != null) {
-                galleryID = if (uri.host?.endsWith("hasha.in") == true) {
-                    lastPathSegment?.toInt() ?: 0
-                } else when (uri.host) {
-                    "hitomi.la" ->
-                        Regex("([0-9]+).html").find(lastPathSegment)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    "e-hentai.org" -> uri.pathSegments[1].toInt()
-                    else -> 0
-                }
-            }
-        } else {
-            galleryID = intent.getIntExtra("galleryID", 0)
-        }
+        galleryID = if (intent.action == Intent.ACTION_VIEW)
+            intent.data?.lastPathSegment?.toIntOrNull() ?: 0
+        else
+            intent.getIntExtra("galleryID", 0)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
