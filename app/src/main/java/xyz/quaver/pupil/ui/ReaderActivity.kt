@@ -64,6 +64,7 @@ import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
@@ -85,6 +86,7 @@ class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
     private var currentPage = 0
+    private var furthestPage = 0
 
     //Index of the spread currentPage sits in
     private val currentSpread: Int
@@ -350,6 +352,11 @@ class ReaderActivity : BaseActivity() {
         super.onPause()
         closeCamera()
 
+        val pageCount = (binding.recyclerview.adapter as? ReaderAdapter)?.pageCount ?: 0
+
+        if (furthestPage > 0 && pageCount > 0)
+            readProgress.record(galleryID, furthestPage, pageCount)
+
         Downloads.priority = galleryID
     }
 
@@ -492,6 +499,13 @@ class ReaderActivity : BaseActivity() {
                     if (layoutManager.findFirstVisibleItemPosition() == -1)
                         return
                     currentPage = adapter.pageOf(layoutManager.findFirstVisibleItemPosition())+1
+
+                    val lastShownSpread = maxOf(
+                        layoutManager.findFirstVisibleItemPosition(),
+                        layoutManager.findLastCompletelyVisibleItemPosition(),
+                    )
+                    furthestPage = maxOf(furthestPage, adapter.lastPageOf(lastShownSpread)+1)
+
                     menu?.findItem(R.id.reader_menu_page_indicator)?.title = "$currentPage/${adapter.pageCount}"
                 }
             })
