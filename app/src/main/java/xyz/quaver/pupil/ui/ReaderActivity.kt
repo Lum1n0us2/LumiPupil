@@ -64,6 +64,7 @@ import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
@@ -85,6 +86,7 @@ class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
     private var currentPage = 0
+    private var furthestPage = 0
 
     //Index of the spread currentPage sits in
     private val currentSpread: Int
@@ -259,22 +261,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) {
-            val uri = intent.data
-            val lastPathSegment = uri?.lastPathSegment
-            if (uri != null && lastPathSegment != null) {
-                galleryID = if (uri.host?.endsWith("hasha.in") == true) {
-                    lastPathSegment?.toInt() ?: 0
-                } else when (uri.host) {
-                    "hitomi.la" ->
-                        Regex("([0-9]+).html").find(lastPathSegment)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    "e-hentai.org" -> uri.pathSegments[1].toInt()
-                    else -> 0
-                }
-            }
-        } else {
-            galleryID = intent.getIntExtra("galleryID", 0)
-        }
+        galleryID = if (intent.action == Intent.ACTION_VIEW)
+            intent.data?.lastPathSegment?.toIntOrNull() ?: 0
+        else
+            intent.getIntExtra("galleryID", 0)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -349,6 +339,11 @@ class ReaderActivity : BaseActivity() {
     override fun onPause() {
         super.onPause()
         closeCamera()
+
+        val pageCount = (binding.recyclerview.adapter as? ReaderAdapter)?.pageCount ?: 0
+
+        if (furthestPage > 0 && pageCount > 0)
+            readProgress.record(galleryID, furthestPage, pageCount)
 
         Downloads.priority = galleryID
     }
@@ -492,6 +487,13 @@ class ReaderActivity : BaseActivity() {
                     if (layoutManager.findFirstVisibleItemPosition() == -1)
                         return
                     currentPage = adapter.pageOf(layoutManager.findFirstVisibleItemPosition())+1
+
+                    val lastShownSpread = maxOf(
+                        layoutManager.findFirstVisibleItemPosition(),
+                        layoutManager.findLastCompletelyVisibleItemPosition(),
+                    )
+                    furthestPage = maxOf(furthestPage, adapter.lastPageOf(lastShownSpread)+1)
+
                     menu?.findItem(R.id.reader_menu_page_indicator)?.title = "$currentPage/${adapter.pageCount}"
                 }
             })

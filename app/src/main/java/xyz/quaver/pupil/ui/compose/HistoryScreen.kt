@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 
 /**
@@ -40,6 +41,9 @@ fun HistoryScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onRemoveFromHistory = histories::remove,
+        onRemoveFromHistory = {
+            histories.remove(it)
+            readProgress.remove(it)
+        },
     )
 }
