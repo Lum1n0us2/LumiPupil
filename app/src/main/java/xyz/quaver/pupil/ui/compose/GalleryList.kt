@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -199,31 +200,41 @@ fun GalleryList(
                         Text(stringResource(R.string.main_no_result))
                     }
 
-                    else -> LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(nestedScroll),
-                        // Leave room for the status bar and the floating search bar.
-                        contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
-                            top = statusBarHeight + searchBarSpace + 8.dp,
-                            bottom = 8.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                            GalleryBlockCard(
-                                galleryBlock = galleryBlock,
-                                onClick = { onGalleryClick(galleryBlock.id) },
-                                onShowDetail = { onShowDetail(galleryBlock.id) },
-                                onTagClick = viewModel::onQueryChange,
-                                onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                    { remove(galleryBlock.id) }
-                                },
-                            )
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(nestedScroll),
+                            // Leave room for the status bar and the floating search bar.
+                            contentPadding = PaddingValues(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = statusBarHeight + searchBarSpace + 8.dp,
+                                bottom = 8.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                GalleryBlockCard(
+                                    galleryBlock = galleryBlock,
+                                    onClick = { onGalleryClick(galleryBlock.id) },
+                                    onShowDetail = { onShowDetail(galleryBlock.id) },
+                                    onTagClick = viewModel::onQueryChange,
+                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                        { remove(galleryBlock.id) }
+                                    },
+                                )
+                            }
                         }
+
+                        FastScroller(
+                            state = listState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(top = statusBarHeight + searchBarSpace),
+                        )
                     }
                 }
             }
