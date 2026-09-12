@@ -28,13 +28,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
@@ -47,10 +53,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import xyz.quaver.pupil.R
+import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 import xyz.quaver.pupil.ui.viewmodel.FavoritesViewModel
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
+import xyz.quaver.pupil.ui.viewmodel.LocalGalleryListViewModel
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -69,12 +80,19 @@ fun PupilApp(
     val searchViewModel: SearchViewModel = viewModel()
     val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf<Int>() }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val searchAll = { query: SearchQuery ->
+        searchViewModel.onQueryChange(query)
+        navController.navigateToTopLevel(Destination.Home)
+    }
+
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
             // Screens draw behind the transparent status bar and keep the inset off
             // themselves; the bottom bar still gets its own from innerPadding.
             contentWindowInsets = WindowInsets(0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 NavigationBar {
                     Destination.entries.forEach { destination ->
@@ -88,11 +106,7 @@ fun PupilApp(
 
                                 if (currentRoute == destination.route) return@NavigationBarItem
 
-                                navController.navigate(destination.route) {
-                                    popUpTo(Destination.Home.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.navigateToTopLevel(destination)
                             },
                             icon = {
                                 Icon(
@@ -125,23 +139,35 @@ fun PupilApp(
                 }
 
                 composable(Destination.History.route) {
+                    val viewModel: HistoryViewModel = viewModel()
+                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+
                     HistoryScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        viewModel = viewModel,
                     )
                 }
 
                 composable(Destination.Favorites.route) {
+                    val viewModel: FavoritesViewModel = viewModel()
+                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+
                     FavoritesScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        viewModel = viewModel,
                     )
                 }
 
                 composable(Destination.Downloads.route) {
+                    val viewModel: DownloadsViewModel = viewModel()
+                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+
                     DownloadsScreen(
                         onGalleryClick = onGalleryClick,
                         onShowDetail = { detailStack.add(it) },
+                        viewModel = viewModel,
                     )
                 }
             }
@@ -167,6 +193,38 @@ fun PupilApp(
         }
     }
 }
+
+/**
+ * Offers to run a query narrowing one of the app's own lists against every
+ * gallery instead, for as long as that query stands and its list is on screen.
+ */
+@Composable
+private fun OfferSearchAll(
+    viewModel: LocalGalleryListViewModel,
+    snackbarHostState: SnackbarHostState,
+    onSearchAll: (SearchQuery) -> Unit,
+) {
+    val message = stringResource(R.string.search_all)
+    val actionLabel = stringResource(android.R.string.ok)
+
+    LaunchedEffect(viewModel, snackbarHostState) {
+        snapshotFlow { viewModel.query }
+            .drop(1)
+            .collectLatest { query ->
+                if (query == null) return@collectLatest
+
+                val result = snackbarHostState.showSnackbar(message, actionLabel)
+                if (result == SnackbarResult.ActionPerformed) onSearchAll(query)
+            }
+    }
+}
+
+private fun NavHostController.navigateToTopLevel(destination: Destination) =
+    navigate(destination.route) {
+        popUpTo(Destination.Home.route) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 
 /**
  * The list under the detail overlay, so a tag picked there searches the
