@@ -40,9 +40,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -78,6 +82,7 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  * menu every list has. [onRemoveFromHistory] is only for the history list, the
  * one list a card can be dropped from.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryList(
     viewModel: GalleryListViewModel,
@@ -132,6 +137,8 @@ fun GalleryList(
     val gridState = rememberLazyGridState()
 
     val grid = listStyle.style == ListStyle.GRID
+
+    val pullToRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(viewModel.currentPage) {
         if (listStyle.style == ListStyle.GRID) gridState.scrollToItem(0)
@@ -205,7 +212,18 @@ fun GalleryList(
             modifier = modifier.fillMaxSize(),
             topInset = statusBarHeight + searchBarSpace,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullToRefresh(
+                        isRefreshing = viewModel.refreshing,
+                        state = pullToRefreshState,
+                        // The first page is the one page a pull from the top is
+                        // free on; anywhere else it turns back a page.
+                        enabled = !viewModel.prevPageAvailable,
+                        onRefresh = viewModel::refresh,
+                    ),
+            ) {
                 val exception = viewModel.exception
 
                 when {
@@ -300,6 +318,14 @@ fun GalleryList(
                         )
                     }
                 }
+
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = viewModel.refreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusBarHeight + searchBarSpace),
+                )
             }
         }
     }
