@@ -39,7 +39,8 @@ import java.io.OutputStream
 /** How the gallery lists draw their galleries. [THIN] leaves the tags off the cards. */
 enum class ListStyle(val value: String) {
     DETAILED("detailed"),
-    THIN("thin");
+    THIN("thin"),
+    GRID("grid");
 
     companion object {
         fun of(value: String?) = entries.firstOrNull { it.value == value } ?: DETAILED

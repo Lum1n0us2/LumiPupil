@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -60,11 +63,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
+import xyz.quaver.pupil.util.ListStyle
+
+private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth = 200.dp, gap = 8.dp)
 
 /**
  * The gallery list every top level destination is built from: a floating search
- * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
+ * bar over a page of [GalleryBlockCard]s, or a grid of [GalleryGridCard]s, with
+ * the pull-to-turn gesture around it.
  *
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
  * menu every list has. [onRemoveFromHistory] is only for the history list, the
@@ -121,13 +129,27 @@ fun GalleryList(
     // A page turn replaces the whole list, so start it back at the top the way
     // rebinding the RecyclerView did.
     val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
 
-    LaunchedEffect(viewModel.currentPage) { listState.scrollToItem(0) }
+    val grid = listStyle.style == ListStyle.GRID
+
+    LaunchedEffect(viewModel.currentPage) {
+        if (listStyle.style == ListStyle.GRID) gridState.scrollToItem(0)
+        else listState.scrollToItem(0)
+    }
+
+    LaunchedEffect(grid) {
+        if (grid) gridState.scrollToItem(listState.firstVisibleItemIndex)
+        else listState.scrollToItem(gridState.firstVisibleItemIndex)
+    }
 
     val listShown = viewModel.exception == null && viewModel.galleries.isNotEmpty()
-    val listAtTop by remember(listState) {
+    val listAtTop by remember(listState, gridState) {
         derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            if (listStyle.style == ListStyle.GRID)
+                gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+            else
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         }
     }
 
@@ -200,6 +222,44 @@ fun GalleryList(
                         kaomoji = "(ﾟoﾟ;;",
                     ) {
                         Text(stringResource(R.string.main_no_result))
+                    }
+
+                    grid -> {
+                        LazyVerticalGrid(
+                            columns = GalleryGridCells,
+                            state = gridState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(nestedScroll),
+                            contentPadding = PaddingValues(
+                                start = 4.dp,
+                                end = 4.dp,
+                                top = statusBarHeight + searchBarSpace + 8.dp,
+                                bottom = 8.dp,
+                            ),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            gridItems(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                GalleryGridCard(
+                                    galleryBlock = galleryBlock,
+                                    onClick = { onGalleryClick(galleryBlock.id) },
+                                    onShowDetail = { onShowDetail(galleryBlock.id) },
+                                    onTagClick = viewModel::onQueryChange,
+                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                        { remove(galleryBlock.id) }
+                                    },
+                                )
+                            }
+                        }
+
+                        FastScroller(
+                            state = gridState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(top = statusBarHeight + searchBarSpace),
+                        )
                     }
 
                     else -> {

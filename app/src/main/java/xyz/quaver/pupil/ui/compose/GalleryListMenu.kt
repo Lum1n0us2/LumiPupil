@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
@@ -185,10 +186,12 @@ private val ListStyle.icon
     get() = when (this) {
         ListStyle.DETAILED -> Icons.Default.ViewAgenda
         ListStyle.THIN -> Icons.AutoMirrored.Filled.ViewList
+        ListStyle.GRID -> Icons.Default.GridView
     }
 
 private val ListStyle.label
     get() = when (this) {
         ListStyle.DETAILED -> R.string.main_menu_detailed
         ListStyle.THIN -> R.string.main_menu_thin
+        ListStyle.GRID -> R.string.main_menu_grid
     }
