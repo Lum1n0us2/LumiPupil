@@ -110,6 +110,8 @@ class ReaderAdapter(
 
     fun pageOf(spread: Int) = spreads.getOrNull(spread)?.first() ?: spread
 
+    fun lastPageOf(spread: Int) = spreads.getOrNull(spread)?.last() ?: spread
+
     //Both are touched from the main thread only
     private val merging = mutableSetOf<String>()
     private val failed = mutableSetOf<String>()

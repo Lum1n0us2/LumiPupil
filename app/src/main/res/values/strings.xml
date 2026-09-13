@@ -65,7 +65,9 @@
     <string name="main_drawer_group_contact_email">Email me!</string>
     <string name="main_drawer_grouop_contact_discord">Discord</string>
 
+    <string name="main_menu_detailed">Detailed Mode</string>
     <string name="main_menu_thin">Thin Mode</string>
+    <string name="main_menu_grid">Grid Mode</string>
 
     <string name="main_menu_sort">Sort</string>
     <string name="main_menu_sort_date_added">Date Added</string>
@@ -76,6 +78,7 @@
     <string name="main_menu_sort_popular_year">Popular: Year</string>
     <string name="main_menu_sort_random">Random</string>
 
+    <string name="main_menu_more">More actions</string>
     <string name="main_jump_title">Jump to page</string>
     <string name="main_jump_message">Current page: %1$d\nMaximum page: %2$d</string>
     <string name="main_open_gallery_by_id">Open Gallery by ID</string>

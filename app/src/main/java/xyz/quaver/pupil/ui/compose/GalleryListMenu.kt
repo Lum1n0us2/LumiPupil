@@ -19,12 +19,22 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,25 +53,83 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.listStyle
+import xyz.quaver.pupil.util.ListStyle
 
+/**
+ * The collapsed search bar's overflow: the actions every gallery list has, and
+ * under them the style it is drawn in.
+ */
 @Composable
-fun JumpToPageMenu(currentPage: Int, maxPage: Int, onPageChange: (Int) -> Unit) {
-    var showDialog by remember { mutableStateOf(false) }
+fun GalleryListMenu(
+    currentPage: Int,
+    maxPage: Int,
+    onPageChange: (Int) -> Unit,
+    randomAvailable: Boolean,
+    onOpenRandom: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { showDialog = true }, enabled = maxPage > 1) {
-        Icon(
-            painterResource(R.drawable.ic_jump),
-            contentDescription = stringResource(R.string.main_jump_title),
-        )
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.main_menu_more),
+            )
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.main_fab_random)) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.shuffle_variant), contentDescription = null)
+                },
+                enabled = randomAvailable,
+                onClick = {
+                    expanded = false
+                    onOpenRandom()
+                },
+            )
+
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.main_jump_title)) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.ic_jump), contentDescription = null)
+                },
+                enabled = maxPage > 1,
+                onClick = {
+                    expanded = false
+                    showJumpDialog = true
+                },
+            )
+
+            HorizontalDivider()
+
+            ListStyle.entries.forEach { style ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(style.label)) },
+                    leadingIcon = { Icon(style.icon, contentDescription = null) },
+                    trailingIcon = {
+                        RadioButton(selected = listStyle.style == style, onClick = null)
+                    },
+                    onClick = {
+                        expanded = false
+                        listStyle.set(style)
+                    },
+                )
+            }
+        }
     }
 
-    if (showDialog)
+    // Outside the menu, whose content leaves composition as it closes.
+    if (showJumpDialog)
         JumpToPageDialog(
             currentPage = currentPage,
             maxPage = maxPage,
-            onDismiss = { showDialog = false },
+            onDismiss = { showJumpDialog = false },
             onConfirm = {
-                showDialog = false
+                showJumpDialog = false
                 onPageChange(it)
             },
         )
@@ -113,3 +181,17 @@ private fun JumpToPageDialog(
         },
     )
 }
+
+private val ListStyle.icon
+    get() = when (this) {
+        ListStyle.DETAILED -> Icons.Default.ViewAgenda
+        ListStyle.THIN -> Icons.AutoMirrored.Filled.ViewList
+        ListStyle.GRID -> Icons.Default.GridView
+    }
+
+private val ListStyle.label
+    get() = when (this) {
+        ListStyle.DETAILED -> R.string.main_menu_detailed
+        ListStyle.THIN -> R.string.main_menu_thin
+        ListStyle.GRID -> R.string.main_menu_grid
+    }

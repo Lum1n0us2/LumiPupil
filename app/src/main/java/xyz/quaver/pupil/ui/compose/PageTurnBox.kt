@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -62,9 +63,6 @@ import kotlin.math.roundToInt
 /** Pull distance that arms a page turn, and the height of the reveal band. */
 private val PageTurnThreshold = 48.dp
 
-/** Matches the result list's top content padding, so the label lands in it. */
-private val PrevOffset = 64.dp
-
 /** The ripple band overshoots its label by this much, as in the View version. */
 private val RippleGive = 4.dp
 
@@ -74,6 +72,10 @@ private const val PageTurnAnimDuration = 500
  * Overscrolling past either end of [content] drags it aside to reveal a
  * "move to page N" label, ripples once the pull is far enough to commit, and
  * turns the page on release.
+ *
+ * [topInset] is how much of the box the content is inset by at the top -- the
+ * status bar and the floating search bar -- so the prev label lands under them
+ * rather than behind them.
  */
 @Composable
 fun PageTurnBox(
@@ -82,6 +84,7 @@ fun PageTurnBox(
     canTurnNext: Boolean,
     onPageTurn: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    topInset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -192,7 +195,7 @@ fun PageTurnBox(
                 val give = RippleGive.toPx()
 
                 val centerY = if (pullingPrev)
-                    PrevOffset.toPx() + PageTurnThreshold.toPx() + give
+                    topInset.toPx() + PageTurnThreshold.toPx() + give
                 else
                     size.height - PageTurnThreshold.toPx() - give
 
@@ -210,7 +213,7 @@ fun PageTurnBox(
                 prev = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = PrevOffset),
+                    .padding(top = topInset),
             )
 
         if (overscroll < 0f)

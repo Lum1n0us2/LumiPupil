@@ -182,7 +182,9 @@ class LockActivity : AppCompatActivity() {
     // layout's own margin only cleared by chance against the gesture pill.
     private fun applyWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
 
             binding.lockRoot.updatePadding(
                 left = bars.left,

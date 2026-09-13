@@ -61,12 +61,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -77,14 +81,20 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
+import xyz.quaver.pupil.util.ListStyle
+import xyz.quaver.pupil.util.ReadProgress
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
 /** Master caps the chip group and hides the rest behind a "..." chip. */
 private const val MAX_CHIPS = 10
+
+private val ReadProgressColor = Color(0xFFE53935)
 
 /** Language code -> display name, straight from the `languages` string-array. */
 @Composable
@@ -117,6 +127,8 @@ fun GalleryBlockCard(
 
     val download = rememberGalleryDownload(galleryBlock.id)
 
+    val progress = readProgress[galleryBlock.id]
+
     var menuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
 
     // Not part of GalleryBlock, so master shows "-" until the info request lands.
@@ -136,7 +148,7 @@ fun GalleryBlockCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
-        Row {
+        Row(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
             // Keeps its own aspect ratio and sits centred beside the details,
             // the way adjustViewBounds leaves it in the ConstraintLayout.
             RemoteImage(
@@ -218,7 +230,7 @@ fun GalleryBlockCard(
                     )
                 }
 
-                if (galleryBlock.relatedTags.isEmpty()) {
+                if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
                     Spacer(Modifier.height(8.dp))
                 } else {
                     // Favourites first, then female / male / everything else.
@@ -337,13 +349,31 @@ fun GalleryBlockCard(
     }
 }
 
+private fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
+    drawWithContent {
+        drawContent()
+
+        if (progress == null)
+            return@drawWithContent
+
+        val height = 3.dp.toPx()
+        val width = size.width * progress.fraction
+
+        drawRect(trackColor, size = Size(size.width, height))
+        drawRect(
+            ReadProgressColor,
+            topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),
+            size = Size(width, height),
+        )
+    }
+
 /**
  * What the card offers to do with its gallery: open its detail page, put it
  * aside to read later, save it or give it back, drop it from the history when
  * that is where the card sits, and search for whoever it is credited to.
  */
 @Composable
-private fun GalleryBlockMenu(
+internal fun GalleryBlockMenu(
     galleryBlock: GalleryBlock,
     download: GalleryDownload,
     expanded: Boolean,

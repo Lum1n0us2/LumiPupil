@@ -64,6 +64,7 @@ import xyz.quaver.pupil.databinding.NumberpickerDialogBinding
 import xyz.quaver.pupil.databinding.ReaderActivityBinding
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
@@ -85,6 +86,7 @@ class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
     private var currentPage = 0
+    private var furthestPage = 0
 
     //Index of the spread currentPage sits in
     private val currentSpread: Int
@@ -166,6 +168,11 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Before initView, matching the point onFinishInflate would have
+        // attached a RecyclerView child: the scroller reads the adapter here
+        // and copes with it not being set yet.
+        binding.scroller.attachFastScrollerToRecyclerView(binding.recyclerview)
+
         title = getString(R.string.reader_loading)
         supportActionBar?.setDisplayHomeAsUpEnabled(false)
 
@@ -229,6 +236,15 @@ class ReaderActivity : BaseActivity() {
             systemBars = bars
             applyFastScrollerTrackInsets()
 
+            // The scroller only holds the track and the popup now, so insetting
+            // it moves the handle off the navigation bar without narrowing the
+            // pages. Both sides, because the track sits at the layout's end,
+            // which is the left one when the reader is right to left.
+            binding.scroller.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                leftMargin = bars.left
+                rightMargin = bars.right
+            }
+
             binding.fab.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = fabMargin + bars.bottom
                 leftMargin = fabMargin + bars.left
@@ -239,13 +255,13 @@ class ReaderActivity : BaseActivity() {
         }
     }
 
-    // The fast scroller draws over the list rather than in it, so padding does
-    // not reach it and its handle would ride under the action bar and the
-    // gesture bar. Its track is shortened instead — but the margins are named
-    // for the ends of the track, not the edges of the screen, so they only mean
-    // top and bottom while the scroller is vertical. Fullscreen turns it
-    // horizontal, where the same values would push the track in from the left
-    // and right, and there is nothing to avoid there anyway.
+    // The track runs the height of the scroller, so its handle would ride
+    // under the action bar and the gesture bar. The track is shortened instead
+    // — but the margins are named for the ends of the track, not the edges of
+    // the screen, so they only mean top and bottom while the scroller is
+    // vertical. Fullscreen turns it horizontal, where the same values would
+    // push the track in from the left and right, and there is nothing to avoid
+    // there anyway.
     private fun applyFastScrollerTrackInsets() {
         val vertical = !isFullscreen
 
@@ -259,22 +275,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) {
-            val uri = intent.data
-            val lastPathSegment = uri?.lastPathSegment
-            if (uri != null && lastPathSegment != null) {
-                galleryID = if (uri.host?.endsWith("hasha.in") == true) {
-                    lastPathSegment?.toInt() ?: 0
-                } else when (uri.host) {
-                    "hitomi.la" ->
-                        Regex("([0-9]+).html").find(lastPathSegment)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    "e-hentai.org" -> uri.pathSegments[1].toInt()
-                    else -> 0
-                }
-            }
-        } else {
-            galleryID = intent.getIntExtra("galleryID", 0)
-        }
+        galleryID = if (intent.action == Intent.ACTION_VIEW)
+            intent.data?.lastPathSegment?.toIntOrNull() ?: 0
+        else
+            intent.getIntExtra("galleryID", 0)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -349,6 +353,11 @@ class ReaderActivity : BaseActivity() {
     override fun onPause() {
         super.onPause()
         closeCamera()
+
+        val pageCount = (binding.recyclerview.adapter as? ReaderAdapter)?.pageCount ?: 0
+
+        if (furthestPage > 0 && pageCount > 0)
+            readProgress.record(galleryID, furthestPage, pageCount)
 
         Downloads.priority = galleryID
     }
@@ -492,6 +501,13 @@ class ReaderActivity : BaseActivity() {
                     if (layoutManager.findFirstVisibleItemPosition() == -1)
                         return
                     currentPage = adapter.pageOf(layoutManager.findFirstVisibleItemPosition())+1
+
+                    val lastShownSpread = maxOf(
+                        layoutManager.findFirstVisibleItemPosition(),
+                        layoutManager.findLastCompletelyVisibleItemPosition(),
+                    )
+                    furthestPage = maxOf(furthestPage, adapter.lastPageOf(lastShownSpread)+1)
+
                     menu?.findItem(R.id.reader_menu_page_indicator)?.title = "$currentPage/${adapter.pageCount}"
                 }
             })

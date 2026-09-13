@@ -39,7 +39,9 @@
     <string name="main_drawer_group_contact_email">Email saya!</string>
     <string name="main_drawer_grouop_contact_discord">Discord</string>
 
+    <string name="main_menu_detailed">Mode Detail</string>
     <string name="main_menu_thin">Mode Tipis</string>
+    <string name="main_menu_grid">Mode Kisi</string>
 
     <string name="main_menu_sort">Urutan</string>
     <string name="main_menu_sort_date_added">Tanggal Ditambahkan</string>
@@ -50,6 +52,7 @@
     <string name="main_menu_sort_popular_year">Populer: Tahun ini</string>
     <string name="main_menu_sort_random">Acak</string>
 
+    <string name="main_menu_more">Tindakan lain</string>
     <string name="main_jump_title">Lompat ke Halaman</string>
     <string name="main_jump_message">Sekarang halaman: %1$d\nHalaman paling belakang: %2$d</string>
     <string name="main_open_gallery_by_id">Buka Galeri dari ID</string>
