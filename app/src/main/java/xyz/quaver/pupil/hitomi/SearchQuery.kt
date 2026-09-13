@@ -130,6 +130,16 @@ private fun SearchQuery.needsRanking(): Boolean = when (this) {
     is SearchQuery.Not -> query.needsRanking()
 }
 
+/** The query with its tag names left out, for a crash report. */
+fun SearchQuery.shape(): String = when (this) {
+    is SearchQuery.Tag -> namespace ?: "text"
+    is SearchQuery.And -> queries.joinToString(" ", "(", ")") { it.shape() }
+    is SearchQuery.Or -> queries.joinToString(" | ", "(", ")") { it.shape() }
+    is SearchQuery.Not -> "-${query.shape()}"
+    is SearchQuery.FavoriteArtists -> "favoriteArtists[${favoriteArtistTags().size}]"
+    is SearchQuery.ReadLater -> "readLater[${readLater.size}]"
+}
+
 /** Whether [readLater] decides part of the result, so a change to it changes the list. */
 fun SearchQuery.usesReadLater(): Boolean = when (this) {
     is SearchQuery.ReadLater -> true

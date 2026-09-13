@@ -332,24 +332,31 @@ fun GalleryBlockCard(
             )
         }
 
-        if (download is GalleryDownload.Running && download.total > 0)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(download.completed / download.total.toFloat())
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
+        DownloadProgressBar(download)
     }
 }
 
-private fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
+/** The share of the gallery's pages that have landed, across the foot of the card. */
+@Composable
+internal fun DownloadProgressBar(download: GalleryDownload) {
+    if (download !is GalleryDownload.Running || download.total <= 0) return
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(download.completed / download.total.toFloat())
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
     drawWithContent {
         drawContent()
 

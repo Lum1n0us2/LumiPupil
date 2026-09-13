@@ -38,11 +38,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.Revalidate
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
 import xyz.quaver.pupil.readLater
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.heapUsage
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -54,7 +57,10 @@ import kotlin.math.min
  * A subclass only decides which IDs the list holds; the page arithmetic, the
  * concurrent block fetch and the loading/error state are the same everywhere.
  */
-abstract class GalleryListViewModel(application: Application) : AndroidViewModel(application) {
+abstract class GalleryListViewModel(
+    application: Application,
+    protected val listName: String,
+) : AndroidViewModel(application) {
 
     val galleries = mutableStateListOf<GalleryBlock>()
 
@@ -78,7 +84,12 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
 
     var loading by mutableStateOf(false)
         private set
+
     var exception by mutableStateOf<Throwable?>(null)
+        private set
+
+    /** A reload the user pulled for, rather than one a page or query change asked for. */
+    var refreshing by mutableStateOf(false)
         private set
 
     val prevPageAvailable by derivedStateOf { currentPage > 1 }
@@ -116,6 +127,14 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
     /** One of the IDs the last load paged through, past the page on screen. */
     fun randomGalleryID(): Int? = loadedIDs?.randomOrNull()
 
+    /** Re-runs the current query against hitomi rather than against what is cached. */
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        invalidateQueryCache()
+        load()
+    }
+
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
         currentPage = page
@@ -151,7 +170,11 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
             // showing rather than dropping off the list until the next load.
             val shown = galleries.associateBy { it.id }
 
-            galleries.clear()
+            // A refresh leaves the page it is replacing on screen until the new
+            // one has arrived, so the pull indicator is the only thing moving.
+            val replacing = refreshing
+
+            if (!replacing) galleries.clear()
             loading = true
             exception = null
 
@@ -159,7 +182,13 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                 runCatching {
                     yield()
 
-                    val ids = galleryIDs()
+                    Crashlytics.log("$listName: loading page $currentPage, ${heapUsage()}")
+
+                    val ids =
+                        if (replacing) withContext(Revalidate) { galleryIDs() } else galleryIDs()
+
+                    Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
+
                     val pageCount = ceil(ids.size / itemsPerPage.toDouble()).toInt()
                     // The set backing a list can shrink under a page we are on.
                     val page = currentPage.coerceIn(1, max(pageCount, 1))
@@ -174,29 +203,41 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                     val from = max((page - 1) * itemsPerPage, 0)
                     val to = min(page * itemsPerPage, ids.size)
 
-                    if (from >= to) return@runCatching
+                    val fetched = mutableListOf<GalleryBlock>()
 
                     // Fetch the page's blocks concurrently, but append in order so
                     // the list doesn't shuffle as responses land.
-                    ids.copyOfRange(from, to)
-                        .map { galleryID ->
-                            galleryID to async {
-                                runCatching {
-                                    Cache.getInstance(getApplication(), galleryID).getGalleryBlock()
-                                }.getOrNull()
+                    if (from < to)
+                        ids.copyOfRange(from, to)
+                            .map { galleryID ->
+                                galleryID to async {
+                                    runCatching {
+                                        Cache.getInstance(getApplication(), galleryID)
+                                            .getGalleryBlock()
+                                    }.getOrNull()
+                                }
                             }
-                        }
-                        .forEach { (galleryID, deferred) ->
-                            yield()
-                            val block = deferred.await() ?: shown[galleryID] ?: return@forEach
-                            withContext(Dispatchers.Main) { galleries.add(block) }
-                        }
+                            .forEach { (galleryID, deferred) ->
+                                yield()
+                                val block = deferred.await() ?: shown[galleryID] ?: return@forEach
+                                if (replacing) fetched.add(block)
+                                else withContext(Dispatchers.Main) { galleries.add(block) }
+                            }
+
+                    if (replacing) withContext(Dispatchers.Main) {
+                        galleries.clear()
+                        galleries.addAll(fetched)
+                    }
                 }.onFailure {
                     if (it is CancellationException) throw it
+                    if (it is OutOfMemoryError) Crashlytics.recordException(it)
                     withContext(Dispatchers.Main) { exception = it }
                 }
 
-                withContext(Dispatchers.Main) { loading = false }
+                withContext(Dispatchers.Main) {
+                    loading = false
+                    refreshing = false
+                }
             }
         }
     }

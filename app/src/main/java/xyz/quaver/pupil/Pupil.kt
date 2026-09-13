@@ -30,6 +30,10 @@ import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.facebook.imagepipeline.backends.okhttp3.OkHttpImagePipelineConfigFactory
 import com.github.piasy.biv.BigImageViewer
 import com.github.piasy.biv.loader.fresco.FrescoImageLoader
@@ -233,11 +237,21 @@ fun getSSLContext(context: Context): SSLContext {
     return sslContext
 }
 
-class Pupil : Application() {
+class Pupil : Application(), SingletonImageLoader.Factory {
     companion object {
         lateinit var instance: Pupil
             private set
     }
+
+    /**
+     * Coil fetches over [client], which carries the Referer and User-Agent the
+     * image hosts require along with the proxy and the trust store. Asked for
+     * lazily, since the client is only built in [onCreate].
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(KtorNetworkFetcherFactory(httpClient = { client })) }
+            .build()
 
     override fun onCreate() {
         instance = this

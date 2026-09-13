@@ -10,6 +10,7 @@ androidxLifecycle = "2.8.7"
 appcompat = "1.7.0"
 bigimageviewer = "1.8.1"
 biometric = "1.1.0"
+coil = "3.4.0"
 constraintlayout = "2.2.0"
 core = "3.1.0"
 coreKtx = "1.15.0"
@@ -56,6 +57,8 @@ appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat"
 bigimageviewer = { module = "com.github.piasy:BigImageViewer", version.ref = "bigimageviewer" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 core = { module = "ru.noties.markwon:core", version.ref = "core" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 dirchooser-library = { module = "net.rdrei.android.dirchooser:library", version.ref = "libraryVersion" }

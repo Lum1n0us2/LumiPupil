@@ -20,7 +20,6 @@ package xyz.quaver.pupil.util.downloader
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.net.Uri
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -185,7 +184,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     suspend fun getGalleryBlock(): GalleryBlock? {
-        return metadata.galleryBlock
+        val galleryBlock = metadata.galleryBlock
             ?: withContext(Dispatchers.IO) {
                 try {
                     hitomiClient.getGalleryBlock(galleryID).also {
@@ -193,23 +192,28 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                     }
                 } catch (e: Exception) { return@withContext null }
             }
+            ?: return null
+
+        val cover =
+            if (downloadFolder != null) getImage(0)?.uri?.toString()
+            else null
+
+        return galleryBlock.copy(thumbnails = listOfNotNull(cover ?: thumbnailUrl()))
     }
 
-    @Suppress("BlockingMethodInNonBlockingContext")
-    suspend fun getThumbnail(): Uri =
-        findFile(".thumbnail")?.uri
-            ?: getGalleryBlock()?.thumbnails?.firstOrNull()?.let { withContext(Dispatchers.IO) {
-                kotlin.runCatching {
-                    hitomiClient.getImage(it)
-                }.getOrNull()?.let { thumbnail -> kotlin.runCatching {
-                    folder.getChild(".thumbnail").also {
-                        if (!it.exists())
-                            it.createNewFile()
-
-                        it.writeBytes(thumbnail)
-                    }
-                }.getOrNull()?.uri }
-            } } ?: Uri.EMPTY
+    /**
+     * Hitomi serves a thumbnail from a host and path it derives from the gallery's
+     * file hash, so the URL stored beside a block outlives the host it names: one
+     * written before the images left hitomi.la points at a host that no longer
+     * resolves. The hash doesn't change, so the URL is built again rather than
+     * read back.
+     */
+    private suspend fun thumbnailUrl(): String? =
+        metadata.galleryInfo?.files?.firstOrNull()?.let { file ->
+            kotlin.runCatching {
+                hitomiClient.urlFromUrlFromHash(galleryID, file, "webpbigtn", "webp", "tn")
+            }.getOrNull()
+        } ?: metadata.galleryBlock?.thumbnails?.firstOrNull()
 
     suspend fun getGalleryInfo(): GalleryInfo? {
 
@@ -294,13 +298,6 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
 
                 else -> imageList[index] = null
             }
-        }
-
-        staged(".thumbnail")?.let { thumbnail ->
-            val target = destination.getChild(".thumbnail")
-
-            if (!target.exists() || target.length() == 0L)
-                kotlin.runCatching { thumbnail.copyTo(target, overwrite = true) }
         }
 
         // Last, so the folder never holds a metadata naming an image it doesn't

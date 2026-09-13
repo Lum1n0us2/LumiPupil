@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.readProgress
 
 /**
  * As many columns as fit at [minWidth] plus [gap], each widened to share the row
@@ -80,6 +81,9 @@ class BoundedAdaptiveCells(
  * The cover and the title, and the [GalleryBlockMenu] the detailed card carries,
  * from a button over the top corner of the cover. The card has no room for a row
  * of its own to hold it.
+ *
+ * The read and download bars keep the detailed card's places -- the top and the
+ * foot of the card -- so a list reads the same whichever style it is drawn in.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -93,6 +97,8 @@ fun GalleryGridCard(
 ) {
     val download = rememberGalleryDownload(galleryBlock.id)
 
+    val progress = readProgress[galleryBlock.id]
+
     var menuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
 
     ElevatedCard(
@@ -103,7 +109,7 @@ fun GalleryGridCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
-        Box {
+        Box(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
             RemoteImage(
                 url = galleryBlock.thumbnails.firstOrNull(),
                 modifier = Modifier
@@ -146,5 +152,7 @@ fun GalleryGridCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+
+        DownloadProgressBar(download)
     }
 }
