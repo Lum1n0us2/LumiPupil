@@ -94,7 +94,7 @@ val searchHistory = SetStore(
 )
 val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
-val searchState = SearchStateStore(fileName = "search_state.json")
+val searchState = GalleryListStateStore(fileName = "search_state.json")
 val listStyle = ListStyleStore(fileName = "list_style")
 
 private const val BROWSER_USER_AGENT =
