@@ -67,6 +67,7 @@
 
     <string name="main_menu_detailed">Detailed Mode</string>
     <string name="main_menu_thin">Thin Mode</string>
+    <string name="main_menu_grid">Grid Mode</string>
 
     <string name="main_menu_sort">Sort</string>
     <string name="main_menu_sort_date_added">Date Added</string>

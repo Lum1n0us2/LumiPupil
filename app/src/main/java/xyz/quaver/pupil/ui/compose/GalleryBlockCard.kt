@@ -373,7 +373,7 @@ private fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color)
  * that is where the card sits, and search for whoever it is credited to.
  */
 @Composable
-private fun GalleryBlockMenu(
+internal fun GalleryBlockMenu(
     galleryBlock: GalleryBlock,
     download: GalleryDownload,
     expanded: Boolean,

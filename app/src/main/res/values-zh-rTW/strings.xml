@@ -44,6 +44,7 @@
 
     <string name="main_menu_detailed">詳細模式</string>
     <string name="main_menu_thin">緊緻模式</string>
+    <string name="main_menu_grid">網格模式</string>
 
     <string name="main_menu_sort">排序</string>
 

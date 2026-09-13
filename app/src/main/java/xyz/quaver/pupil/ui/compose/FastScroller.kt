@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private val TouchWidth = 24.dp
@@ -71,6 +74,45 @@ private const val ThumbVisibilityDuration = 1000L
  */
 @Composable
 fun FastScroller(state: LazyListState, modifier: Modifier = Modifier) {
+    val scrollable by remember(state) {
+        derivedStateOf { state.canScrollBackward || state.canScrollForward }
+    }
+    val scrollFraction by remember(state) { derivedStateOf { state.scrollFraction() } }
+
+    FastScroller(
+        scrollable = scrollable,
+        scrollFraction = scrollFraction,
+        scrolling = state.isScrollInProgress,
+        onScrollToFraction = state::scrollToFraction,
+        modifier = modifier,
+    )
+}
+
+/** The same thumb for a grid, which travels by rows rather than by items. */
+@Composable
+fun FastScroller(state: LazyGridState, modifier: Modifier = Modifier) {
+    val scrollable by remember(state) {
+        derivedStateOf { state.canScrollBackward || state.canScrollForward }
+    }
+    val scrollFraction by remember(state) { derivedStateOf { state.scrollFraction() } }
+
+    FastScroller(
+        scrollable = scrollable,
+        scrollFraction = scrollFraction,
+        scrolling = state.isScrollInProgress,
+        onScrollToFraction = state::scrollToFraction,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun FastScroller(
+    scrollable: Boolean,
+    scrollFraction: Float,
+    scrolling: Boolean,
+    onScrollToFraction: suspend (Float) -> Unit,
+    modifier: Modifier,
+) {
     val scope = rememberCoroutineScope()
     val thumbLength = with(LocalDensity.current) { ThumbLength.toPx() }
 
@@ -79,12 +121,7 @@ fun FastScroller(state: LazyListState, modifier: Modifier = Modifier) {
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
 
-    val scrollable by remember(state) {
-        derivedStateOf { state.canScrollBackward || state.canScrollForward }
-    }
-    val scrollFraction by remember(state) { derivedStateOf { state.scrollFraction() } }
-
-    val active = dragging || state.isScrollInProgress
+    val active = dragging || scrolling
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(active) {
@@ -109,7 +146,7 @@ fun FastScroller(state: LazyListState, modifier: Modifier = Modifier) {
         if (travel <= 0f) return@rememberDraggableState
 
         dragFraction = (dragFraction + delta / travel).coerceIn(0f, 1f)
-        scope.launch { state.scrollToFraction(dragFraction) }
+        scope.launch { onScrollToFraction(dragFraction) }
     }
 
     Box(modifier.width(TouchWidth).onSizeChanged { trackHeight = it.height }) {
@@ -178,4 +215,54 @@ private suspend fun LazyListState.scrollToFraction(fraction: Float) {
     val index = (target / itemSpan).toInt().coerceIn(0, info.totalItemsCount - 1)
 
     scrollToItem(index, (target - index * itemSpan).roundToInt())
+}
+
+// A grid scrolls by rows, so its measurements are per row: the columns of a row
+// share one offset and travel together.
+private val LazyGridLayoutInfo.columnCount: Int
+    get() = visibleItemsInfo.maxOf { it.column } + 1
+
+private val LazyGridLayoutInfo.averageRowSpan: Float
+    get() {
+        val first = visibleItemsInfo.first()
+        val last = visibleItemsInfo.last()
+
+        return (last.offset.y + last.size.height - first.offset.y + mainAxisItemSpacing).toFloat() /
+                (last.row - first.row + 1)
+    }
+
+private fun LazyGridLayoutInfo.scrollRange(rowSpan: Float): Float {
+    val rows = ceil(totalItemsCount.toFloat() / columnCount)
+
+    return rows * rowSpan - mainAxisItemSpacing +
+            beforeContentPadding + afterContentPadding -
+            (viewportEndOffset - viewportStartOffset)
+}
+
+private fun LazyGridState.scrollFraction(): Float {
+    val info = layoutInfo
+
+    return when {
+        info.visibleItemsInfo.isEmpty() || !canScrollBackward -> 0f
+        !canScrollForward -> 1f
+        else -> {
+            val rowSpan = info.averageRowSpan
+            val scrolled =
+                firstVisibleItemIndex / info.columnCount * rowSpan + firstVisibleItemScrollOffset
+
+            (scrolled / info.scrollRange(rowSpan)).coerceIn(0f, 1f)
+        }
+    }
+}
+
+private suspend fun LazyGridState.scrollToFraction(fraction: Float) {
+    val info = layoutInfo
+    if (info.visibleItemsInfo.isEmpty()) return
+
+    val rowSpan = info.averageRowSpan
+    val target = fraction * info.scrollRange(rowSpan).coerceAtLeast(0f)
+    val row = (target / rowSpan).toInt()
+    val index = (row * info.columnCount).coerceIn(0, info.totalItemsCount - 1)
+
+    scrollToItem(index, (target - row * rowSpan).roundToInt())
 }
