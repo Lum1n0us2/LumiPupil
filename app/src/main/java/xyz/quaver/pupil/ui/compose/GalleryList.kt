@@ -21,7 +21,6 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -68,9 +67,8 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
  * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
  *
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
- * menu every list has; [menuActions] adds items to that menu, above the jump to
- * page action. [onRemoveFromHistory] is only for the history list, the one list
- * a card can be dropped from.
+ * menu every list has. [onRemoveFromHistory] is only for the history list, the
+ * one list a card can be dropped from.
  */
 @Composable
 fun GalleryList(
@@ -79,7 +77,6 @@ fun GalleryList(
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
-    menuActions: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -161,7 +158,8 @@ fun GalleryList(
                 currentPage = viewModel.currentPage,
                 maxPage = viewModel.maxPage,
                 onPageChange = viewModel::goToPage,
-                menuActions = menuActions,
+                randomAvailable = !viewModel.loading && viewModel.totalItems > 0,
+                onOpenRandom = { viewModel.randomGalleryID()?.let(onShowDetail) },
             )
         },
     ) {
