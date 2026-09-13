@@ -31,6 +31,7 @@ import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.shape
 import xyz.quaver.pupil.util.Crashlytics
+import xyz.quaver.pupil.util.GalleryListStateStore
 
 /**
  * A list of gallery IDs the app keeps for itself -- history, favourites,
@@ -44,8 +45,11 @@ import xyz.quaver.pupil.util.Crashlytics
  * it shows changes from the reader, a service or the settings screen while it
  * is on screen.
  */
-abstract class LocalGalleryListViewModel(application: Application, listName: String) :
-    GalleryListViewModel(application, listName) {
+abstract class LocalGalleryListViewModel(
+    application: Application,
+    listName: String,
+    private val store: GalleryListStateStore,
+) : GalleryListViewModel(application, listName) {
 
     private class QueryMatches(
         val query: SearchQuery,
@@ -62,6 +66,9 @@ abstract class LocalGalleryListViewModel(application: Application, listName: Str
     protected abstract fun source(): Flow<*>
 
     init {
+        restore(store.state)
+        persistTo(store) { stateSnapshot() }
+
         load()
 
         viewModelScope.launch { source().drop(1).collect { load() } }
