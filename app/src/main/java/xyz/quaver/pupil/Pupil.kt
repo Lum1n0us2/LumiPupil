@@ -49,6 +49,7 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
+import xyz.quaver.pupil.util.downloader.DownloadManager
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -300,6 +301,11 @@ class Pupil : Application() {
         nightMode.init(this)
         searchState.init(this)
         listStyle.init(this)
+
+        // Here rather than wherever the downloads are first wanted: the manager
+        // holds snapshot state, and building it inside the read-only snapshot a
+        // snapshotFlow reads it in leaves that snapshot unable to see it.
+        DownloadManager.getInstance(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 

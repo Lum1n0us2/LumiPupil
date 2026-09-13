@@ -24,6 +24,7 @@ import android.util.Log
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -60,12 +61,18 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         }
 
     private var prevDownloadFolder: FileX? = null
-    private var downloadFolderMapInstance: MutableState<Map<Int, String>>? = null
 
     // An ordered map in snapshot state, rather than a SnapshotStateMap: a screen
     // listing the downloads has to follow them being added and removed from the
     // reader and the settings screen, and has to list them in the order they
     // were downloaded, which a hash map does not keep.
+    //
+    // Built with the manager rather than on first read: a read-only snapshot --
+    // what snapshotFlow reads the map in -- cannot see a state object that came
+    // into existence after it was taken.
+    private val downloadFolderMapInstance =
+        mutableStateOf(emptyMap<Int, String>(), referentialEqualityPolicy())
+
     val downloadFolderMap: Map<Int, String>
         get() = downloadFolderMapState().value
 
@@ -73,21 +80,23 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     private fun downloadFolderMapState(): MutableState<Map<Int, String>> {
         if (prevDownloadFolder != downloadFolder) {
             prevDownloadFolder = downloadFolder
-            downloadFolderMapInstance = run {
-                val file = downloadFolder.getChild(".download")
-                val data = if (file.exists())
-                    kotlin.runCatching {
-                        file.readText()?.let{ Json.decodeFromString<Map<Int, String>>(it) }
-                    }.onFailure { file.delete() }.getOrNull()
-                else
-                    null
-                if (data == null) file.createNewFile()
 
-                mutableStateOf(data.orEmpty(), referentialEqualityPolicy())
-            }
+            val file = downloadFolder.getChild(".download")
+            val data = if (file.exists())
+                kotlin.runCatching {
+                    file.readText()?.let{ Json.decodeFromString<Map<Int, String>>(it) }
+                }.onFailure { file.delete() }.getOrNull()
+            else
+                null
+            if (data == null) file.createNewFile()
+
+            // A reader can be inside a read-only snapshot, which refuses writes.
+            // The value it goes on to see is the one its snapshot was taken with;
+            // the write lands globally and wakes the observers.
+            Snapshot.global { downloadFolderMapInstance.value = data.orEmpty() }
         }
 
-        return downloadFolderMapInstance!!
+        return downloadFolderMapInstance
     }
 
     /** Rewrites `.download`, whose key order is the order things were downloaded. */
