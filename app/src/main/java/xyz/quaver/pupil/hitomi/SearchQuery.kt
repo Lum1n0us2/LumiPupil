@@ -153,6 +153,58 @@ suspend fun HitomiClient.evaluate(query: SearchQuery, sortMode: SortMode): IntAr
     }
 }
 
+/**
+ * The [candidates] [query] matches, in no particular order.
+ *
+ * Every step stays within [candidates], so neither a NOT nor an OR needs the
+ * whole index to complement or rank against.
+ */
+suspend fun HitomiClient.evaluateWithin(query: SearchQuery, candidates: IntArray): IntArray =
+    evaluateWithin(query, candidates) {
+        getGalleryIDsForQuery(it.toString().lowercase(), SortMode.DATE_ADDED)
+    }
+
+internal suspend fun evaluateWithin(
+    query: SearchQuery,
+    candidates: IntArray,
+    lookup: suspend (SearchQuery.Tag) -> IntArray,
+): IntArray {
+    val pool = candidates.toIntSet()
+
+    suspend fun match(query: SearchQuery): IntArray = coroutineScope {
+        when (query) {
+            is SearchQuery.Tag -> lookup(query).retainIds(pool)
+
+            is SearchQuery.FavoriteArtists ->
+                favoriteArtistTags().let { artists ->
+                    if (artists.isEmpty()) IntArray(0)
+                    else match(SearchQuery.Or(artists))
+                }
+
+            is SearchQuery.ReadLater -> readLater.items.toIntArray().retainIds(pool)
+
+            is SearchQuery.And -> {
+                val (negative, positive) = query.queries.partition { it is SearchQuery.Not }
+
+                val excluded = negative.map { async { match((it as SearchQuery.Not).query) } }
+                val included = positive.map { async { match(it) } }
+
+                excluded.awaitAll().fold(
+                    included.awaitAll().reduceOrNull { acc, ids -> acc.intersectIds(ids) }
+                        ?: candidates,
+                ) { acc, ids -> acc.subtractIds(ids) }
+            }
+
+            is SearchQuery.Or ->
+                query.queries.map { async { match(it) } }.awaitAll().unionIds()
+
+            is SearchQuery.Not -> candidates.subtractIds(match(query.query))
+        }
+    }
+
+    return match(query)
+}
+
 private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: SortMode): IntArray =
     coroutineScope {
         when (query) {
