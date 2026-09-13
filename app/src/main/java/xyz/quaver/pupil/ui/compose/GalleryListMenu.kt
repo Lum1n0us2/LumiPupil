@@ -21,7 +21,6 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -50,16 +49,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 
-/**
- * The collapsed search bar's overflow: the jump to page action every gallery
- * list has, under whatever items [menuActions] adds for the screen.
- */
+/** The collapsed search bar's overflow: the actions every gallery list has. */
 @Composable
 fun GalleryListMenu(
     currentPage: Int,
     maxPage: Int,
     onPageChange: (Int) -> Unit,
-    menuActions: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
+    randomAvailable: Boolean,
+    onOpenRandom: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
@@ -73,7 +70,17 @@ fun GalleryListMenu(
         }
 
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            menuActions { expanded = false }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.main_fab_random)) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.shuffle_variant), contentDescription = null)
+                },
+                enabled = randomAvailable,
+                onClick = {
+                    expanded = false
+                    onOpenRandom()
+                },
+            )
 
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.main_jump_title)) },

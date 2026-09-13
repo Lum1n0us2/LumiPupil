@@ -76,19 +76,6 @@ fun SearchScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        menuActions = { dismiss ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.main_fab_random)) },
-                leadingIcon = {
-                    Icon(painterResource(R.drawable.shuffle_variant), contentDescription = null)
-                },
-                enabled = !viewModel.loading && viewModel.totalItems > 0,
-                onClick = {
-                    dismiss()
-                    viewModel.randomGalleryID()?.let(onShowDetail)
-                },
-            )
-        },
     ) {
         SortModeMenu(
             sortMode = viewModel.sortMode,

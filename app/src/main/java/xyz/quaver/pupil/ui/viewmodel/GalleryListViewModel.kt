@@ -89,6 +89,8 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
 
     private var loadJob: Job? = null
 
+    private var loadedIDs: IntArray? = null
+
     init {
         // Read later is the one term a query answers out of local state, and the
         // card menu changes it from inside the results: a gallery unmarked there
@@ -110,6 +112,9 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
 
     /** Drops whatever a subclass kept from the last run of the active query. */
     protected open fun invalidateQueryCache() = Unit
+
+    /** One of the IDs the last load paged through, past the page on screen. */
+    fun randomGalleryID(): Int? = loadedIDs?.randomOrNull()
 
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
@@ -160,6 +165,7 @@ abstract class GalleryListViewModel(application: Application) : AndroidViewModel
                     val page = currentPage.coerceIn(1, max(pageCount, 1))
 
                     withContext(Dispatchers.Main) {
+                        loadedIDs = ids
                         totalItems = ids.size
                         maxPage = pageCount
                         currentPage = page
