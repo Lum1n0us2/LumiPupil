@@ -40,7 +40,7 @@ class SettingsActivity : BaseActivity() {
         const val EXTRA_HIGHLIGHT_PREFERENCE = "highlight_preference"
     }
 
-    private var systemBars = Insets.NONE
+    private var contentInsets = Insets.NONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -82,7 +82,9 @@ class SettingsActivity : BaseActivity() {
         val scrim = findViewById<View>(R.id.status_bar_scrim)
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
-            systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            contentInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
 
             // The insets handed to the content already include the action bar's
             // own height, so the status bar has to be read off the window.
@@ -109,7 +111,12 @@ class SettingsActivity : BaseActivity() {
         // clipToPadding is off so the list still scrolls under the bars; the
         // padding is what lets the first and last preference clear them.
         list.clipToPadding = false
-        list.updatePadding(top = systemBars.top, bottom = systemBars.bottom)
+        list.updatePadding(
+            left = contentInsets.left,
+            top = contentInsets.top,
+            right = contentInsets.right,
+            bottom = contentInsets.bottom,
+        )
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

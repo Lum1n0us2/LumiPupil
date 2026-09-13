@@ -21,9 +21,12 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -89,9 +92,11 @@ fun PupilApp(
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            // Screens draw behind the transparent status bar and keep the inset off
-            // themselves; the bottom bar still gets its own from innerPadding.
-            contentWindowInsets = WindowInsets(0),
+            // Screens draw behind the transparent status bar and keep the top inset
+            // off themselves; the bottom bar gets its own from innerPadding. Only
+            // the sides, where landscape puts the navigation bar and the cutout,
+            // are applied here.
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 NavigationBar {
