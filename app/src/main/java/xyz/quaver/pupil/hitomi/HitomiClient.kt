@@ -31,8 +31,21 @@ import xyz.quaver.pupil.Pupil
 import xyz.quaver.pupil.client
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 
 class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
+
+/**
+ * Marks a scope whose reads may not be answered out of the response cache.
+ * hitomi serves the index files with an hour of freshness, so a reload within
+ * that hour would otherwise hand back the very list it is reloading.
+ */
+object Revalidate : CoroutineContext.Element {
+    override val key: CoroutineContext.Key<Revalidate> = Key
+
+    object Key : CoroutineContext.Key<Revalidate>
+}
 
 class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpClient) {
     internal val gg = Gg(this)
@@ -42,15 +55,20 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
     // Ktor's HttpCache keys entries by URL alone, so it hands the first range
     // fetched from a file back for every later range of that same file. Ranged
     // reads have to skip the cache entirely.
-    internal suspend fun get(url: String, range: LongRange? = null): HttpResponse =
-        when (range) {
-            null -> http.get(url)
+    internal suspend fun get(url: String, range: LongRange? = null): HttpResponse {
+        val revalidate = coroutineContext[Revalidate.Key] != null
+
+        return when (range) {
+            null -> http.get(url) {
+                if (revalidate) header(HttpHeaders.CacheControl, "no-cache")
+            }
             else -> uncachedHttp.get(url) {
                 header(HttpHeaders.Range, "bytes=${range.first}-${range.last}")
             }
         }.also {
             if (!it.status.isSuccess()) throw HitomiResponseException(it.status.value)
         }
+    }
 
     internal suspend fun getText(url: String): String = get(url).bodyAsText()
 
