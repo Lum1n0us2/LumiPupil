@@ -168,6 +168,11 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Before initView, matching the point onFinishInflate would have
+        // attached a RecyclerView child: the scroller reads the adapter here
+        // and copes with it not being set yet.
+        binding.scroller.attachFastScrollerToRecyclerView(binding.recyclerview)
+
         title = getString(R.string.reader_loading)
         supportActionBar?.setDisplayHomeAsUpEnabled(false)
 
@@ -231,6 +236,15 @@ class ReaderActivity : BaseActivity() {
             systemBars = bars
             applyFastScrollerTrackInsets()
 
+            // The scroller only holds the track and the popup now, so insetting
+            // it moves the handle off the navigation bar without narrowing the
+            // pages. Both sides, because the track sits at the layout's end,
+            // which is the left one when the reader is right to left.
+            binding.scroller.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                leftMargin = bars.left
+                rightMargin = bars.right
+            }
+
             binding.fab.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = fabMargin + bars.bottom
                 leftMargin = fabMargin + bars.left
@@ -241,13 +255,13 @@ class ReaderActivity : BaseActivity() {
         }
     }
 
-    // The fast scroller draws over the list rather than in it, so padding does
-    // not reach it and its handle would ride under the action bar and the
-    // gesture bar. Its track is shortened instead — but the margins are named
-    // for the ends of the track, not the edges of the screen, so they only mean
-    // top and bottom while the scroller is vertical. Fullscreen turns it
-    // horizontal, where the same values would push the track in from the left
-    // and right, and there is nothing to avoid there anyway.
+    // The track runs the height of the scroller, so its handle would ride
+    // under the action bar and the gesture bar. The track is shortened instead
+    // — but the margins are named for the ends of the track, not the edges of
+    // the screen, so they only mean top and bottom while the scroller is
+    // vertical. Fullscreen turns it horizontal, where the same values would
+    // push the track in from the left and right, and there is nothing to avoid
+    // there anyway.
     private fun applyFastScrollerTrackInsets() {
         val vertical = !isFullscreen
 
