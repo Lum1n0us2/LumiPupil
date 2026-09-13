@@ -20,7 +20,9 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.jsonArray
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.content
+import xyz.quaver.pupil.util.heapUsage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -257,7 +259,15 @@ suspend fun HitomiClient.getGalleryIDsFromNozomi(args: SearchArgs, sortMode: Sor
         .wrap(bytes)
         .order(ByteOrder.BIG_ENDIAN)
 
-    return IntArray(bytes.size / Int.SIZE_BYTES) { arrayBuffer.int }
+    return IntArray(bytes.size / Int.SIZE_BYTES) { arrayBuffer.int }.also {
+        logLargeIdList(if (args.area == "all") "index" else args.area, it.size)
+    }
+}
+
+private const val LARGE_ID_LIST = 10_000
+
+private fun logLargeIdList(source: String?, size: Int) {
+    if (size >= LARGE_ID_LIST) Crashlytics.log("fetched $size ids from $source, ${heapUsage()}")
 }
 
 suspend fun HitomiClient.getGalleryIDsFromData(data: Pair<Long, Int>): IntArray {
@@ -281,7 +291,9 @@ suspend fun HitomiClient.getGalleryIDsFromData(data: Pair<Long, Int>): IntArray 
     else if (inbuf.size != expectedLength)
         throw Exception("inbuf.byteLength ${inbuf.size} != expected_length $expectedLength")
 
-    return IntArray(numberOfGalleryIDs) { buffer.int }
+    return IntArray(numberOfGalleryIDs) { buffer.int }.also {
+        logLargeIdList("text search", it.size)
+    }
 }
 
 suspend fun HitomiClient.getNodeAtAddress(field: String, address: Long): Node {

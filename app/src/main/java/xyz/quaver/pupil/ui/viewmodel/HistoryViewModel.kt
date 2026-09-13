@@ -28,7 +28,7 @@ import xyz.quaver.pupil.histories
  * [histories] keeps the most recently opened gallery last, so the list is its
  * reverse.
  */
-class HistoryViewModel(application: Application) : LocalGalleryListViewModel(application) {
+class HistoryViewModel(application: Application) : LocalGalleryListViewModel(application, "History") {
 
     override fun localIDs() = histories.items.asReversed()
 

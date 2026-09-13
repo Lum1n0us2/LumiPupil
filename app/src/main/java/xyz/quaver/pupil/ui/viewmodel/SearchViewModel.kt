@@ -32,7 +32,9 @@ import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.hitomi.shape
 import xyz.quaver.pupil.searchState
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.DefaultQuery
 import xyz.quaver.pupil.util.SearchState
 
@@ -45,7 +47,7 @@ private const val STATE_WRITE_DEBOUNCE_MS = 500L
  * Deliberately sits on the existing [doSearch] stack rather than a new
  * networking layer, so this change is UI-only.
  */
-class SearchViewModel(application: Application) : GalleryListViewModel(application) {
+class SearchViewModel(application: Application) : GalleryListViewModel(application, "Search") {
 
     var sortMode by mutableStateOf(SortMode.DATE_ADDED)
         private set
@@ -86,6 +88,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedIDs?.let {
             if (cachedQuery == currentQuery && cachedSortMode == sortMode) return it
         }
+
+        val shape = currentQuery?.shape() ?: "everything"
+        Crashlytics.setCustomKey("last_query", "$listName $shape")
+        Crashlytics.log("$listName: evaluating $shape sorted by $sortMode")
 
         // A null query means "everything", which doSearch expresses as an empty
         // string; anything else goes through the tree.

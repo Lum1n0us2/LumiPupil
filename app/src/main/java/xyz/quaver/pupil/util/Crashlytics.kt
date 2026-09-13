@@ -18,8 +18,10 @@
 
 package xyz.quaver.pupil.util
 
+import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
+import androidx.core.content.getSystemService
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 
@@ -42,6 +44,19 @@ object Crashlytics {
 
         if (crashlytics == null) Log.w(TAG, "no google-services.json; not reporting crashes")
         else crashlytics?.setUserId(userID)
+
+        setCustomKey("heap_max_mb", (Runtime.getRuntime().maxMemory() / MB).toInt())
+        context.getSystemService<ActivityManager>()?.let {
+            setCustomKey("memory_class_mb", it.memoryClass)
+            setCustomKey("low_ram_device", it.isLowRamDevice)
+        }
+    }
+
+    fun log(message: String) {
+        val crashlytics = crashlytics
+
+        if (crashlytics == null) Log.d(TAG, message)
+        else crashlytics.log(message)
     }
 
     fun recordException(throwable: Throwable) {
@@ -54,4 +69,18 @@ object Crashlytics {
     fun setCustomKey(key: String, value: Int) {
         crashlytics?.setCustomKey(key, value)
     }
+
+    fun setCustomKey(key: String, value: Boolean) {
+        crashlytics?.setCustomKey(key, value)
+    }
+
+    fun setCustomKey(key: String, value: String) {
+        crashlytics?.setCustomKey(key, value)
+    }
+}
+
+private const val MB = 1024 * 1024
+
+fun heapUsage(): String = Runtime.getRuntime().let {
+    "heap ${(it.totalMemory() - it.freeMemory()) / MB}/${it.maxMemory() / MB} MB"
 }
