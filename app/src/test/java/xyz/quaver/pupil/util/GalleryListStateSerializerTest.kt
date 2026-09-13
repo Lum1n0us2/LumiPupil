@@ -24,6 +24,8 @@ class GalleryListStateSerializerTest {
             query = SearchQuery.Tag("artist", "someone"),
             sortMode = SortMode.POPULAR_WEEK,
             page = 4,
+            firstVisibleItemIndex = 11,
+            firstVisibleItemScrollOffset = 240,
             searchBarOffset = -137,
         )
 
