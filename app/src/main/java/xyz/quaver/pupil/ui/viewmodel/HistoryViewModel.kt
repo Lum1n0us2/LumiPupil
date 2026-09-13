@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui.viewmodel
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
 import xyz.quaver.pupil.histories
+import xyz.quaver.pupil.historyState
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.HistoryScreen].
@@ -28,7 +29,8 @@ import xyz.quaver.pupil.histories
  * [histories] keeps the most recently opened gallery last, so the list is its
  * reverse.
  */
-class HistoryViewModel(application: Application) : LocalGalleryListViewModel(application) {
+class HistoryViewModel(application: Application) :
+    LocalGalleryListViewModel(application, "History", historyState) {
 
     override fun localIDs() = histories.items.asReversed()
 

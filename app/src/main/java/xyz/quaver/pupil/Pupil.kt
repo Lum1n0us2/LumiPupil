@@ -30,6 +30,10 @@ import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.facebook.imagepipeline.backends.okhttp3.OkHttpImagePipelineConfigFactory
 import com.github.piasy.biv.BigImageViewer
 import com.github.piasy.biv.loader.fresco.FrescoImageLoader
@@ -49,6 +53,7 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
+import xyz.quaver.pupil.util.downloader.DownloadManager
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -89,7 +94,11 @@ val searchHistory = SetStore(
 )
 val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
-val searchState = SearchStateStore(fileName = "search_state.json")
+val searchState = GalleryListStateStore(fileName = "search_state.json")
+val historyState = GalleryListStateStore(fileName = "history_state.json")
+val favoritesState = GalleryListStateStore(fileName = "favorites_state.json")
+val downloadsState = GalleryListStateStore(fileName = "downloads_state.json")
+val listStyle = ListStyleStore(fileName = "list_style")
 
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
@@ -231,11 +240,21 @@ fun getSSLContext(context: Context): SSLContext {
     return sslContext
 }
 
-class Pupil : Application() {
+class Pupil : Application(), SingletonImageLoader.Factory {
     companion object {
         lateinit var instance: Pupil
             private set
     }
+
+    /**
+     * Coil fetches over [client], which carries the Referer and User-Agent the
+     * image hosts require along with the proxy and the trust store. Asked for
+     * lazily, since the client is only built in [onCreate].
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(KtorNetworkFetcherFactory(httpClient = { client })) }
+            .build()
 
     override fun onCreate() {
         instance = this
@@ -298,6 +317,15 @@ class Pupil : Application() {
         readProgress.init(this)
         nightMode.init(this)
         searchState.init(this)
+        historyState.init(this)
+        favoritesState.init(this)
+        downloadsState.init(this)
+        listStyle.init(this)
+
+        // Here rather than wherever the downloads are first wanted: the manager
+        // holds snapshot state, and building it inside the read-only snapshot a
+        // snapshotFlow reads it in leaves that snapshot unable to see it.
+        DownloadManager.getInstance(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 

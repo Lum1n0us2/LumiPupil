@@ -627,6 +627,9 @@ fun HitomiSearchBar(
                     }
                 },
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
         ) {
             when (state) {
                 HitomiSearchBarState.NORMAL -> Normal(query, actions)

@@ -38,38 +38,40 @@ import xyz.quaver.pupil.hitomi.SortMode
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Where the search screen was left. Every field defaults on its own. */
+/** Where a gallery list was left. Every field defaults on its own. */
 @Serializable
-data class SearchState(
+data class GalleryListState(
     val query: SearchQuery? = null,
     val sortMode: SortMode = SortMode.DATE_ADDED,
     val page: Int = 1,
+    val firstVisibleItemIndex: Int = 0,
+    val firstVisibleItemScrollOffset: Int = 0,
     val searchBarOffset: Int = 0,
 )
 
 /**
- * The search screen's place, persisted through DataStore.
+ * One gallery list's place, persisted through DataStore.
  *
  * The read on [init] blocks, the way [NightModeStore]'s does: the view model
  * reads [state] as it is constructed and loads from it immediately, and a state
  * arriving after that would show as the screen fetching page one and then
  * replacing it with where you actually were.
  */
-class SearchStateStore(private val fileName: String) {
+class GalleryListStateStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<SearchState>
+    private lateinit var store: DataStore<GalleryListState>
 
     /** Not snapshot state: nothing composes off it, the view model owns the live copy. */
-    var state: SearchState = SearchState()
+    var state: GalleryListState = GalleryListState()
         private set
 
     fun init(context: Context) {
         store = DataStoreFactory.create(
-            serializer = SearchStateSerializer,
+            serializer = GalleryListStateSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
-                SearchState()
+                GalleryListState()
             },
             scope = scope,
             produceFile = { context.dataStoreFile(fileName) },
@@ -78,7 +80,7 @@ class SearchStateStore(private val fileName: String) {
         state = runBlocking { store.data.first() }
     }
 
-    fun set(newState: SearchState) {
+    fun set(newState: GalleryListState) {
         state = newState
 
         scope.launch { store.updateData { newState } }
@@ -87,14 +89,14 @@ class SearchStateStore(private val fileName: String) {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-internal object SearchStateSerializer : Serializer<SearchState> {
+internal object GalleryListStateSerializer : Serializer<GalleryListState> {
 
-    override val defaultValue = SearchState()
+    override val defaultValue = GalleryListState()
 
-    override suspend fun readFrom(input: InputStream): SearchState =
-        runCatching { json.decodeFromString<SearchState>(input.readBytes().decodeToString()) }
-            .getOrElse { throw CorruptionException("Unreadable search state", it) }
+    override suspend fun readFrom(input: InputStream): GalleryListState =
+        runCatching { json.decodeFromString<GalleryListState>(input.readBytes().decodeToString()) }
+            .getOrElse { throw CorruptionException("Unreadable gallery list state", it) }
 
-    override suspend fun writeTo(t: SearchState, output: OutputStream) =
+    override suspend fun writeTo(t: GalleryListState, output: OutputStream) =
         output.write(json.encodeToString(t).encodeToByteArray())
 }

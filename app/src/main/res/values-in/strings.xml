@@ -39,7 +39,9 @@
     <string name="main_drawer_group_contact_email">Email saya!</string>
     <string name="main_drawer_grouop_contact_discord">Discord</string>
 
+    <string name="main_menu_detailed">Mode Detail</string>
     <string name="main_menu_thin">Mode Tipis</string>
+    <string name="main_menu_grid">Mode Kisi</string>
 
     <string name="main_menu_sort">Urutan</string>
     <string name="main_menu_sort_date_added">Tanggal Ditambahkan</string>

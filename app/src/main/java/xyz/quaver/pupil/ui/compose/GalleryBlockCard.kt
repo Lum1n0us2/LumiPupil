@@ -81,10 +81,12 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
+import xyz.quaver.pupil.util.ListStyle
 import xyz.quaver.pupil.util.ReadProgress
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
@@ -228,7 +230,7 @@ fun GalleryBlockCard(
                     )
                 }
 
-                if (galleryBlock.relatedTags.isEmpty()) {
+                if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
                     Spacer(Modifier.height(8.dp))
                 } else {
                     // Favourites first, then female / male / everything else.
@@ -330,24 +332,31 @@ fun GalleryBlockCard(
             )
         }
 
-        if (download is GalleryDownload.Running && download.total > 0)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(download.completed / download.total.toFloat())
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
+        DownloadProgressBar(download)
     }
 }
 
-private fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
+/** The share of the gallery's pages that have landed, across the foot of the card. */
+@Composable
+internal fun DownloadProgressBar(download: GalleryDownload) {
+    if (download !is GalleryDownload.Running || download.total <= 0) return
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(download.completed / download.total.toFloat())
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
     drawWithContent {
         drawContent()
 
@@ -371,7 +380,7 @@ private fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color)
  * that is where the card sits, and search for whoever it is credited to.
  */
 @Composable
-private fun GalleryBlockMenu(
+internal fun GalleryBlockMenu(
     galleryBlock: GalleryBlock,
     download: GalleryDownload,
     expanded: Boolean,

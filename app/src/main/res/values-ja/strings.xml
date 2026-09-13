@@ -31,7 +31,9 @@
     <string name="main_drawer_group_contact_email">メールを送る</string>
     <string name="main_drawer_grouop_contact_discord">ディスコード</string>
 
+    <string name="main_menu_detailed">詳細モード</string>
     <string name="main_menu_thin">簡単モード</string>
+    <string name="main_menu_grid">グリッドモード</string>
 
     <string name="main_menu_sort">並び替え</string>
     <string name="main_menu_sort_date_added">新しい順</string>

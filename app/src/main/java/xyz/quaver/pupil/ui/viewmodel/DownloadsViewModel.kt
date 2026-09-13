@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
+import xyz.quaver.pupil.downloadsState
 import xyz.quaver.pupil.util.downloader.DownloadManager
 
 /**
@@ -28,7 +29,8 @@ import xyz.quaver.pupil.util.downloader.DownloadManager
  * The download folder map is keyed by gallery ID and grows as galleries are
  * downloaded, so the newest download is its last key.
  */
-class DownloadsViewModel(application: Application) : LocalGalleryListViewModel(application) {
+class DownloadsViewModel(application: Application) :
+    LocalGalleryListViewModel(application, "Downloads", downloadsState) {
 
     private val downloadManager get() = DownloadManager.getInstance(getApplication())
 

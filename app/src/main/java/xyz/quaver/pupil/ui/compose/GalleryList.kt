@@ -31,15 +31,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -48,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -60,16 +68,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
+import xyz.quaver.pupil.util.ListStyle
+
+private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth = 200.dp, gap = 8.dp)
 
 /**
  * The gallery list every top level destination is built from: a floating search
- * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
+ * bar over a page of [GalleryBlockCard]s, or a grid of [GalleryGridCard]s, with
+ * the pull-to-turn gesture around it.
  *
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
  * menu every list has. [onRemoveFromHistory] is only for the history list, the
  * one list a card can be dropped from.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryList(
     viewModel: GalleryListViewModel,
@@ -118,16 +132,47 @@ fun GalleryList(
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
-    // A page turn replaces the whole list, so start it back at the top the way
-    // rebinding the RecyclerView did.
     val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
 
-    LaunchedEffect(viewModel.currentPage) { listState.scrollToItem(0) }
+    val grid = listStyle.style == ListStyle.GRID
+
+    val pullToRefreshState = rememberPullToRefreshState()
 
     val listShown = viewModel.exception == null && viewModel.galleries.isNotEmpty()
-    val listAtTop by remember(listState) {
+
+    // A page still filling up measures as a list at the top, so the position
+    // the view model keeps is only put back, and only followed, once a whole
+    // page is on screen -- a refresh never stops showing one. A page turn
+    // arrives here having already reset it.
+    val pageSettled = listShown && (!viewModel.loading || viewModel.refreshing)
+
+    LaunchedEffect(pageSettled, grid) {
+        if (!pageSettled) return@LaunchedEffect
+
+        if (grid)
+            gridState.scrollToItem(
+                viewModel.firstVisibleItemIndex,
+                viewModel.firstVisibleItemScrollOffset,
+            )
+        else
+            listState.scrollToItem(
+                viewModel.firstVisibleItemIndex,
+                viewModel.firstVisibleItemScrollOffset,
+            )
+
+        snapshotFlow {
+            if (grid) gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            else listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) -> viewModel.onScroll(index, offset) }
+    }
+
+    val listAtTop by remember(listState, gridState) {
         derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            if (listStyle.style == ListStyle.GRID)
+                gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+            else
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         }
     }
 
@@ -181,8 +226,20 @@ fun GalleryList(
             canTurnNext = canTurnNext,
             onPageTurn = viewModel::goToPage,
             modifier = modifier.fillMaxSize(),
+            topInset = statusBarHeight + searchBarSpace,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullToRefresh(
+                        isRefreshing = viewModel.refreshing,
+                        state = pullToRefreshState,
+                        // The first page is the one page a pull from the top is
+                        // free on; anywhere else it turns back a page.
+                        enabled = !viewModel.prevPageAvailable,
+                        onRefresh = viewModel::refresh,
+                    ),
+            ) {
                 val exception = viewModel.exception
 
                 when {
@@ -200,6 +257,44 @@ fun GalleryList(
                         kaomoji = "(ﾟoﾟ;;",
                     ) {
                         Text(stringResource(R.string.main_no_result))
+                    }
+
+                    grid -> {
+                        LazyVerticalGrid(
+                            columns = GalleryGridCells,
+                            state = gridState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(nestedScroll),
+                            contentPadding = PaddingValues(
+                                start = 4.dp,
+                                end = 4.dp,
+                                top = statusBarHeight + searchBarSpace + 8.dp,
+                                bottom = 8.dp,
+                            ),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            gridItems(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                GalleryGridCard(
+                                    galleryBlock = galleryBlock,
+                                    onClick = { onGalleryClick(galleryBlock.id) },
+                                    onShowDetail = { onShowDetail(galleryBlock.id) },
+                                    onTagClick = viewModel::onQueryChange,
+                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                        { remove(galleryBlock.id) }
+                                    },
+                                )
+                            }
+                        }
+
+                        FastScroller(
+                            state = gridState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(top = statusBarHeight + searchBarSpace),
+                        )
                     }
 
                     else -> {
@@ -239,6 +334,14 @@ fun GalleryList(
                         )
                     }
                 }
+
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = viewModel.refreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusBarHeight + searchBarSpace),
+                )
             }
         }
     }

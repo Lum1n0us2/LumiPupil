@@ -22,22 +22,15 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.hitomi.shape
 import xyz.quaver.pupil.searchState
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.DefaultQuery
-import xyz.quaver.pupil.util.SearchState
-
-/** Scrolling moves the bar every frame, so a burst settles before it is written. */
-private const val STATE_WRITE_DEBOUNCE_MS = 500L
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.SearchScreen].
@@ -45,7 +38,7 @@ private const val STATE_WRITE_DEBOUNCE_MS = 500L
  * Deliberately sits on the existing [doSearch] stack rather than a new
  * networking layer, so this change is UI-only.
  */
-class SearchViewModel(application: Application) : GalleryListViewModel(application) {
+class SearchViewModel(application: Application) : GalleryListViewModel(application, "Search") {
 
     var sortMode by mutableStateOf(SortMode.DATE_ADDED)
         private set
@@ -57,27 +50,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     private var cachedSortMode: SortMode? = null
 
     init {
-        searchState.state.let {
-            sortMode = it.sortMode
-            searchBarOffset = it.searchBarOffset
-            restore(storedQuery = it.query, storedPage = it.page)
-        }
+        sortMode = searchState.state.sortMode
+        restore(searchState.state)
 
-        // Watching the state beats writing from each setter: the page also moves
-        // when a load clamps it, which no caller goes through.
-        viewModelScope.launch {
-            snapshotFlow {
-                SearchState(
-                    query = query,
-                    sortMode = sortMode,
-                    page = currentPage,
-                    searchBarOffset = searchBarOffset,
-                )
-            }
-                .drop(1)
-                .debounce(STATE_WRITE_DEBOUNCE_MS)
-                .collect(searchState::set)
-        }
+        persistTo(searchState) { stateSnapshot().copy(sortMode = sortMode) }
     }
 
     override suspend fun galleryIDs(): IntArray {
@@ -86,6 +62,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedIDs?.let {
             if (cachedQuery == currentQuery && cachedSortMode == sortMode) return it
         }
+
+        val shape = currentQuery?.shape() ?: "everything"
+        Crashlytics.setCustomKey("last_query", "$listName $shape")
+        Crashlytics.log("$listName: evaluating $shape sorted by $sortMode")
 
         // A null query means "everything", which doSearch expresses as an empty
         // string; anything else goes through the tree.
