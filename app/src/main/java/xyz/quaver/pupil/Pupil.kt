@@ -95,6 +95,9 @@ val searchHistory = SetStore(
 val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
 val searchState = GalleryListStateStore(fileName = "search_state.json")
+val historyState = GalleryListStateStore(fileName = "history_state.json")
+val favoritesState = GalleryListStateStore(fileName = "favorites_state.json")
+val downloadsState = GalleryListStateStore(fileName = "downloads_state.json")
 val listStyle = ListStyleStore(fileName = "list_style")
 
 private const val BROWSER_USER_AGENT =
@@ -314,6 +317,9 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         readProgress.init(this)
         nightMode.init(this)
         searchState.init(this)
+        historyState.init(this)
+        favoritesState.init(this)
+        downloadsState.init(this)
         listStyle.init(this)
 
         // Here rather than wherever the downloads are first wanted: the manager

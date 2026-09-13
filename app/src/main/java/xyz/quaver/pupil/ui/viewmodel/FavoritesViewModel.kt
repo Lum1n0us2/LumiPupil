@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui.viewmodel
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
 import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.favoritesState
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.FavoritesScreen].
@@ -29,7 +30,8 @@ import xyz.quaver.pupil.favorites
  * its reverse. Unfavouriting one from its own card takes it off the list as
  * you watch, which is the store doing its job.
  */
-class FavoritesViewModel(application: Application) : LocalGalleryListViewModel(application, "Favorites") {
+class FavoritesViewModel(application: Application) :
+    LocalGalleryListViewModel(application, "Favorites", favoritesState) {
 
     override fun localIDs() = favorites.items.asReversed()
 
