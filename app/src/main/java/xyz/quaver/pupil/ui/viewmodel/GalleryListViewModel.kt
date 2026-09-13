@@ -53,7 +53,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/** Scrolling moves the search bar every frame, so a burst settles before it is written. */
+/** Scrolling moves the list every frame, so a burst settles before it is written. */
 private const val STATE_WRITE_DEBOUNCE_MS = 500L
 
 /**
@@ -80,6 +80,16 @@ abstract class GalleryListViewModel(
      * scrolled off the top.
      */
     var searchBarOffset by mutableIntStateOf(0)
+
+    /**
+     * Where the list is scrolled, kept here rather than in the composition: the
+     * list is rebuilt from nothing whenever the screen is, and its own saved
+     * position is measured away by the empty list the reload starts from.
+     */
+    var firstVisibleItemIndex by mutableIntStateOf(0)
+        private set
+    var firstVisibleItemScrollOffset by mutableIntStateOf(0)
+        private set
 
     var currentPage by mutableIntStateOf(1)
         private set
@@ -144,7 +154,13 @@ abstract class GalleryListViewModel(
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
         currentPage = page
+        onScroll(0, 0)
         load()
+    }
+
+    fun onScroll(index: Int, offset: Int) {
+        firstVisibleItemIndex = index
+        firstVisibleItemScrollOffset = offset
     }
 
     fun onQueryChange(newQuery: SearchQuery?) {
@@ -160,6 +176,8 @@ abstract class GalleryListViewModel(
     protected fun restore(state: GalleryListState) {
         query = state.query
         currentPage = state.page.coerceAtLeast(1)
+        firstVisibleItemIndex = state.firstVisibleItemIndex
+        firstVisibleItemScrollOffset = state.firstVisibleItemScrollOffset
         searchBarOffset = state.searchBarOffset
     }
 
@@ -167,6 +185,8 @@ abstract class GalleryListViewModel(
     protected fun stateSnapshot() = GalleryListState(
         query = query,
         page = currentPage,
+        firstVisibleItemIndex = firstVisibleItemIndex,
+        firstVisibleItemScrollOffset = firstVisibleItemScrollOffset,
         searchBarOffset = searchBarOffset,
     )
 
@@ -185,6 +205,7 @@ abstract class GalleryListViewModel(
 
     protected fun goToFirstPage() {
         currentPage = 1
+        onScroll(0, 0)
         load()
     }
 
@@ -224,7 +245,10 @@ abstract class GalleryListViewModel(
                         loadedIDs = ids
                         totalItems = ids.size
                         maxPage = pageCount
-                        currentPage = page
+                        if (page != currentPage) {
+                            currentPage = page
+                            onScroll(0, 0)
+                        }
                     }
 
                     val from = max((page - 1) * itemsPerPage, 0)

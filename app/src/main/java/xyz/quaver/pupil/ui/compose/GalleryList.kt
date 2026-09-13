@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -131,8 +132,6 @@ fun GalleryList(
 
     var searchBarState by rememberSaveable { mutableStateOf(HitomiSearchBarState.NORMAL) }
 
-    // A page turn replaces the whole list, so start it back at the top the way
-    // rebinding the RecyclerView did.
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
 
@@ -140,17 +139,34 @@ fun GalleryList(
 
     val pullToRefreshState = rememberPullToRefreshState()
 
-    LaunchedEffect(viewModel.currentPage) {
-        if (listStyle.style == ListStyle.GRID) gridState.scrollToItem(0)
-        else listState.scrollToItem(0)
-    }
-
-    LaunchedEffect(grid) {
-        if (grid) gridState.scrollToItem(listState.firstVisibleItemIndex)
-        else listState.scrollToItem(gridState.firstVisibleItemIndex)
-    }
-
     val listShown = viewModel.exception == null && viewModel.galleries.isNotEmpty()
+
+    // A page still filling up measures as a list at the top, so the position
+    // the view model keeps is only put back, and only followed, once a whole
+    // page is on screen -- a refresh never stops showing one. A page turn
+    // arrives here having already reset it.
+    val pageSettled = listShown && (!viewModel.loading || viewModel.refreshing)
+
+    LaunchedEffect(pageSettled, grid) {
+        if (!pageSettled) return@LaunchedEffect
+
+        if (grid)
+            gridState.scrollToItem(
+                viewModel.firstVisibleItemIndex,
+                viewModel.firstVisibleItemScrollOffset,
+            )
+        else
+            listState.scrollToItem(
+                viewModel.firstVisibleItemIndex,
+                viewModel.firstVisibleItemScrollOffset,
+            )
+
+        snapshotFlow {
+            if (grid) gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            else listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) -> viewModel.onScroll(index, offset) }
+    }
+
     val listAtTop by remember(listState, gridState) {
         derivedStateOf {
             if (listStyle.style == ListStyle.GRID)

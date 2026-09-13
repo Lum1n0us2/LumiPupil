@@ -44,6 +44,8 @@ data class GalleryListState(
     val query: SearchQuery? = null,
     val sortMode: SortMode = SortMode.DATE_ADDED,
     val page: Int = 1,
+    val firstVisibleItemIndex: Int = 0,
+    val firstVisibleItemScrollOffset: Int = 0,
     val searchBarOffset: Int = 0,
 )
 
