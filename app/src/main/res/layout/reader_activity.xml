@@ -24,6 +24,17 @@
     android:background="@android:color/darker_gray"
     tools:context=".ui.ReaderActivity">
 
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+    <!-- A sibling of the list rather than its parent, so the scroller can be
+         inset while the pages stay edge to edge. Paired up in ReaderActivity
+         with attachFastScrollerToRecyclerView, which is what the scroller
+         would otherwise do for itself with a RecyclerView child. -->
     <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
         android:id="@+id/scroller"
         android:layout_width="match_parent"
@@ -34,16 +45,7 @@
         app:handleHeight="72dp"
         app:handleVisibilityDuration="1000"
         app:handleWidth="24dp"
-        app:popupDrawable="@android:color/transparent">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerview"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
-
-    </com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller>
+        app:popupDrawable="@android:color/transparent" />
 
     <include
         android:id="@+id/eye_card"
