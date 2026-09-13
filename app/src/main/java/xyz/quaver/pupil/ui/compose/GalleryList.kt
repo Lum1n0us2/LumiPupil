@@ -203,6 +203,7 @@ fun GalleryList(
             canTurnNext = canTurnNext,
             onPageTurn = viewModel::goToPage,
             modifier = modifier.fillMaxSize(),
+            topInset = statusBarHeight + searchBarSpace,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val exception = viewModel.exception
