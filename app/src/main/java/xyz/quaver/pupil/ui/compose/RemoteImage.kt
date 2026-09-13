@@ -18,9 +18,6 @@
 
 package xyz.quaver.pupil.ui.compose
 
-import android.graphics.BitmapFactory
-import android.util.LruCache
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -28,64 +25,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import coil3.compose.SubcomposeAsyncImage
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.hitomi.hitomiClient
 
 /**
- * Thumbnail loader over [hitomiClient], which owns the Referer and User-Agent the
- * image hosts require.
+ * A gallery image the app doesn't already hold decoded, named by a URL on the
+ * image hosts or by a uri a saved gallery has on disk.
+ *
+ * Coil does the fetching, caching and sampling; spelled out here are only the two
+ * states it draws nothing for on its own.
  */
-private object ThumbnailCache {
-    // Roughly 1/8 of the heap, the conventional bitmap cache budget.
-    private val maxSize = (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()
-
-    private val cache = object : LruCache<String, ImageBitmap>(maxSize) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int =
-            value.height * value.width * 4 / 1024
-    }
-
-    operator fun get(url: String): ImageBitmap? = cache.get(url)
-
-    operator fun set(url: String, bitmap: ImageBitmap) {
-        cache.put(url, bitmap)
-    }
-}
-
-private sealed interface ImageState {
-    data object Loading : ImageState
-    data class Success(val bitmap: ImageBitmap) : ImageState
-    data object Error : ImageState
-}
-
-private suspend fun loadThumbnail(url: String): ImageState = withContext(Dispatchers.IO) {
-    ThumbnailCache[url]?.let { return@withContext ImageState.Success(it) }
-
-    runCatching {
-        val bytes = hitomiClient.getImage(url)
-
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            ?.asImageBitmap()
-            ?: error("Failed to decode image")
-    }.fold(
-        onSuccess = { bitmap ->
-            ThumbnailCache[url] = bitmap
-            ImageState.Success(bitmap)
-        },
-        onFailure = { ImageState.Error },
-    )
-}
-
 @Composable
 fun RemoteImage(
     url: String?,
@@ -98,28 +52,23 @@ fun RemoteImage(
         return
     }
 
-    val state by produceState<ImageState>(ImageState.Loading, url) {
-        value = ImageState.Loading
-        value = loadThumbnail(url)
-    }
-
-    when (val current = state) {
-        is ImageState.Success -> Image(
-            bitmap = current.bitmap,
-            contentDescription = contentDescription,
-            modifier = modifier,
-            contentScale = contentScale,
-        )
-
-        ImageState.Loading -> Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator(Modifier.size(24.dp))
-        }
-
-        ImageState.Error -> ImagePlaceholder(modifier)
-    }
+    SubcomposeAsyncImage(
+        model = url,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale,
+        loading = {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+            }
+        },
+        error = { ImagePlaceholder(Modifier.matchParentSize()) },
+    )
 }
 
 @Composable
