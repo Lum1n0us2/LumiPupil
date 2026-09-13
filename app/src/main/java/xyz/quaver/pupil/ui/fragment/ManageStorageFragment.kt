@@ -40,6 +40,7 @@ import xyz.quaver.io.util.readText
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.json
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.util.byteToString
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -136,6 +137,7 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
                         setMessage(R.string.settings_clear_history_alert_message)
                         setPositiveButton(android.R.string.ok) { _, _ ->
                             histories.clear()
+                            readProgress.clear()
                             summary = context.getString(R.string.settings_clear_history_summary, histories.size)
                         }
                         setNegativeButton(android.R.string.cancel) { _, _ -> }

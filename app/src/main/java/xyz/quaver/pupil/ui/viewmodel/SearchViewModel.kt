@@ -103,6 +103,8 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedIDs = null
     }
 
+    fun randomGalleryID(): Int? = cachedIDs?.randomOrNull()
+
     fun onDefaultQueryChange() {
         goToFirstPage()
     }

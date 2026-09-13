@@ -21,11 +21,13 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -65,9 +67,10 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
  * The gallery list every top level destination is built from: a floating search
  * bar over a page of [GalleryBlockCard]s, with the pull-to-turn gesture around it.
  *
- * [actions] lead the collapsed search bar's trailing row, ahead of the jump to
- * page action every list has. [onRemoveFromHistory] is only for the history
- * list, the one list a card can be dropped from.
+ * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
+ * menu every list has; [menuActions] adds items to that menu, above the jump to
+ * page action. [onRemoveFromHistory] is only for the history list, the one list
+ * a card can be dropped from.
  */
 @Composable
 fun GalleryList(
@@ -76,6 +79,7 @@ fun GalleryList(
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
+    menuActions: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -153,10 +157,11 @@ fun GalleryList(
         actions = {
             actions()
 
-            JumpToPageMenu(
+            GalleryListMenu(
                 currentPage = viewModel.currentPage,
                 maxPage = viewModel.maxPage,
                 onPageChange = viewModel::goToPage,
+                menuActions = menuActions,
             )
         },
     ) {
@@ -199,31 +204,41 @@ fun GalleryList(
                         Text(stringResource(R.string.main_no_result))
                     }
 
-                    else -> LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(nestedScroll),
-                        // Leave room for the status bar and the floating search bar.
-                        contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
-                            top = statusBarHeight + searchBarSpace + 8.dp,
-                            bottom = 8.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                            GalleryBlockCard(
-                                galleryBlock = galleryBlock,
-                                onClick = { onGalleryClick(galleryBlock.id) },
-                                onShowDetail = { onShowDetail(galleryBlock.id) },
-                                onTagClick = viewModel::onQueryChange,
-                                onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                    { remove(galleryBlock.id) }
-                                },
-                            )
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(nestedScroll),
+                            // Leave room for the status bar and the floating search bar.
+                            contentPadding = PaddingValues(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = statusBarHeight + searchBarSpace + 8.dp,
+                                bottom = 8.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                GalleryBlockCard(
+                                    galleryBlock = galleryBlock,
+                                    onClick = { onGalleryClick(galleryBlock.id) },
+                                    onShowDetail = { onShowDetail(galleryBlock.id) },
+                                    onTagClick = viewModel::onQueryChange,
+                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                        { remove(galleryBlock.id) }
+                                    },
+                                )
+                            }
                         }
+
+                        FastScroller(
+                            state = listState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(top = statusBarHeight + searchBarSpace),
+                        )
                     }
                 }
             }

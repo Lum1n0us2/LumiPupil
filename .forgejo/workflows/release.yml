@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      beta:
+        description: "Publish as a prerelease, keeping the current stable's versionCode"
+        required: false
+        default: false
+        type: boolean
   # Publishing the draft by hand is what finishes a release, so the README
   # link is updated from that event rather than from the build below.
   release:
@@ -69,6 +74,8 @@ jobs:
 
       - name: Resolve version and previous tag
         id: ver
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
@@ -81,19 +88,49 @@ jobs:
           PREV="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"  # latest existing tag = previous release
           echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
           echo "prev_tag=$PREV"   >> "$GITHUB_OUTPUT"
 
           # Runners disagree on whether a boolean input arrives as a boolean or
-          # as text, so it is flattened here and compared as a string after.
+          # as text, so these are flattened here and compared as strings after.
           case "${{ inputs.notes_only }}" in
             true|True|TRUE|yes|1) NOTES_ONLY=true ;;
             *)                    NOTES_ONLY=false ;;
           esac
+          case "${{ inputs.beta }}" in
+            true|True|TRUE|yes|1) BETA=true ;;
+            *)                    BETA=false ;;
+          esac
           echo "notes_only=$NOTES_ONLY" >> "$GITHUB_OUTPUT"
+          echo "beta=$BETA"             >> "$GITHUB_OUTPUT"
+
+          # Android refuses a lower versionCode, so a beta reuses the stable's
+          # to leave the stable APK installable over it.
+          if [ "$BETA" = true ]; then
+            STABLE=$(curl -sS "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases?limit=100" \
+              -H "Authorization: token $TOKEN" \
+              | jq -c 'first(.[] | select(.draft == false and .prerelease == false)) // empty')
+            STABLE_TAG=$(echo "$STABLE" | jq -r '.tag_name // empty')
+            STABLE_APK=$(echo "$STABLE" | jq -r 'first(.assets[]? | select(.name | test("^Pupil-v.+\\.apk$")) | .browser_download_url) // empty')
+            if [ -z "$STABLE_APK" ]; then
+              echo "A beta keeps the stable's versionCode, but no published stable release has an APK to read it from."
+              exit 1
+            fi
+            APK="$(mktemp --suffix=.apk)"
+            curl -sSfL -o "$APK" "$STABLE_APK"
+            BUILD="$(apkanalyzer manifest version-code "$APK")"
+            rm -f "$APK"
+            case "$BUILD" in
+              ''|*[!0-9]*) echo "Could not read the versionCode of stable $STABLE_TAG's APK (got '$BUILD')."; exit 1 ;;
+            esac
+            echo "Beta: keeping the versionCode of stable $STABLE_TAG (code $BUILD)."
+          fi
+
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
           if [ "$NOTES_ONLY" = true ]; then
             echo "Rewriting the notes for $VERSION; notes since '${PREV:-start of history}'"
+          elif [ "$BETA" = true ]; then
+            echo "Building beta $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
           else
             echo "Building $VERSION (code $BUILD); notes since '${PREV:-start of history}'"
           fi
@@ -285,8 +322,9 @@ jobs:
           # A draft carries tag_name and target_commitish without creating the
           # tag; both are applied when you hit Publish, so the tag still lands
           # on the commit that was actually built here.
-          REL=$(jq -n --arg tag "$TAG" --arg name "Pupil v$V released" --arg target "$GITHUB_SHA" --rawfile body body.md \
-            '{tag_name:$tag, name:$name, body:$body, target_commitish:$target, draft:true}' \
+          REL=$(jq -n --arg tag "$TAG" --arg name "Pupil v$V released" --arg target "$GITHUB_SHA" \
+                      --argjson pre ${{ steps.ver.outputs.beta }} --rawfile body body.md \
+            '{tag_name:$tag, name:$name, body:$body, target_commitish:$target, draft:true, prerelease:$pre}' \
             | curl -sS -X POST "$SERVER/api/v1/repos/$REPO/releases" \
                 -H "Authorization: token $TOKEN" \
                 -H "Content-Type: application/json" -d @-)
@@ -298,8 +336,14 @@ jobs:
             -H "Authorization: token $TOKEN" \
             -F "attachment=@Pupil-v$V.apk;type=application/vnd.android.package-archive" >/dev/null
 
-          echo "Draft v$V ready with the APK attached: $SERVER/$REPO/releases"
-          echo "Review the notes, edit if needed, then Publish — that creates the tag and updates the README link."
+          if [ "${{ steps.ver.outputs.beta }}" = true ]; then
+            echo "Draft beta v$V ready with the APK attached: $SERVER/$REPO/releases"
+            echo "Review the notes, edit if needed, then Publish — that creates the tag. A prerelease"
+            echo "reaches only the users who opted into betas, and leaves the README link alone."
+          else
+            echo "Draft v$V ready with the APK attached: $SERVER/$REPO/releases"
+            echo "Review the notes, edit if needed, then Publish — that creates the tag and updates the README link."
+          fi
 
       # Only the body is touched, so the APK attached by the build that made
       # this draft survives the rewrite.

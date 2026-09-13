@@ -19,10 +19,16 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,24 +50,53 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 
+/**
+ * The collapsed search bar's overflow: the jump to page action every gallery
+ * list has, under whatever items [menuActions] adds for the screen.
+ */
 @Composable
-fun JumpToPageMenu(currentPage: Int, maxPage: Int, onPageChange: (Int) -> Unit) {
-    var showDialog by remember { mutableStateOf(false) }
+fun GalleryListMenu(
+    currentPage: Int,
+    maxPage: Int,
+    onPageChange: (Int) -> Unit,
+    menuActions: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { showDialog = true }, enabled = maxPage > 1) {
-        Icon(
-            painterResource(R.drawable.ic_jump),
-            contentDescription = stringResource(R.string.main_jump_title),
-        )
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.main_menu_more),
+            )
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            menuActions { expanded = false }
+
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.main_jump_title)) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.ic_jump), contentDescription = null)
+                },
+                enabled = maxPage > 1,
+                onClick = {
+                    expanded = false
+                    showJumpDialog = true
+                },
+            )
+        }
     }
 
-    if (showDialog)
+    // Outside the menu, whose content leaves composition as it closes.
+    if (showJumpDialog)
         JumpToPageDialog(
             currentPage = currentPage,
             maxPage = maxPage,
-            onDismiss = { showDialog = false },
+            onDismiss = { showJumpDialog = false },
             onConfirm = {
-                showDialog = false
+                showJumpDialog = false
                 onPageChange(it)
             },
         )
