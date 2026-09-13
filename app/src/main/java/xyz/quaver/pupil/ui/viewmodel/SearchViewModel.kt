@@ -22,11 +22,6 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.hitomi.doSearch
@@ -36,10 +31,6 @@ import xyz.quaver.pupil.hitomi.shape
 import xyz.quaver.pupil.searchState
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.DefaultQuery
-import xyz.quaver.pupil.util.SearchState
-
-/** Scrolling moves the bar every frame, so a burst settles before it is written. */
-private const val STATE_WRITE_DEBOUNCE_MS = 500L
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.SearchScreen].
@@ -59,27 +50,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     private var cachedSortMode: SortMode? = null
 
     init {
-        searchState.state.let {
-            sortMode = it.sortMode
-            searchBarOffset = it.searchBarOffset
-            restore(storedQuery = it.query, storedPage = it.page)
-        }
+        sortMode = searchState.state.sortMode
+        restore(searchState.state)
 
-        // Watching the state beats writing from each setter: the page also moves
-        // when a load clamps it, which no caller goes through.
-        viewModelScope.launch {
-            snapshotFlow {
-                SearchState(
-                    query = query,
-                    sortMode = sortMode,
-                    page = currentPage,
-                    searchBarOffset = searchBarOffset,
-                )
-            }
-                .drop(1)
-                .debounce(STATE_WRITE_DEBOUNCE_MS)
-                .collect(searchState::set)
-        }
+        persistTo(searchState) { stateSnapshot().copy(sortMode = sortMode) }
     }
 
     override suspend fun galleryIDs(): IntArray {

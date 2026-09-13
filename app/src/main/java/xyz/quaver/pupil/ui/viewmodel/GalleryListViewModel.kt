@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,12 +44,17 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.util.Crashlytics
+import xyz.quaver.pupil.util.GalleryListState
+import xyz.quaver.pupil.util.GalleryListStateStore
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.heapUsage
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+
+/** Scrolling moves the search bar every frame, so a burst settles before it is written. */
+private const val STATE_WRITE_DEBOUNCE_MS = 500L
 
 /**
  * Shared backing for the gallery lists rendered by
@@ -151,9 +157,30 @@ abstract class GalleryListViewModel(
      * Seeds the list without loading, for a subclass restoring what it stored.
      * [load] clamps a page the list has since shrunk past.
      */
-    protected fun restore(storedQuery: SearchQuery?, storedPage: Int) {
-        query = storedQuery
-        currentPage = storedPage.coerceAtLeast(1)
+    protected fun restore(state: GalleryListState) {
+        query = state.query
+        currentPage = state.page.coerceAtLeast(1)
+        searchBarOffset = state.searchBarOffset
+    }
+
+    /** The state every list keeps, for a subclass to add its own to. */
+    protected fun stateSnapshot() = GalleryListState(
+        query = query,
+        page = currentPage,
+        searchBarOffset = searchBarOffset,
+    )
+
+    /**
+     * Watching the state beats writing from each setter: the page also moves
+     * when a load clamps it, which no caller goes through.
+     */
+    protected fun persistTo(store: GalleryListStateStore, snapshot: () -> GalleryListState) {
+        viewModelScope.launch {
+            snapshotFlow(snapshot)
+                .drop(1)
+                .debounce(STATE_WRITE_DEBOUNCE_MS)
+                .collect(store::set)
+        }
     }
 
     protected fun goToFirstPage() {

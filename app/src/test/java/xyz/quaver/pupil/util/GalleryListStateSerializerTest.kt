@@ -9,18 +9,18 @@ import xyz.quaver.pupil.hitomi.SortMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-class SearchStateSerializerTest {
+class GalleryListStateSerializerTest {
 
     private suspend fun read(stored: String) =
-        SearchStateSerializer.readFrom(ByteArrayInputStream(stored.encodeToByteArray()))
+        GalleryListStateSerializer.readFrom(ByteArrayInputStream(stored.encodeToByteArray()))
 
-    private suspend fun write(state: SearchState) = ByteArrayOutputStream()
-        .also { SearchStateSerializer.writeTo(state, it) }
+    private suspend fun write(state: GalleryListState) = ByteArrayOutputStream()
+        .also { GalleryListStateSerializer.writeTo(state, it) }
         .toString(Charsets.UTF_8.name())
 
     @Test
     fun `round trips a whole screen worth of state`() = runTest {
-        val state = SearchState(
+        val state = GalleryListState(
             query = SearchQuery.Tag("artist", "someone"),
             sortMode = SortMode.POPULAR_WEEK,
             page = 4,
@@ -33,14 +33,14 @@ class SearchStateSerializerTest {
     @Test
     fun `a state written before a field existed keeps the rest`() = runTest {
         assertEquals(
-            SearchState(sortMode = SortMode.RANDOM, page = 2),
+            GalleryListState(sortMode = SortMode.RANDOM, page = 2),
             read("""{"sortMode":"RANDOM","page":2}"""),
         )
     }
 
     @Test
     fun `a state written after a field was dropped keeps the rest`() = runTest {
-        assertEquals(SearchState(page = 3), read("""{"page":3,"itemsPerPage":25}"""))
+        assertEquals(GalleryListState(page = 3), read("""{"page":3,"itemsPerPage":25}"""))
     }
 
     @Test
