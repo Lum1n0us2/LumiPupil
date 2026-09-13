@@ -90,6 +90,7 @@ val searchHistory = SetStore(
 val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
 val searchState = SearchStateStore(fileName = "search_state.json")
+val listStyle = ListStyleStore(fileName = "list_style")
 
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
@@ -298,6 +299,7 @@ class Pupil : Application() {
         readProgress.init(this)
         nightMode.init(this)
         searchState.init(this)
+        listStyle.init(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 

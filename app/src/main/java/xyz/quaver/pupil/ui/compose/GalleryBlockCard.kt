@@ -81,10 +81,12 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
+import xyz.quaver.pupil.util.ListStyle
 import xyz.quaver.pupil.util.ReadProgress
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
@@ -228,7 +230,7 @@ fun GalleryBlockCard(
                     )
                 }
 
-                if (galleryBlock.relatedTags.isEmpty()) {
+                if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
                     Spacer(Modifier.height(8.dp))
                 } else {
                     // Favourites first, then female / male / everything else.
