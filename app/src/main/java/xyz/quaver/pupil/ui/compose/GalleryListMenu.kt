@@ -24,12 +24,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,8 +52,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.listStyle
+import xyz.quaver.pupil.util.ListStyle
 
-/** The collapsed search bar's overflow: the actions every gallery list has. */
+/**
+ * The collapsed search bar's overflow: the actions every gallery list has, and
+ * under them the style it is drawn in.
+ */
 @Composable
 fun GalleryListMenu(
     currentPage: Int,
@@ -93,6 +102,22 @@ fun GalleryListMenu(
                     showJumpDialog = true
                 },
             )
+
+            HorizontalDivider()
+
+            ListStyle.entries.forEach { style ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(style.label)) },
+                    leadingIcon = { Icon(style.icon, contentDescription = null) },
+                    trailingIcon = {
+                        RadioButton(selected = listStyle.style == style, onClick = null)
+                    },
+                    onClick = {
+                        expanded = false
+                        listStyle.set(style)
+                    },
+                )
+            }
         }
     }
 
@@ -155,3 +180,15 @@ private fun JumpToPageDialog(
         },
     )
 }
+
+private val ListStyle.icon
+    get() = when (this) {
+        ListStyle.DETAILED -> Icons.Default.ViewAgenda
+        ListStyle.THIN -> Icons.AutoMirrored.Filled.ViewList
+    }
+
+private val ListStyle.label
+    get() = when (this) {
+        ListStyle.DETAILED -> R.string.main_menu_detailed
+        ListStyle.THIN -> R.string.main_menu_thin
+    }
