@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -71,7 +72,14 @@ abstract class LocalGalleryListViewModel(
 
         load()
 
-        viewModelScope.launch { source().drop(1).collect { load() } }
+        viewModelScope.launch {
+            // A subclass is still being constructed here, so its own fields are
+            // unassigned, and viewModelScope runs a launch on the spot when it
+            // is already on the main thread. [source] waits for a dispatch.
+            yield()
+
+            source().drop(1).collect { load() }
+        }
     }
 
     override fun invalidateQueryCache() {
