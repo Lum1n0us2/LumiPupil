@@ -27,13 +27,32 @@ import xyz.quaver.pupil.favoritesState
  * Backs [xyz.quaver.pupil.ui.compose.FavoritesScreen].
  *
  * [favorites] keeps the most recently favourited gallery last, so the list is
- * its reverse. Unfavouriting one from its own card takes it off the list as
- * you watch, which is the store doing its job.
+ * its reverse.
+ *
+ * A gallery unfavourited from its own card keeps its place until the list is
+ * built again -- a pull to refresh, or the next time the app starts. The star
+ * empties where it was tapped, which is the answer the tap was after; taking
+ * the card away as well moves everything below it up under the finger, and
+ * leaves nothing to tap again when the star was a mistake.
+ *
+ * Newly favourited galleries still arrive as they are added.
  */
 class FavoritesViewModel(application: Application) :
     LocalGalleryListViewModel(application, "Favorites", favoritesState) {
 
-    override fun localIDs() = favorites.items.asReversed()
+    private var shown: List<Int> = emptyList()
 
-    override fun source() = snapshotFlow { favorites.items }
+    override fun localIDs(): List<Int> {
+        shown = favorites.items.asReversed().filterNot(shown::contains) + shown
+        return shown
+    }
+
+    // Holding the unfavourited IDs means the set this answers for changes only
+    // when one is added, so a removal no longer reloads the page it is on.
+    override fun source() = snapshotFlow { favorites.items.toSet() + shown }
+
+    override fun refresh() {
+        shown = emptyList()
+        super.refresh()
+    }
 }
