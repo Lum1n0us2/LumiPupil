@@ -144,7 +144,7 @@ abstract class GalleryListViewModel(
     fun randomGalleryID(): Int? = loadedIDs?.randomOrNull()
 
     /** Re-runs the current query against hitomi rather than against what is cached. */
-    fun refresh() {
+    open fun refresh() {
         if (refreshing) return
         refreshing = true
         invalidateQueryCache()
