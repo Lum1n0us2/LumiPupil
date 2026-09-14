@@ -336,25 +336,24 @@ private fun TagSuggestionList(
                 pickFavoriteArtists != null ||
                 pickReadLater != null
 
-            if (hasContent) Column(
-                modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (pickFavoriteArtists != null) FavoriteArtistsChip(onClick = pickFavoriteArtists)
+            if (hasContent) Column(Modifier.padding(vertical = 4.dp)) {
+                if (pickFavoriteArtists != null)
+                    FavoriteArtistsSuggestionRow(onClick = pickFavoriteArtists)
 
-                if (pickReadLater != null) ReadLaterChip(onClick = pickReadLater)
+                if (pickReadLater != null) ReadLaterSuggestionRow(onClick = pickReadLater)
 
                 suggestions.forEach { suggestion ->
-                    FavoritableTagChip(
+                    TagSuggestionRow(
                         tag = suggestion.toString(),
-                        showFavoriteToggle = false,
                         onClick = { onPick(suggestion) },
                         content = { area, tagPart ->
                             val label = tagLabel(area, tagPart)
 
                             Text(
-                                if (label.equals(tagPart, ignoreCase = true)) label
-                                else "$label ($tagPart)"
+                                text = if (label.equals(tagPart, ignoreCase = true)) label
+                                else "$label ($tagPart)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         },
                     )
