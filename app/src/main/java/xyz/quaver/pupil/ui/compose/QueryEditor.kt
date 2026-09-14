@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -505,6 +506,7 @@ fun TagInputField(
     onSubmitEmpty: (() -> Unit)? = null,
     suggestFavorites: Boolean = true,
     autoFocus: Boolean = true,
+    suggestionsAbove: Boolean = false,
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -575,6 +577,28 @@ fun TagInputField(
         }
     }
 
+    val suggestions: @Composable () -> Unit = {
+        when (val current = lookup) {
+            is GalleryLookup.Found -> GalleryHit(current.block) { open(current.block.id) }
+
+            GalleryLookup.Loading -> LoadingRow()
+
+            // A number nothing answers to is just another tag to search for.
+            else -> TagSuggestionList(
+                namespace = namespace,
+                tag = tag,
+                onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
+                    { commitFavorites(); reset() }
+                },
+                onPickReadLater = onCommitReadLater?.let { commitReadLater ->
+                    { commitReadLater(); reset() }
+                },
+                suggestFavorites = suggestFavorites,
+                onPick = { commit(it.namespace, it.tag) },
+            )
+        }
+    }
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
@@ -586,6 +610,14 @@ fun TagInputField(
                 .fillMaxWidth()
                 .padding(8.dp),
         ) {
+            if (suggestionsAbove) Box(
+                Modifier
+                    .heightIn(max = 280.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                suggestions()
+            }
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -611,25 +643,7 @@ fun TagInputField(
                 trailing?.invoke()
             }
 
-            when (val current = lookup) {
-                is GalleryLookup.Found -> GalleryHit(current.block) { open(current.block.id) }
-
-                GalleryLookup.Loading -> LoadingRow()
-
-                // A number nothing answers to is just another tag to search for.
-                else -> TagSuggestionList(
-                    namespace = namespace,
-                    tag = tag,
-                    onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
-                        { commitFavorites(); reset() }
-                    },
-                    onPickReadLater = onCommitReadLater?.let { commitReadLater ->
-                        { commitReadLater(); reset() }
-                    },
-                    suggestFavorites = suggestFavorites,
-                    onPick = { commit(it.namespace, it.tag) },
-                )
-            }
+            if (!suggestionsAbove) suggestions()
         }
     }
 }
@@ -965,42 +979,50 @@ fun QueryEditor(
         }
     }
 
-    Column(
-        modifier = modifier
-            .onGloballyPositioned { topY = it.positionInRoot().y }
-            .verticalScroll(scrollState)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        when (val root = controller.root.query.value) {
-            null -> Unit
+    Column(modifier) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onGloballyPositioned { topY = it.positionInRoot().y }
+                .verticalScroll(scrollState)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (val root = controller.root.query.value) {
+                null -> Unit
 
-            is EditableSearchQueryState.And -> TermRow {
-                root.queries.forEach { term ->
-                    QueryEditorQueryView(
-                        state = term,
-                        activeOrGroup = controller.openOrGroup,
-                        onQueryRemove = controller::remove,
-                        requestScrollTo = requestScrollTo,
-                    )
+                is EditableSearchQueryState.And -> TermRow {
+                    root.queries.forEach { term ->
+                        QueryEditorQueryView(
+                            state = term,
+                            activeOrGroup = controller.openOrGroup,
+                            onQueryRemove = controller::remove,
+                            requestScrollTo = requestScrollTo,
+                        )
+                    }
                 }
-            }
 
-            else -> QueryEditorQueryView(
-                state = root,
-                activeOrGroup = controller.openOrGroup,
-                onQueryRemove = controller::remove,
-                requestScrollTo = requestScrollTo,
-            )
+                else -> QueryEditorQueryView(
+                    state = root,
+                    activeOrGroup = controller.openOrGroup,
+                    onQueryRemove = controller::remove,
+                    requestScrollTo = requestScrollTo,
+                )
+            }
         }
 
         TagInputField(
             onCommit = controller::commit,
             onOpenGallery = onOpenGallery,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .padding(bottom = 8.dp),
             onCommitFavoriteArtists = controller::commitFavoriteArtists,
             onCommitReadLater = controller::commitReadLater,
             onSubmitEmpty = onSubmit,
+            suggestionsAbove = true,
             leading = {
                 ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
             },
