@@ -437,11 +437,12 @@ private fun TagTextField(
     focusRequester: FocusRequester = remember { FocusRequester() },
     onFocusChanged: (Boolean) -> Unit = { },
 ) {
-    var selection by remember(tag) { mutableStateOf(TextRange(tag.length)) }
-    var composition by remember { mutableStateOf<TextRange?>(null) }
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(tag, TextRange(tag.length)))
+    }
 
-    val textFieldValue = remember(tag, selection, composition) {
-        TextFieldValue(tag, selection, composition)
+    if (textFieldValue.text != tag) {
+        textFieldValue = TextFieldValue(tag, TextRange(tag.length))
     }
 
     OutlinedTextField(
@@ -458,11 +459,8 @@ private fun TagTextField(
                 when {
                     // Backspace on an empty tag drops back into the namespace.
                     event.key == Key.Backspace && tag.isEmpty() -> {
-                        val newTag = namespace?.dropLast(1) ?: ""
                         onNamespaceChange(null)
-                        onTagChange(newTag)
-                        selection = TextRange(newTag.length)
-                        composition = null
+                        onTagChange(namespace?.dropLast(1) ?: "")
                         true
                     }
 
@@ -491,8 +489,7 @@ private fun TagTextField(
                 onTagChange("")
             } else onTagChange(newTag)
 
-            selection = newValue.selection
-            composition = newValue.composition
+            textFieldValue = newValue
         },
     )
 }
