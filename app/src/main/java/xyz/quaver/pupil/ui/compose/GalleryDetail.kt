@@ -204,6 +204,10 @@ private fun GalleryDetail(
         }
     }
 
+    // Sorted once per gallery rather than on every recomposition: unfavouriting
+    // a tag leaves it where it is instead of moving it out from under the tap.
+    val contentTags = remember(gallery) { gallery.contentTags() }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -236,7 +240,7 @@ private fun GalleryDetail(
 
         item { TagGroup(gallery.creditTags(), onTagClick) }
 
-        if (gallery.tags.isNotEmpty()) item { TagGroup(gallery.contentTags(), onTagClick) }
+        if (contentTags.isNotEmpty()) item { TagGroup(contentTags, onTagClick) }
 
         if (gallery.thumbnails.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.gallery_thumbnails)) }

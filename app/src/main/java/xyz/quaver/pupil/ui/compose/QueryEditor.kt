@@ -319,11 +319,14 @@ private fun TagSuggestionList(
         }
     }
 
-    val suggestions = when {
-        !showPresets -> suggestionList
-        suggestFavorites -> favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
-        else -> emptyList()
+    // Taken once per list rather than read live: unfavouriting a tag from here
+    // leaves the row in place, so the tap can be taken back.
+    val favorites = remember(showPresets, suggestFavorites) {
+        if (suggestFavorites) favoriteTags.items.map { SearchQuery.Tag(it.area, it.tag) }
+        else emptyList()
     }
+
+    val suggestions = if (showPresets) favorites else suggestionList
 
     when (suggestions) {
         null -> LoadingRow()
