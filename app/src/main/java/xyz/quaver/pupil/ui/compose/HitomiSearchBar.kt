@@ -274,6 +274,136 @@ fun FavoritableTagChip(
     }
 }
 
+/**
+ * A full-width row in a list of things to pick from, where a chip would only
+ * hug its own label.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SuggestionRow(
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    icon: @Composable () -> Unit,
+    trailing: @Composable () -> Unit = { Spacer(Modifier.width(8.dp)) },
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+
+            Box(Modifier.weight(1f).padding(horizontal = 4.dp)) { content() }
+
+            trailing()
+        }
+    }
+}
+
+/**
+ * [FavoritableTagChip] as a [SuggestionRow]: the namespace icon, the label, and
+ * a star that puts the tag on or off the favourites.
+ */
+@Composable
+fun TagSuggestionRow(
+    tag: String,
+    onClick: () -> Unit = { },
+    content: @Composable (String, String) -> Unit = { area, tagPart ->
+        Text(tagLabel(area, tagPart), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    },
+) {
+    val parsed = remember(tag) { Tag.parseNamespaced(tag) }
+    val isFavorite = favoriteTags.contains(parsed)
+
+    var banMenuExpanded by remember(tag) { mutableStateOf(false) }
+
+    val (area, tagPart) = tag.split(':', limit = 2).let {
+        if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
+    }
+
+    Box {
+        SuggestionRow(
+            onClick = onClick,
+            onLongClick = { banMenuExpanded = true },
+            icon = {
+                CompositionLocalProvider(
+                    LocalContentColor provides when (area) {
+                        "male" -> TagColors.Male
+                        "female" -> TagColors.Female
+                        else -> LocalContentColor.current
+                    },
+                ) {
+                    TagChipIcon(area, tagPart)
+                }
+            },
+            trailing = {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
+                    contentDescription = stringResource(
+                        if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
+                    ),
+                    tint = if (isFavorite) TagColors.Favorite else LocalContentColor.current,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { favoriteTags.toggle(parsed) }
+                        .padding(8.dp)
+                        .size(20.dp),
+                )
+            },
+            content = { content(area, tagPart) },
+        )
+
+        TagBanMenu(
+            tag = SearchQuery.Tag(parsed.area, parsed.tag),
+            expanded = banMenuExpanded,
+            onDismissRequest = { banMenuExpanded = false },
+        )
+    }
+}
+
+/** [FavoriteArtistsChip] as a [SuggestionRow]. */
+@Composable
+fun FavoriteArtistsSuggestionRow(onClick: () -> Unit) {
+    SuggestionRow(
+        onClick = onClick,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Star,
+                contentDescription = null,
+                tint = TagColors.Favorite,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+        },
+        content = { Text(stringResource(R.string.search_favorite_artists)) },
+    )
+}
+
+/** [ReadLaterChip] as a [SuggestionRow]. */
+@Composable
+fun ReadLaterSuggestionRow(onClick: () -> Unit) {
+    SuggestionRow(
+        onClick = onClick,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Bookmark,
+                contentDescription = null,
+                tint = TagColors.ReadLater,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+        },
+        content = { Text(stringResource(R.string.search_read_later)) },
+    )
+}
+
 /** Puts a tag on, or takes it off, [DefaultQuery]'s ban list. */
 @Composable
 private fun TagBanMenu(
