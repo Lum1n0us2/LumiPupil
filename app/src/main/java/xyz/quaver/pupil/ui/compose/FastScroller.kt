@@ -57,8 +57,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-private val TouchWidth = 24.dp
-private val EndInset = 4.dp
+private val TouchWidth = 32.dp
+private val TouchLength = 64.dp
+private val EndInset = 10.dp
 
 private val Thickness = 6.dp
 private val DraggedThickness = 10.dp
@@ -114,7 +115,9 @@ private fun FastScroller(
     modifier: Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val thumbLength = with(LocalDensity.current) { ThumbLength.toPx() }
+    val density = LocalDensity.current
+    val thumbLength = with(density) { ThumbLength.toPx() }
+    val touchLength = with(density) { TouchLength.toPx() }
 
     var trackHeight by remember { mutableIntStateOf(0) }
 
@@ -149,20 +152,23 @@ private fun FastScroller(
         scope.launch { onScrollToFraction(dragFraction) }
     }
 
+    fun thumbTop(): Float {
+        val fraction = if (dragging) dragFraction else scrollFraction
+
+        return fraction * (trackHeight - thumbLength)
+    }
+
+    fun touchTop(): Float =
+        (thumbTop() - (touchLength - thumbLength) / 2f)
+            .coerceIn(0f, (trackHeight - touchLength).coerceAtLeast(0f))
+
     Box(modifier.width(TouchWidth).onSizeChanged { trackHeight = it.height }) {
         if (thumbAlpha > 0f)
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = EndInset)
-                    .offset {
-                        val fraction = if (dragging) dragFraction else scrollFraction
-
-                        IntOffset(0, (fraction * (trackHeight - thumbLength)).roundToInt())
-                    }
-                    .size(width = thickness, height = ThumbLength)
-                    .graphicsLayer { alpha = thumbAlpha }
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                    .offset { IntOffset(0, touchTop().roundToInt()) }
+                    .size(width = TouchWidth, height = TouchLength)
                     .draggable(
                         state = draggableState,
                         orientation = Orientation.Vertical,
@@ -173,7 +179,17 @@ private fun FastScroller(
                         },
                         onDragStopped = { dragging = false },
                     ),
-            )
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset { IntOffset(0, (thumbTop() - touchTop()).roundToInt()) }
+                        .padding(end = EndInset)
+                        .size(width = thickness, height = ThumbLength)
+                        .graphicsLayer { alpha = thumbAlpha }
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                )
+            }
     }
 }
 
