@@ -16,6 +16,8 @@
 
     <string name="channel_update">Perbarui</string>
     <string name="channel_update_description">Tampilkan kemajuan pembaruan</string>
+    <string name="channel_watchlist">Daftar pantauan</string>
+    <string name="channel_watchlist_description">Memberi tahu saat pencarian yang dipantau menemukan sesuatu yang baru</string>
 
 
     <string name="unable_to_connect">Gagal tersambung ke hitomi.la</string>
@@ -269,6 +271,22 @@
     <string name="search_history_empty">Pencarian yang Anda jalankan muncul di sini.</string>
     <string name="search_history_remove">Hapus dari pencarian terakhir</string>
     <string name="search_history_clear">Hapus semua pencarian terakhir</string>
+    <string name="search_watchlist_title">Daftar pantauan</string>
+    <string name="search_watchlist_back">Kembali ke kueri</string>
+    <string name="search_watchlist_empty">Pencarian yang Anda pantau muncul di sini. Pupil memeriksanya di latar belakang dan memberi tahu temuannya.</string>
+    <string name="search_watchlist_remove">Berhenti memantau</string>
+    <string name="search_watchlist_check_now">Periksa sekarang</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">%d galeri baru</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">Belum diperiksa</string>
+    <string name="search_watchlist_checked">Diperiksa %1$s</string>
+    <string name="search_watch_query">Pantau pencarian ini</string>
+    <string name="search_unwatch_query">Berhenti memantau pencarian ini</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">%d galeri baru</item>
+    </plurals>
+    <string name="watchlist_notification_more">dan %d lainnya</string>
     <string name="search_required_tags_title">Tag yang diwajibkan</string>
     <string name="search_required_tags_description">Hanya galeri yang memuat seluruh tag ini yang ditampilkan.</string>
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>

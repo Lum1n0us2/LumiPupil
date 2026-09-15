@@ -22,6 +22,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -81,8 +82,8 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  * the pull-to-turn gesture around it.
  *
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
- * menu every list has. [onRemoveFromHistory] is only for the history list, the
- * one list a card can be dropped from.
+ * menu every list has, and [menuActions] lead that menu. [onRemoveFromHistory]
+ * is only for the history list, the one list a card can be dropped from.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +93,7 @@ fun GalleryList(
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
+    menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -206,6 +208,7 @@ fun GalleryList(
                 onPageChange = viewModel::goToPage,
                 randomAvailable = !viewModel.loading && viewModel.totalItems > 0,
                 onOpenRandom = { viewModel.randomGalleryID()?.let(onShowDetail) },
+                menuActions = menuActions,
             )
         },
     ) {

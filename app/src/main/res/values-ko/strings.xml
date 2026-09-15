@@ -131,6 +131,8 @@
     <string name="main_fab_cancel">다운로드 모두 취소</string>
     <string name="channel_update">업데이트</string>
     <string name="channel_update_description">업데이트 진행상황 표시</string>
+    <string name="channel_watchlist">관심 검색어</string>
+    <string name="channel_watchlist_description">관심 검색어에 새 갤러리가 올라오면 알림</string>
     <string name="settings_import_old_galleries">이전 버전 갤러리 가져오기</string>
     <string name="import_old_galleries_folder_not_readable">폴더를 읽을 수 없습니다</string>
     <string name="import_old_galleries_notification">이전 버전 갤러리 가져오는 중…</string>
@@ -202,6 +204,22 @@
     <string name="search_history_empty">검색한 내용이 여기에 표시됩니다.</string>
     <string name="search_history_remove">최근 검색에서 삭제</string>
     <string name="search_history_clear">최근 검색 모두 삭제</string>
+    <string name="search_watchlist_title">관심 검색어</string>
+    <string name="search_watchlist_back">검색어로 돌아가기</string>
+    <string name="search_watchlist_empty">관심 검색어로 등록한 검색이 여기에 표시됩니다. 백그라운드에서 확인해 새로 올라온 갤러리를 알려줍니다.</string>
+    <string name="search_watchlist_remove">관심 검색어에서 삭제</string>
+    <string name="search_watchlist_check_now">지금 확인</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">새 갤러리 %d개</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">아직 확인하지 않음</string>
+    <string name="search_watchlist_checked">%1$s 확인함</string>
+    <string name="search_watch_query">이 검색 관심 등록</string>
+    <string name="search_unwatch_query">이 검색 관심 해제</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">새 갤러리 %d개</item>
+    </plurals>
+    <string name="watchlist_notification_more">외 %d개</string>
     <string name="search_required_tags_title">필수 태그</string>
     <string name="search_required_tags_description">이 태그를 모두 포함한 갤러리만 표시됩니다.</string>
     <string name="search_required_tags_remove">필수 태그 삭제</string>

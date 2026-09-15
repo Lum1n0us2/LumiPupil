@@ -43,6 +43,9 @@
     <string name="channel_update">Update</string>
     <string name="channel_update_description">Shows update progress</string>
 
+    <string name="channel_watchlist">Watchlist</string>
+    <string name="channel_watchlist_description">Tells you when a watched search turns up something new</string>
+
 
     <string name="unable_to_connect">Unable to connect to hitomi.la</string>
 
@@ -315,6 +318,24 @@
     <string name="search_history_empty">Searches you run show up here.</string>
     <string name="search_history_remove">Remove from recent searches</string>
     <string name="search_history_clear">Clear recent searches</string>
+    <string name="search_watchlist_title">Watchlist</string>
+    <string name="search_watchlist_back">Back to the query</string>
+    <string name="search_watchlist_empty">Searches you watch show up here. Pupil checks them in the background and tells you what they turn up.</string>
+    <string name="search_watchlist_remove">Stop watching</string>
+    <string name="search_watchlist_check_now">Check now</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="one">%d new gallery</item>
+        <item quantity="other">%d new galleries</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">Not checked yet</string>
+    <string name="search_watchlist_checked">Checked %1$s</string>
+    <string name="search_watch_query">Watch this search</string>
+    <string name="search_unwatch_query">Stop watching this search</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="one">%d new gallery</item>
+        <item quantity="other">%d new galleries</item>
+    </plurals>
+    <string name="watchlist_notification_more">and %d more</string>
     <string name="search_banned_tags_title">Banned tags</string>
     <string name="search_banned_tags_description">Galleries carrying any one of these tags are hidden from every search.</string>
     <string name="search_banned_tags_remove">Unban tag</string>

@@ -24,6 +24,11 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.services.watchlistQuery
 import xyz.quaver.pupil.ui.compose.LocalVolumePageTurn
 import xyz.quaver.pupil.ui.compose.PupilApp
 import xyz.quaver.pupil.ui.compose.PupilTheme
@@ -47,14 +52,25 @@ class MainComposeActivity : BaseActivity() {
 
     private val volumePageTurn = VolumePageTurnDispatcher()
 
+    /**
+     * The query a watchlist notification was tapped for, until the search has
+     * it. Only picked up on a first start: a rotation is handed the same intent
+     * again, and would otherwise search it over wherever the reader has got to.
+     */
+    private var watchedQuery by mutableStateOf<SearchQuery?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        if (savedInstanceState == null) watchedQuery = intent.watchlistQuery()
 
         setContent {
             PupilTheme {
                 CompositionLocalProvider(LocalVolumePageTurn provides volumePageTurn) {
                     PupilApp(
+                        initialQuery = watchedQuery,
+                        onInitialQueryConsumed = { watchedQuery = null },
                         onGalleryClick = { galleryID ->
                             startActivity(
                                 Intent(this, ReaderActivity::class.java)
@@ -68,6 +84,13 @@ class MainComposeActivity : BaseActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+
+        setIntent(intent)
+        intent.watchlistQuery()?.let { watchedQuery = it }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

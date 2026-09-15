@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,9 @@ import xyz.quaver.pupil.util.ListStyle
 /**
  * The collapsed search bar's overflow: the actions every gallery list has, and
  * under them the style it is drawn in.
+ *
+ * [menuActions] leads with whatever the list on screen adds of its own, and
+ * closes itself off from the shared actions with its own divider.
  */
 @Composable
 fun GalleryListMenu(
@@ -67,6 +71,7 @@ fun GalleryListMenu(
     onPageChange: (Int) -> Unit,
     randomAvailable: Boolean,
     onOpenRandom: () -> Unit,
+    menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
@@ -80,6 +85,8 @@ fun GalleryListMenu(
         }
 
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            menuActions { expanded = false }
+
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.main_fab_random)) },
                 leadingIcon = {
