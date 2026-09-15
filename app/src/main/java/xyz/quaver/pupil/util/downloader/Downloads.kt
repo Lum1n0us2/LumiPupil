@@ -72,6 +72,16 @@ object Downloads {
     @Volatile
     var priority: Int = 0
 
+    /**
+     * The gallery a reader is showing, 0 for none.
+     *
+     * It draws its pages out of the cache, so a gallery saved as an archive keeps
+     * its images there while a reader is on it rather than losing them to the zip
+     * under itself.
+     */
+    @Volatile
+    var reading: Int = 0
+
     /** Null when nothing has been commanded for [galleryID] this process. */
     fun state(galleryID: Int): DownloadState? = states[galleryID]
 

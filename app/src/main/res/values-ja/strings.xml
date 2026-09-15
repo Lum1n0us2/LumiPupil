@@ -156,6 +156,8 @@
     <string name="settings_invalid_download_folder_name">フォルダ名に使用できない文字が含まれています</string>
     <string name="settings_download_folder_name_message">変数 %s は対応する値に置換されます\n\n%s</string>
     <string name="settings_download_folder">ダウンロード場所</string>
+    <string name="settings_download_archive">ダウンロードをZIPで保存</string>
+    <string name="settings_download_archive_summary">新しくダウンロードするギャラリーを画像フォルダではなく1つの.zipファイルとして保存します。すでにダウンロード済みのギャラリーは保存された形式のままです。</string>
     <string name="settings_download_folder_removable">取り外し可能メディア</string>
     <string name="settings_download_folder_internal">内部の保存領域</string>
     <string name="settings_download_folder_available">%s 使用可能</string>

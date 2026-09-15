@@ -157,6 +157,8 @@
     <string name="settings_invalid_download_folder_name">Pola nama folder mengandung karakter yang tidak sah.</string>
     <string name="settings_download_folder_name_message">%s akan digantikan dengan nilai yang disesuaikan\n\n%s</string>
     <string name="settings_download_folder">Folder unduhan</string>
+    <string name="settings_download_archive">Simpan unduhan sebagai ZIP</string>
+    <string name="settings_download_archive_summary">Setiap unduhan baru disimpan sebagai satu berkas .zip, bukan folder berisi gambar. Galeri yang sudah diunduh tetap dalam bentuk saat disimpan.</string>
     <string name="settings_download_folder_removable">Penyimpanan Lepasan</string>
     <string name="settings_download_folder_internal">Penyimpanan Internal</string>
     <string name="settings_download_folder_available">%s tersedia</string>

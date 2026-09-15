@@ -154,6 +154,8 @@
     <string name="settings_invalid_download_folder_name">有無效的字元！</string>
     <string name="settings_download_folder_name_message">%s 會被替換成對應的字元\n\n%s</string>
     <string name="settings_download_folder">下載資料夾</string>
+    <string name="settings_download_archive">下載儲存為 ZIP</string>
+    <string name="settings_download_archive_summary">新下載的畫廊會存成單一 .zip 檔，而不是圖片資料夾。已下載的畫廊維持原本儲存的形式。</string>
     <string name="settings_download_folder_removable">行動儲存</string>
     <string name="settings_download_folder_internal">內置儲存</string>
     <string name="settings_download_folder_available">%s 可用</string>
