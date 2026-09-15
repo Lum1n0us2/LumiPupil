@@ -124,6 +124,7 @@ enum class HitomiSearchBarState {
 
     FILTERS,
     HISTORY,
+    WATCHLIST,
 }
 
 private val iconMap: Map<String, ImageVector> = mapOf(
@@ -704,7 +705,8 @@ fun HitomiSearchBar(
     BackHandler(isFocused || query != null) {
         when (state) {
             HitomiSearchBarState.FILTERS,
-            HitomiSearchBarState.HISTORY -> onStateChange(HitomiSearchBarState.SEARCH)
+            HitomiSearchBarState.HISTORY,
+            HitomiSearchBarState.WATCHLIST -> onStateChange(HitomiSearchBarState.SEARCH)
 
             HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
             HitomiSearchBarState.NORMAL -> onQueryChange(null)
@@ -753,7 +755,9 @@ fun HitomiSearchBar(
                     when (state) {
                         HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
                         HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
-                        HitomiSearchBarState.FILTERS, HitomiSearchBarState.HISTORY -> Unit
+                        HitomiSearchBarState.FILTERS,
+                        HitomiSearchBarState.HISTORY,
+                        HitomiSearchBarState.WATCHLIST -> Unit
                     }
                 },
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
@@ -780,6 +784,9 @@ fun HitomiSearchBar(
                         onHistoryClick = {
                             onStateChange(HitomiSearchBarState.HISTORY)
                         },
+                        onWatchlistClick = {
+                            onStateChange(HitomiSearchBarState.WATCHLIST)
+                        },
                         onFiltersClick = {
                             onStateChange(HitomiSearchBarState.FILTERS)
                         },
@@ -794,6 +801,15 @@ fun HitomiSearchBar(
                 )
 
                 HitomiSearchBarState.HISTORY -> SearchHistoryList(
+                    onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
+                    onPick = { picked ->
+                        controller.replaceWith(picked)
+                        onStateChange(HitomiSearchBarState.SEARCH)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                HitomiSearchBarState.WATCHLIST -> WatchlistEditor(
                     onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
                     onPick = { picked ->
                         controller.replaceWith(picked)
