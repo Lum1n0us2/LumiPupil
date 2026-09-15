@@ -197,12 +197,25 @@ private suspend fun show(context: Context, dialog: AlertDialog.Builder) = withCo
     dialog.show()
 }
 
-private fun installDialog(activity: Activity, uri: Uri) =
+private fun installDialog(activity: Activity, id: Long, uri: Uri) =
     AlertDialog.Builder(activity)
         .setTitle(R.string.update_download_completed)
         .setMessage(R.string.update_download_completed_description)
         .setPositiveButton(android.R.string.ok) { _, _ -> activity.startActivity(installIntent(uri)) }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(android.R.string.cancel) { _, _ -> discardUpdateDownload(activity, id) }
+        .setOnCancelListener { discardUpdateDownload(activity, id) }
+
+/**
+ * Turning the offer down throws the apk away rather than remembering it, so the
+ * dialog stops coming back on every resume and the next update check starts over
+ * from the ordinary offer to download.
+ */
+private fun discardUpdateDownload(context: Context, id: Long) {
+    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
+
+    Preferences.remove(UPDATE_DOWNLOAD_ID)
+    Preferences.remove(UPDATE_DOWNLOAD_VERSION)
+}
 
 private fun installIntent(uri: Uri) = Intent(Intent.ACTION_VIEW).apply {
     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
@@ -257,7 +270,7 @@ fun offerUpdateInstall(context: Context, id: Long) {
     val uri = installUriOf(context, id) ?: return
 
     Pupil.instance.resumedActivity?.let {
-        installDialog(it, uri).show()
+        installDialog(it, id, uri).show()
         return
     }
 
