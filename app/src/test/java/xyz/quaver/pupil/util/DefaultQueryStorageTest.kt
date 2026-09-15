@@ -62,6 +62,16 @@ class DefaultQueryStorageTest {
     }
 
     @Test
+    fun `a tag spelled with an underscore is read as the spaced tag`() {
+        assertEquals(
+            DefaultQueryTerms(
+                bannedTags = listOf(SearchQuery.Tag("artist", "mizuryu kei")),
+            ),
+            parseDefaultQuery("""["-artist:mizuryu_kei"]"""),
+        )
+    }
+
+    @Test
     fun `nothing stored is nothing set`() {
         assertEquals(DefaultQueryTerms(), parseDefaultQuery(""))
     }

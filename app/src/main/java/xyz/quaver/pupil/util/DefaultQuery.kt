@@ -91,32 +91,34 @@ object DefaultQuery {
         save()
     }
 
-    fun isRequired(tag: SearchQuery.Tag) = _requiredTags.contains(tag)
+    fun isRequired(tag: SearchQuery.Tag) = _requiredTags.contains(tag.spaced())
 
     fun addRequired(tag: SearchQuery.Tag) {
-        if (_requiredTags.contains(tag)) return
+        val spaced = tag.spaced()
+        if (_requiredTags.contains(spaced)) return
 
-        _requiredTags.add(tag)
+        _requiredTags.add(spaced)
         save()
     }
 
     fun removeRequired(tag: SearchQuery.Tag) {
-        if (!_requiredTags.remove(tag)) return
+        if (!_requiredTags.remove(tag.spaced())) return
 
         save()
     }
 
-    fun isBanned(tag: SearchQuery.Tag) = _bannedTags.contains(tag)
+    fun isBanned(tag: SearchQuery.Tag) = _bannedTags.contains(tag.spaced())
 
     fun ban(tag: SearchQuery.Tag) {
-        if (_bannedTags.contains(tag)) return
+        val spaced = tag.spaced()
+        if (_bannedTags.contains(spaced)) return
 
-        _bannedTags.add(tag)
+        _bannedTags.add(spaced)
         save()
     }
 
     fun unban(tag: SearchQuery.Tag) {
-        if (!_bannedTags.remove(tag)) return
+        if (!_bannedTags.remove(tag.spaced())) return
 
         save()
     }
@@ -150,6 +152,15 @@ internal data class DefaultQueryTerms(
     val bannedTags: List<SearchQuery.Tag> = emptyList(),
 )
 
+/**
+ * Hitomi answers to either spelling -- [xyz.quaver.pupil.hitomi.getGalleryIDsForQuery]
+ * reads an underscore as a space -- but a tag chip carries the spaced form, so
+ * an underscore kept here matches no chip and shows as unbanned. Users typed
+ * them for as long as a space could not be stored.
+ */
+private fun SearchQuery.Tag.spaced() =
+    if (tag.contains('_')) copy(tag = tag.replace('_', ' ')) else this
+
 private val json = Json
 
 /**
@@ -180,7 +191,8 @@ internal fun parseDefaultQuery(stored: String): DefaultQueryTerms {
     return DefaultQueryTerms(
         languages = tags.filter { it.area == "language" && !it.isNegative }.map { it.tag },
         requiredTags = tags.filter { !it.isNegative && it.area != "language" }
-            .map { SearchQuery.Tag(it.area, it.tag) },
-        bannedTags = tags.filter { it.isNegative }.map { SearchQuery.Tag(it.area, it.tag) },
+            .map { SearchQuery.Tag(it.area, it.tag).spaced() },
+        bannedTags = tags.filter { it.isNegative }
+            .map { SearchQuery.Tag(it.area, it.tag).spaced() },
     )
 }
