@@ -515,6 +515,7 @@ fun TagInputField(
 ) {
     var namespace by remember { mutableStateOf<String?>(null) }
     var tag by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -613,7 +614,7 @@ fun TagInputField(
                 .fillMaxWidth()
                 .padding(8.dp),
         ) {
-            if (suggestionsAbove) Box(
+            if (suggestionsAbove && focused) Box(
                 Modifier
                     .weight(1f, fill = false)
                     .heightIn(max = 280.dp)
@@ -642,12 +643,13 @@ fun TagInputField(
                     },
                     modifier = Modifier.weight(1f),
                     focusRequester = focusRequester,
+                    onFocusChanged = { focused = it },
                 )
 
                 trailing?.invoke()
             }
 
-            if (!suggestionsAbove) suggestions()
+            if (!suggestionsAbove && focused) suggestions()
         }
     }
 }
