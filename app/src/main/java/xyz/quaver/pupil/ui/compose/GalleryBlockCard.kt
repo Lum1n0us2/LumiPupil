@@ -41,8 +41,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -88,6 +90,7 @@ import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.ListStyle
 import xyz.quaver.pupil.util.ReadProgress
+import xyz.quaver.pupil.util.copyToClipboard
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
@@ -281,10 +284,23 @@ fun GalleryBlockCard(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = galleryBlock.id.toString(),
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
+            Box(Modifier.align(Alignment.CenterStart)) {
+                var idMenuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
+                Text(
+                    text = galleryBlock.id.toString(),
+                    modifier = Modifier.combinedClickable(
+                        onClick = onClick,
+                        onLongClick = { idMenuExpanded = true },
+                    ),
+                )
+
+                GalleryIdMenu(
+                    galleryID = galleryBlock.id,
+                    expanded = idMenuExpanded,
+                    onDismissRequest = { idMenuExpanded = false },
+                )
+            }
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -333,6 +349,35 @@ fun GalleryBlockCard(
         }
 
         DownloadProgressBar(download)
+    }
+}
+
+/**
+ * What the gallery ID in the footer offers on a long press: the ID itself, or
+ * the pupil-app.com link that opens the gallery on a device with Pupil.
+ */
+@Composable
+private fun GalleryIdMenu(galleryID: Int, expanded: Boolean, onDismissRequest: () -> Unit) {
+    val context = LocalContext.current
+
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) {
+        MenuItem(
+            text = stringResource(R.string.gallery_copy_id),
+            icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                context.copyToClipboard("gallery id", galleryID.toString())
+            },
+        )
+
+        MenuItem(
+            text = stringResource(R.string.gallery_copy_link),
+            icon = { Icon(Icons.Default.Link, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                context.copyToClipboard("gallery link", "https://pupil-app.com/redirect/$galleryID")
+            },
+        )
     }
 }
 
