@@ -24,7 +24,7 @@ import android.content.Context
 import android.content.Intent
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.UPDATE_DOWNLOAD_ID
-import xyz.quaver.pupil.util.notifyUpdateDownloaded
+import xyz.quaver.pupil.util.offerUpdateInstall
 
 class UpdateBroadcastReceiver : BroadcastReceiver() {
 
@@ -37,7 +37,7 @@ class UpdateBroadcastReceiver : BroadcastReceiver() {
 
         if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -2) != downloadId) return
 
-        notifyUpdateDownloaded(context, downloadId)
+        offerUpdateInstall(context, downloadId)
     }
 
 }

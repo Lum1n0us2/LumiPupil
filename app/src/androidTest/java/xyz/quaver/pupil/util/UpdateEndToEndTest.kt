@@ -314,7 +314,8 @@ class UpdateEndToEndTest {
     /**
      * The completion broadcast never reaches a package the system considers
      * stopped, which leaves a finished apk on disk with nothing to open it. The
-     * apk has to be offered again without a broadcast to lean on.
+     * apk has to be offered again without a broadcast to lean on, and with
+     * nobody in the app to show a dialog to, that offer is a notification.
      */
     @Test
     fun aDownloadThatFinishedUnheardIsStillHandedToTheInstaller(): Unit = runBlocking {
@@ -350,7 +351,7 @@ class UpdateEndToEndTest {
             activeUpdateNotification()
         )
 
-        notifyUpdateDownloaded(context, id)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { offerUpdateInstall(context, id) }
         Preferences[UPDATE_DOWNLOAD_ID] = id
 
         assertNotNull(

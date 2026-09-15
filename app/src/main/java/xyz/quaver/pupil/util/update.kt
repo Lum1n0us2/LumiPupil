@@ -36,6 +36,7 @@ import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
@@ -142,7 +143,7 @@ fun checkUpdate(context: Context, force: Boolean = false) {
         if (queued != -1L && Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == version)
             when (downloadStatusOf(downloadManager, queued)) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
-                    notifyUpdateDownloaded(context, queued)
+                    withContext(Dispatchers.Main) { offerUpdateInstall(context, queued) }
                     return@launch
                 }
                 DownloadManager.STATUS_PENDING,
@@ -185,13 +186,27 @@ fun checkUpdate(context: Context, force: Boolean = false) {
             }
         }
 
-        launch(Dispatchers.Main) {
-            if (context is Activity && (context.isFinishing || context.isDestroyed))
-                return@launch
-
-            dialog.show()
-        }
+        show(context, dialog)
     }
+}
+
+private suspend fun show(context: Context, dialog: AlertDialog.Builder) = withContext(Dispatchers.Main) {
+    if (context is Activity && (context.isFinishing || context.isDestroyed))
+        return@withContext
+
+    dialog.show()
+}
+
+private fun installDialog(activity: Activity, uri: Uri) =
+    AlertDialog.Builder(activity)
+        .setTitle(R.string.update_download_completed)
+        .setMessage(R.string.update_download_completed_description)
+        .setPositiveButton(android.R.string.ok) { _, _ -> activity.startActivity(installIntent(uri)) }
+        .setNegativeButton(android.R.string.cancel, null)
+
+private fun installIntent(uri: Uri) = Intent(Intent.ACTION_VIEW).apply {
+    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+    setDataAndType(uri, MimeTypeMap.getSingleton().getMimeTypeFromExtension("apk"))
 }
 
 private fun downloadStatusOf(downloadManager: DownloadManager, id: Long): Int? =
@@ -203,8 +218,10 @@ private fun downloadStatusOf(downloadManager: DownloadManager, id: Long): Int? =
         if (status < 0) null else cursor.getInt(status)
     }
 
-private fun installUriOf(context: Context, downloadManager: DownloadManager, id: Long): Uri? =
-    downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+private fun installUriOf(context: Context, id: Long): Uri? {
+    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    return downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
 
         val localUri = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
@@ -225,25 +242,38 @@ private fun installUriOf(context: Context, downloadManager: DownloadManager, id:
             }
         }
     }
+}
 
 /**
- * Hands a finished download to the package installer. Called both from the
- * DownloadManager broadcast and from the next update check, because a broadcast
- * to a stopped package is dropped and would otherwise leave the apk on disk with
- * nothing to open it.
+ * Hands a finished download to the package installer: a dialog when the user is
+ * looking at the app, a notification when they are not. Called from the
+ * DownloadManager broadcast and again from the next update check, because a
+ * broadcast to a stopped package is dropped and would otherwise leave the apk on
+ * disk with nothing to open it.
+ *
+ * Main thread only.
  */
+fun offerUpdateInstall(context: Context, id: Long) {
+    val uri = installUriOf(context, id) ?: return
+
+    Pupil.instance.resumedActivity?.let {
+        installDialog(it, uri).show()
+        return
+    }
+
+    notifyUpdateDownloaded(context, uri)
+}
+
 @SuppressLint("MissingPermission")
-fun notifyUpdateDownloaded(context: Context, id: Long) {
-    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-    val uri = installUriOf(context, downloadManager, id) ?: return
-
+private fun notifyUpdateDownloaded(context: Context, uri: Uri) {
     if (!checkNotificationEnabled(context)) return
 
-    val pendingIntent = PendingIntent.getActivity(context, System.currentTimeMillis().toInt(), Intent(Intent.ACTION_VIEW).apply {
-        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
-        setDataAndType(uri, MimeTypeMap.getSingleton().getMimeTypeFromExtension("apk"))
-    }, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_IMMUTABLE else 0)
+    val pendingIntent = PendingIntent.getActivity(
+        context,
+        System.currentTimeMillis().toInt(),
+        installIntent(uri),
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_IMMUTABLE else 0
+    )
 
     val notification = NotificationCompat.Builder(context, "update")
         .setSmallIcon(android.R.drawable.stat_sys_download_done)
