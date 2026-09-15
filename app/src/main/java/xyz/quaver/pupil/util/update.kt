@@ -18,12 +18,20 @@
 
 package xyz.quaver.pupil.util
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +43,9 @@ import xyz.quaver.pupil.network.pupilClient
 import xyz.quaver.pupil.types.Tag
 import java.io.File
 import java.util.*
+
+const val UPDATE_DOWNLOAD_ID = "update_download_id"
+const val UPDATE_DOWNLOAD_VERSION = "update_download_version"
 
 suspend fun getReleases(url: String) : JsonArray {
     return try {
@@ -122,7 +133,22 @@ fun checkUpdate(context: Context, force: Boolean = false) {
         val update =
             checkUpdate(context.getString(R.string.release_url)) ?: return@launch
 
+        val version = update["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@launch
         val url = getApkUrl(update) ?: return@launch
+
+        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val queued: Long = Preferences[UPDATE_DOWNLOAD_ID]
+
+        if (queued != -1L && Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == version)
+            when (downloadStatusOf(downloadManager, queued)) {
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    notifyUpdateDownloaded(context, queued)
+                    return@launch
+                }
+                DownloadManager.STATUS_PENDING,
+                DownloadManager.STATUS_RUNNING,
+                DownloadManager.STATUS_PAUSED -> return@launch
+            }
 
         val dialog = AlertDialog.Builder(context).apply {
             setTitle(R.string.update_title)
@@ -134,14 +160,8 @@ fun checkUpdate(context: Context, force: Boolean = false) {
                     return@setPositiveButton
                 }
 
-                val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-                //Cancel any download queued before
-
-                val id: Long = Preferences["update_download_id"]
-
-                if (id != -1L)
-                    downloadManager.remove(id)
+                if (queued != -1L)
+                    downloadManager.remove(queued)
 
                 val target = File(context.getExternalFilesDir(null), "Pupil.apk").also {
                     it.delete()
@@ -149,11 +169,13 @@ fun checkUpdate(context: Context, force: Boolean = false) {
 
                 val request = DownloadManager.Request(Uri.parse(url))
                     .setTitle(context.getText(R.string.update_notification_description))
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationUri(Uri.fromFile(target))
 
-                downloadManager.enqueue(request).also {
-                    Preferences["update_download_id"] = it
-                }
+                val id = downloadManager.enqueue(request)
+
+                Preferences[UPDATE_DOWNLOAD_VERSION] = version
+                Preferences[UPDATE_DOWNLOAD_ID] = id
             }
             setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
                 if (!force)
@@ -170,6 +192,67 @@ fun checkUpdate(context: Context, force: Boolean = false) {
             dialog.show()
         }
     }
+}
+
+private fun downloadStatusOf(downloadManager: DownloadManager, id: Long): Int? =
+    downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+
+        val status = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+
+        if (status < 0) null else cursor.getInt(status)
+    }
+
+private fun installUriOf(context: Context, downloadManager: DownloadManager, id: Long): Uri? =
+    downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+
+        val localUri = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+
+        if (localUri < 0) return@use null
+
+        cursor.getString(localUri)?.let {
+            val uri = Uri.parse(it)
+
+            when (uri.scheme) {
+                "file" ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                        FileProvider.getUriForFile(context, context.applicationContext.packageName + ".provider", File(uri.path!!))
+                    else
+                        uri
+                "content" -> uri
+                else -> null
+            }
+        }
+    }
+
+/**
+ * Hands a finished download to the package installer. Called both from the
+ * DownloadManager broadcast and from the next update check, because a broadcast
+ * to a stopped package is dropped and would otherwise leave the apk on disk with
+ * nothing to open it.
+ */
+@SuppressLint("MissingPermission")
+fun notifyUpdateDownloaded(context: Context, id: Long) {
+    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    val uri = installUriOf(context, downloadManager, id) ?: return
+
+    if (!checkNotificationEnabled(context)) return
+
+    val pendingIntent = PendingIntent.getActivity(context, System.currentTimeMillis().toInt(), Intent(Intent.ACTION_VIEW).apply {
+        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+        setDataAndType(uri, MimeTypeMap.getSingleton().getMimeTypeFromExtension("apk"))
+    }, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_IMMUTABLE else 0)
+
+    val notification = NotificationCompat.Builder(context, "update")
+        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+        .setContentTitle(context.getText(R.string.update_download_completed))
+        .setContentText(context.getText(R.string.update_download_completed_description))
+        .setContentIntent(pendingIntent)
+        .build()
+
+    NotificationManagerCompat.from(context).notify(R.id.notification_id_update, notification)
 }
 
 fun restore(url: String, onFailure: ((Throwable) -> Unit)? = null, onSuccess: ((Int) -> Unit)? = null) {
