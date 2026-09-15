@@ -149,9 +149,13 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
      *
      * A running job cannot see this change under it, since both saving and
      * unsaving a gallery go through [DownloadService], which stops the job first.
+     *
+     * The folder is created if it is not there: a download folder deleted from a
+     * file manager leaves the gallery registered as a download, and every write
+     * into a folder that no longer exists fails.
      */
     val folder: FileX
-        get() = downloadFolder ?: cacheFolder
+        get() = downloadFolder?.also { if (!it.exists()) it.mkdirs() } ?: cacheFolder
 
     /**
      * Reads fall back to the cache, which is where a gallery's images are until it
@@ -269,7 +273,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val imageList = metadata.imageList ?: return@withContext emptySet()
 
         val downloadFolder = downloadFolder
-        val destination = downloadFolder ?: cacheFolder
+        val destination = folder
 
         val present = mutableSetOf<Int>()
 
