@@ -289,6 +289,8 @@
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
     <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_remove_history">履歴から削除</string>
+    <string name="gallery_copy_id">ギャラリーIDをコピー</string>
+    <string name="gallery_copy_link">リンクをコピー</string>
     <string name="close">閉じる</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫画</string>
