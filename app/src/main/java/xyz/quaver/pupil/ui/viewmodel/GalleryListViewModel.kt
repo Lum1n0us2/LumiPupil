@@ -244,7 +244,7 @@ abstract class GalleryListViewModel(
                     Crashlytics.log("$listName: loading page $currentPage, ${heapUsage()}")
 
                     val ids =
-                        if (replacing) withContext(Revalidate) { galleryIDs() } else galleryIDs()
+                        if (replacing) withContext(Revalidate()) { galleryIDs() } else galleryIDs()
 
                     Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
 

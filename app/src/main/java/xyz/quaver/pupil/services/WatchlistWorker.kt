@@ -103,7 +103,7 @@ class WatchlistWorker(
 
         // hitomi serves its index with an hour of freshness, and a check that
         // read it out of the cache would report the same galleries again.
-        val ids = withContext(Revalidate) { hitomiClient.evaluate(query, SortMode.DATE_ADDED) }
+        val ids = withContext(Revalidate()) { hitomiClient.evaluate(query, SortMode.DATE_ADDED) }
 
         val (checked, new) = watch.afterCheck(ids, System.currentTimeMillis())
 
