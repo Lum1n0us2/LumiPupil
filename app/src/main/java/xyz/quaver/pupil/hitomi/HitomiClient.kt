@@ -40,11 +40,14 @@ class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCo
  * Marks a scope whose reads may not be answered out of the response cache.
  * hitomi serves the index files with an hour of freshness, so a reload within
  * that hour would otherwise hand back the very list it is reloading.
+ *
+ * Every refresh makes its own, so that what is resolved once per scope -- the
+ * b-tree index version -- is resolved again for the next one.
  */
-object Revalidate : CoroutineContext.Element {
+class Revalidate : CoroutineContext.Element {
     override val key: CoroutineContext.Key<Revalidate> = Key
 
-    object Key : CoroutineContext.Key<Revalidate>
+    companion object Key : CoroutineContext.Key<Revalidate>
 }
 
 class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpClient) {

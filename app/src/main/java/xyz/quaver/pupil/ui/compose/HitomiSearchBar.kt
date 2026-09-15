@@ -114,11 +114,25 @@ import androidx.compose.ui.focus.focusRequester
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.toQueryText
 import xyz.quaver.pupil.searchHistory
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.DefaultQuery
+import xyz.quaver.pupil.util.rememberPreference
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
+
+/** What the expanded search bar is editing, whichever editor is on screen. */
+sealed interface SearchEditorController {
+    /** The query the bar hands back when it collapses. */
+    val committedQuery: SearchQuery?
+
+    val isEmpty: Boolean
+
+    fun clear()
+
+    fun replaceWith(query: SearchQuery?)
+}
 
 enum class HitomiSearchBarState {
     NORMAL,
@@ -126,6 +140,7 @@ enum class HitomiSearchBarState {
 
     FILTERS,
     HISTORY,
+    WATCHLIST,
 }
 
 private val iconMap: Map<String, ImageVector> = mapOf(
@@ -573,7 +588,11 @@ private fun TagGroup(modifier: Modifier = Modifier, content: @Composable () -> U
 
 /** Collapsed state: the active query as a horizontally scrolling chip row. */
 @Composable
-private fun Normal(query: SearchQuery?, actions: @Composable RowScope.() -> Unit) {
+private fun Normal(
+    query: SearchQuery?,
+    simplified: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier = Modifier.height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -586,7 +605,12 @@ private fun Normal(query: SearchQuery?, actions: @Composable RowScope.() -> Unit
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(8.dp))
-            QueryView(query)
+
+            when (val text = query?.toQueryText().takeIf { simplified }) {
+                null -> QueryView(query)
+                else -> Text(text, style = MaterialTheme.typography.titleMedium)
+            }
+
             Spacer(Modifier.width(8.dp))
         }
 
@@ -683,7 +707,13 @@ fun HitomiSearchBar(
     content: @Composable () -> Unit,
 ) {
     val isFocused = state != HitomiSearchBarState.NORMAL
-    val controller = remember(query) { QueryEditorController(query.toEditableState()) }
+
+    val simplified = rememberPreference(SIMPLIFIED_SEARCH_KEY, false)
+
+    val controller = remember(query, simplified) {
+        if (simplified) SimpleQueryController(query)
+        else QueryEditorController(query.toEditableState())
+    }
 
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
@@ -706,7 +736,7 @@ fun HitomiSearchBar(
 
         // Collapsing commits whatever the editor currently holds.
         if (state == HitomiSearchBarState.NORMAL) {
-            val committed = controller.root.toSearchQuery()
+            val committed = controller.committedQuery
 
             // Entering composition commits the query already showing, which
             // is not a search anyone just ran.
@@ -719,7 +749,8 @@ fun HitomiSearchBar(
     BackHandler(isFocused || query != null) {
         when (state) {
             HitomiSearchBarState.FILTERS,
-            HitomiSearchBarState.HISTORY -> onStateChange(HitomiSearchBarState.SEARCH)
+            HitomiSearchBarState.HISTORY,
+            HitomiSearchBarState.WATCHLIST -> onStateChange(HitomiSearchBarState.SEARCH)
 
             HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
             HitomiSearchBarState.NORMAL -> onQueryChange(null)
@@ -768,7 +799,9 @@ fun HitomiSearchBar(
                     when (state) {
                         HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
                         HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
-                        HitomiSearchBarState.FILTERS, HitomiSearchBarState.HISTORY -> Unit
+                        HitomiSearchBarState.FILTERS,
+                        HitomiSearchBarState.HISTORY,
+                        HitomiSearchBarState.WATCHLIST -> Unit
                     }
                 },
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
@@ -777,17 +810,28 @@ fun HitomiSearchBar(
             ),
         ) {
             when (state) {
-                HitomiSearchBarState.NORMAL -> Normal(query, actions)
+                HitomiSearchBarState.NORMAL -> Normal(query, simplified, actions)
 
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
-                    QueryEditor(
-                        controller = controller,
-                        onOpenGallery = onOpenGallery,
-                        onSubmit = { onStateChange(HitomiSearchBarState.NORMAL) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    )
+                    val editorModifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+
+                    when (controller) {
+                        is QueryEditorController -> QueryEditor(
+                            controller = controller,
+                            onOpenGallery = onOpenGallery,
+                            onSubmit = { onStateChange(HitomiSearchBarState.NORMAL) },
+                            modifier = editorModifier,
+                        )
+
+                        is SimpleQueryController -> SimpleQueryEditor(
+                            controller = controller,
+                            onOpenGallery = onOpenGallery,
+                            onSubmit = { onStateChange(HitomiSearchBarState.NORMAL) },
+                            modifier = editorModifier,
+                        )
+                    }
 
                     HorizontalDivider()
 
@@ -795,11 +839,14 @@ fun HitomiSearchBar(
                         onHistoryClick = {
                             onStateChange(HitomiSearchBarState.HISTORY)
                         },
+                        onWatchlistClick = {
+                            onStateChange(HitomiSearchBarState.WATCHLIST)
+                        },
                         onFiltersClick = {
                             onStateChange(HitomiSearchBarState.FILTERS)
                         },
                         onClearClick = controller::clear,
-                        clearEnabled = controller.root.query.value != null,
+                        clearEnabled = !controller.isEmpty,
                     )
                 }
 
@@ -809,6 +856,15 @@ fun HitomiSearchBar(
                 )
 
                 HitomiSearchBarState.HISTORY -> SearchHistoryList(
+                    onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
+                    onPick = { picked ->
+                        controller.replaceWith(picked)
+                        onStateChange(HitomiSearchBarState.SEARCH)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                HitomiSearchBarState.WATCHLIST -> WatchlistEditor(
                     onBack = { onStateChange(HitomiSearchBarState.SEARCH) },
                     onPick = { picked ->
                         controller.replaceWith(picked)

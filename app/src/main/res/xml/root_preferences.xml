@@ -21,6 +21,12 @@
             app:defaultValue="25"
             app:useSimpleSummaryProvider="true"/>
 
+        <SwitchPreferenceCompat
+            app:key="simplified_search"
+            app:title="@string/settings_simplified_search_title"
+            app:summary="@string/settings_simplified_search_summary"
+            app:defaultValue="false"/>
+
         <Preference
             app:key="default_query_moved"
             app:title="@string/settings_default_query"
@@ -98,6 +104,12 @@
         <Preference
             app:key="download_folder"
             app:title="@string/settings_download_folder"/>
+
+        <SwitchPreferenceCompat
+            app:key="download_archive"
+            app:title="@string/settings_download_archive"
+            app:summary="@string/settings_download_archive_summary"
+            app:defaultValue="false"/>
 
         <ListPreference
             app:key="cache_limit"

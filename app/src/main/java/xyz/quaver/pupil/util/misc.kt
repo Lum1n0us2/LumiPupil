@@ -21,10 +21,13 @@ package xyz.quaver.pupil.util
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
@@ -157,6 +160,15 @@ fun JsonElement.getOrNull(tag: String) = kotlin.runCatching {
 
 val JsonElement.content
     get() = this.jsonPrimitive.contentOrNull
+
+fun Context.copyToClipboard(label: String, text: String) {
+    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .setPrimaryClip(ClipData.newPlainText(label, text))
+
+    // 13 and up shows its own copy confirmation, which a toast would double up on.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+        Toast.makeText(this, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
+}
 
 fun checkNotificationEnabled(context: Context) =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

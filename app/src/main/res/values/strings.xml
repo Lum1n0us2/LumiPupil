@@ -43,6 +43,9 @@
     <string name="channel_update">Update</string>
     <string name="channel_update_description">Shows update progress</string>
 
+    <string name="channel_watchlist">Watchlist</string>
+    <string name="channel_watchlist_description">Tells you when a watched search turns up something new</string>
+
 
     <string name="unable_to_connect">Unable to connect to hitomi.la</string>
 
@@ -158,6 +161,8 @@
 
     <string name="settings_search_title">Search Settings</string>
     <string name="settings_galleries_per_page">Galleries per page</string>
+    <string name="settings_simplified_search_title">Simplified search</string>
+    <string name="settings_simplified_search_summary">Type the whole query as plain text, the way the search bar worked before</string>
     <string name="settings_default_query">Default query</string>
 
     <!-- SETTINGS/READER -->
@@ -204,6 +209,8 @@
     <string name="settings_invalid_download_folder_name">Folder naming pattern is containing invalid characters</string>
     <string name="settings_download_folder_name_message">%s will be replaced to its corresponding value\n\n%s</string>
     <string name="settings_download_folder">Download folder</string>
+    <string name="settings_download_archive">Save downloads as ZIP</string>
+    <string name="settings_download_archive_summary">Each new download is kept as a single .zip file instead of a folder of images. Galleries already downloaded keep the form they were saved in.</string>
     <string name="settings_download_folder_removable">Removable Storage</string>
     <string name="settings_download_folder_internal">Internal Storage</string>
     <string name="settings_download_folder_available">%s available</string>
@@ -315,6 +322,24 @@
     <string name="search_history_empty">Searches you run show up here.</string>
     <string name="search_history_remove">Remove from recent searches</string>
     <string name="search_history_clear">Clear recent searches</string>
+    <string name="search_watchlist_title">Watchlist</string>
+    <string name="search_watchlist_back">Back to the query</string>
+    <string name="search_watchlist_empty">Searches you watch show up here. Pupil checks them in the background and tells you what they turn up.</string>
+    <string name="search_watchlist_remove">Stop watching</string>
+    <string name="search_watchlist_check_now">Check now</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="one">%d new gallery</item>
+        <item quantity="other">%d new galleries</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">Not checked yet</string>
+    <string name="search_watchlist_checked">Checked %1$s</string>
+    <string name="search_watch_query">Watch this search</string>
+    <string name="search_unwatch_query">Stop watching this search</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="one">%d new gallery</item>
+        <item quantity="other">%d new galleries</item>
+    </plurals>
+    <string name="watchlist_notification_more">and %d more</string>
     <string name="search_banned_tags_title">Banned tags</string>
     <string name="search_banned_tags_description">Galleries carrying any one of these tags are hidden from every search.</string>
     <string name="search_banned_tags_remove">Unban tag</string>
@@ -337,6 +362,8 @@
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
     <string name="gallery_remove_history">Remove from history</string>
+    <string name="gallery_copy_id">Copy gallery ID</string>
+    <string name="gallery_copy_link">Copy link</string>
     <string name="close">Close</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>

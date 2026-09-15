@@ -51,6 +51,7 @@ import okhttp3.OkHttpClient
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
+import xyz.quaver.pupil.services.WatchlistWorker
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -91,6 +92,10 @@ val readLater = SetStore(
 val searchHistory = SetStore(
     fileName = "search_history.json",
     elementSerializer = SearchQuery.serializer(),
+)
+val watchlist = WatchlistStore(
+    fileName = "watchlist.json",
+    onWatchesChanged = { WatchlistWorker.sync(Pupil.instance) },
 )
 val readProgress = ReadProgressStore(fileName = "read_progress.json")
 val nightMode = NightModeStore(fileName = "night_mode")
@@ -314,6 +319,7 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         favoriteTags.init(this)
         readLater.init(this)
         searchHistory.init(this)
+        watchlist.init(this)
         readProgress.init(this)
         nightMode.init(this)
         searchState.init(this)
@@ -326,6 +332,8 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         // holds snapshot state, and building it inside the read-only snapshot a
         // snapshotFlow reads it in leaves that snapshot unable to see it.
         DownloadManager.getInstance(this)
+
+        WatchlistWorker.sync(this)
 
         favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 
@@ -363,6 +371,13 @@ class Pupil : Application(), SingletonImageLoader.Factory {
                 description = getString(R.string.channel_update_description)
                 enableLights(true)
                 enableVibration(true)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+            })
+
+            manager.createNotificationChannel(NotificationChannel("watchlist", getString(R.string.channel_watchlist), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = getString(R.string.channel_watchlist_description)
+                enableLights(true)
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_SECRET
             })
 

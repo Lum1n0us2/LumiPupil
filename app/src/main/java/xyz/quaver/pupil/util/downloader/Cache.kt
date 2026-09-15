@@ -28,6 +28,7 @@ import kotlinx.serialization.json.Json
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.*
 import xyz.quaver.pupil.hitomi.*
+import xyz.quaver.pupil.util.Crashlytics
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -124,7 +125,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         cacheFolder.mkdirs()
     }
 
-    var metadata = kotlin.runCatching {
+    private fun readMetadata(): Metadata = kotlin.runCatching {
         findFile(".metadata")?.readText()?.let { metadata ->
             kotlin.runCatching {
                 Json.decodeFromString<Metadata>(metadata)
@@ -134,8 +135,13 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         }
     }.onFailure { it.printStackTrace() }.getOrNull() ?: Metadata()
 
+    var metadata = readMetadata()
+
     val downloadFolder: FileX?
         get() = DownloadManager.getInstance(this).getDownloadFolder(galleryID)
+
+    val downloadArchive: FileX?
+        get() = DownloadManager.getInstance(this).getDownloadArchive(galleryID)
 
     val cacheFolder: FileX
         get() = FileX(this, cacheDir, "imageCache/$galleryID").also {
@@ -149,9 +155,13 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
      *
      * A running job cannot see this change under it, since both saving and
      * unsaving a gallery go through [DownloadService], which stops the job first.
+     *
+     * The folder is created if it is not there: a download folder deleted from a
+     * file manager leaves the gallery registered as a download, and every write
+     * into a folder that no longer exists fails.
      */
     val folder: FileX
-        get() = downloadFolder ?: cacheFolder
+        get() = downloadFolder?.also { if (!it.exists()) it.mkdirs() } ?: cacheFolder
 
     /**
      * Reads fall back to the cache, which is where a gallery's images are until it
@@ -195,7 +205,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             ?: return null
 
         val cover =
-            if (downloadFolder != null) getImage(0)?.uri?.toString()
+            if (DownloadManager.getInstance(this).isSaved(galleryID)) getImage(0)?.uri?.toString()
             else null
 
         return galleryBlock.copy(thumbnails = listOfNotNull(cover ?: thumbnailUrl()))
@@ -252,6 +262,67 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         setMetadata { metadata -> metadata.imageList!![index] = fileName }
     }
 
+    /** Whether every image the metadata names is in [cacheFolder]. */
+    private fun cached(): Boolean {
+        val imageList = metadata.imageList ?: return false
+
+        return imageList.isNotEmpty() && imageList.all { fileName ->
+            fileName != null &&
+                cacheFolder.getChild(fileName).let { it.exists() && it.length() > 0L }
+        }
+    }
+
+    /**
+     * Unpacks the gallery's archive into the cache, which is where a gallery saved
+     * as one is read from: nothing downstream of here can open an image that is an
+     * entry of a zip rather than a file of its own.
+     *
+     * @return whether the cache now holds the whole gallery.
+     */
+    suspend fun restoreFromArchive(): Boolean = withContext(Dispatchers.IO) {
+        val archive = downloadArchive?.takeIf { it.exists() } ?: return@withContext false
+
+        if (cached()) return@withContext true
+
+        kotlin.runCatching { unpackArchive(archive, cacheFolder) }
+            .onFailure { Crashlytics.recordException(it) }
+
+        metadata = readMetadata()
+
+        cached()
+    }
+
+    /**
+     * Packs the gallery into its archive and drops the loose images, which is what
+     * saving as an archive is for.
+     *
+     * The cover is kept: it is what the downloads list draws, and re-reading it
+     * from the archive would mean unpacking the gallery to scroll past it.
+     * [keepImages] keeps the rest as well, for a gallery the reader has open and
+     * is drawing them from.
+     *
+     * @return whether the archive now holds the gallery.
+     */
+    suspend fun saveToArchive(keepImages: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val archive = downloadArchive ?: return@withContext false
+
+        if (!cached()) return@withContext false
+
+        val names = metadata.imageList.orEmpty().filterNotNull()
+
+        val files = listOf(cacheFolder.getChild(".metadata")) + names.map { cacheFolder.getChild(it) }
+
+        kotlin.runCatching { packArchive(archive, files) }
+            .onFailure {
+                Crashlytics.recordException(it)
+                return@withContext false
+            }
+
+        if (!keepImages) names.drop(1).forEach { cacheFolder.getChild(it).delete() }
+
+        true
+    }
+
     /**
      * Makes [folder] hold every image the metadata names, and the metadata name
      * only images that are there.
@@ -269,7 +340,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val imageList = metadata.imageList ?: return@withContext emptySet()
 
         val downloadFolder = downloadFolder
-        val destination = downloadFolder ?: cacheFolder
+        val destination = folder
 
         val present = mutableSetOf<Int>()
 

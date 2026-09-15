@@ -76,6 +76,14 @@ fun SearchScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        menuActions = { onDismissRequest ->
+            WatchQueryMenuItem(
+                query = viewModel.query,
+                onDismissRequest = onDismissRequest,
+            )
+
+            HorizontalDivider()
+        },
     ) {
         SortModeMenu(
             sortMode = viewModel.sortMode,

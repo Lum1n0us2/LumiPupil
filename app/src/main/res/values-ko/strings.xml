@@ -12,6 +12,8 @@
     <string name="settings_clear_cache_alert_message">캐시를 정리하면 이미지 로딩속도가 느려질 수 있습니다. 계속하시겠습니까?</string>
     <string name="settings_storage_usage">%s 사용중</string>
     <string name="settings_galleries_per_page">한 번에 로드할 갤러리 수</string>
+    <string name="settings_simplified_search_title">간단 검색</string>
+    <string name="settings_simplified_search_summary">예전 검색창처럼 검색어 전체를 한 줄 텍스트로 입력합니다</string>
     <string name="settings_search_title">검색 설정</string>
     <string name="settings_title">설정</string>
     <string name="update_notification_description">업데이트 다운로드중&#8230;</string>
@@ -104,6 +106,8 @@
     <string name="settings_restore_failed">복원에 실패했습니다</string>
     <string name="settings_restore_success">%1$d개 항목을 복원했습니다</string>
     <string name="settings_download_folder">다운로드 위치</string>
+    <string name="settings_download_archive">다운로드를 ZIP으로 저장</string>
+    <string name="settings_download_archive_summary">새로 받는 갤러리를 이미지 폴더 대신 .zip 파일 하나로 보관합니다. 이미 받은 갤러리는 저장된 형태를 그대로 유지합니다.</string>
     <string name="settings_download_folder_internal">내부 저장공간</string>
     <string name="settings_download_folder_removable">외부 SD카드</string>
     <string name="settings_download_folder_available">%s 사용 가능</string>
@@ -131,6 +135,8 @@
     <string name="main_fab_cancel">다운로드 모두 취소</string>
     <string name="channel_update">업데이트</string>
     <string name="channel_update_description">업데이트 진행상황 표시</string>
+    <string name="channel_watchlist">관심 검색어</string>
+    <string name="channel_watchlist_description">관심 검색어에 새 갤러리가 올라오면 알림</string>
     <string name="settings_import_old_galleries">이전 버전 갤러리 가져오기</string>
     <string name="import_old_galleries_folder_not_readable">폴더를 읽을 수 없습니다</string>
     <string name="import_old_galleries_notification">이전 버전 갤러리 가져오는 중…</string>
@@ -202,6 +208,22 @@
     <string name="search_history_empty">검색한 내용이 여기에 표시됩니다.</string>
     <string name="search_history_remove">최근 검색에서 삭제</string>
     <string name="search_history_clear">최근 검색 모두 삭제</string>
+    <string name="search_watchlist_title">관심 검색어</string>
+    <string name="search_watchlist_back">검색어로 돌아가기</string>
+    <string name="search_watchlist_empty">관심 검색어로 등록한 검색이 여기에 표시됩니다. 백그라운드에서 확인해 새로 올라온 갤러리를 알려줍니다.</string>
+    <string name="search_watchlist_remove">관심 검색어에서 삭제</string>
+    <string name="search_watchlist_check_now">지금 확인</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">새 갤러리 %d개</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">아직 확인하지 않음</string>
+    <string name="search_watchlist_checked">%1$s 확인함</string>
+    <string name="search_watch_query">이 검색 관심 등록</string>
+    <string name="search_unwatch_query">이 검색 관심 해제</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">새 갤러리 %d개</item>
+    </plurals>
+    <string name="watchlist_notification_more">외 %d개</string>
     <string name="search_required_tags_title">필수 태그</string>
     <string name="search_required_tags_description">이 태그를 모두 포함한 갤러리만 표시됩니다.</string>
     <string name="search_required_tags_remove">필수 태그 삭제</string>
@@ -220,6 +242,8 @@
     <string name="gallery_remove_download_message">%1$s이(가) 이 기기에서 삭제됩니다. 기록에는 그대로 남아 있고, 언제든지 다시 다운로드할 수 있습니다.</string>
     <string name="gallery_remove_download_confirm">삭제</string>
     <string name="gallery_remove_history">기록에서 삭제</string>
+    <string name="gallery_copy_id">갤러리 ID 복사</string>
+    <string name="gallery_copy_link">링크 복사</string>
     <string name="close">닫기</string>
     <string name="doujinshi">동인지</string>
     <string name="manga">만화</string>

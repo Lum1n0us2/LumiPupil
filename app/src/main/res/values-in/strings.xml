@@ -16,6 +16,8 @@
 
     <string name="channel_update">Perbarui</string>
     <string name="channel_update_description">Tampilkan kemajuan pembaruan</string>
+    <string name="channel_watchlist">Daftar pantauan</string>
+    <string name="channel_watchlist_description">Memberi tahu saat pencarian yang dipantau menemukan sesuatu yang baru</string>
 
 
     <string name="unable_to_connect">Gagal tersambung ke hitomi.la</string>
@@ -130,6 +132,8 @@
 
     <string name="settings_search_title">Pengaturan pencarian</string>
     <string name="settings_galleries_per_page">Galeri per halaman</string>
+    <string name="settings_simplified_search_title">Pencarian sederhana</string>
+    <string name="settings_simplified_search_summary">Ketik seluruh kueri sebagai teks biasa, seperti bilah pencarian sebelumnya</string>
     <string name="settings_default_query">Kueri pencarian default</string>
 
     <!-- SETTINGS/STORAGE -->
@@ -155,6 +159,8 @@
     <string name="settings_invalid_download_folder_name">Pola nama folder mengandung karakter yang tidak sah.</string>
     <string name="settings_download_folder_name_message">%s akan digantikan dengan nilai yang disesuaikan\n\n%s</string>
     <string name="settings_download_folder">Folder unduhan</string>
+    <string name="settings_download_archive">Simpan unduhan sebagai ZIP</string>
+    <string name="settings_download_archive_summary">Setiap unduhan baru disimpan sebagai satu berkas .zip, bukan folder berisi gambar. Galeri yang sudah diunduh tetap dalam bentuk saat disimpan.</string>
     <string name="settings_download_folder_removable">Penyimpanan Lepasan</string>
     <string name="settings_download_folder_internal">Penyimpanan Internal</string>
     <string name="settings_download_folder_available">%s tersedia</string>
@@ -269,6 +275,22 @@
     <string name="search_history_empty">Pencarian yang Anda jalankan muncul di sini.</string>
     <string name="search_history_remove">Hapus dari pencarian terakhir</string>
     <string name="search_history_clear">Hapus semua pencarian terakhir</string>
+    <string name="search_watchlist_title">Daftar pantauan</string>
+    <string name="search_watchlist_back">Kembali ke kueri</string>
+    <string name="search_watchlist_empty">Pencarian yang Anda pantau muncul di sini. Pupil memeriksanya di latar belakang dan memberi tahu temuannya.</string>
+    <string name="search_watchlist_remove">Berhenti memantau</string>
+    <string name="search_watchlist_check_now">Periksa sekarang</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">%d galeri baru</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">Belum diperiksa</string>
+    <string name="search_watchlist_checked">Diperiksa %1$s</string>
+    <string name="search_watch_query">Pantau pencarian ini</string>
+    <string name="search_unwatch_query">Berhenti memantau pencarian ini</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">%d galeri baru</item>
+    </plurals>
+    <string name="watchlist_notification_more">dan %d lainnya</string>
     <string name="search_required_tags_title">Tag yang diwajibkan</string>
     <string name="search_required_tags_description">Hanya galeri yang memuat seluruh tag ini yang ditampilkan.</string>
     <string name="search_required_tags_remove">Hapus tag yang diwajibkan</string>
@@ -287,6 +309,8 @@
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_remove_history">Hapus dari riwayat</string>
+    <string name="gallery_copy_id">Salin ID galeri</string>
+    <string name="gallery_copy_link">Salin tautan</string>
     <string name="close">Tutup</string>
     <string name="doujinshi">Doujinshi</string>
     <string name="manga">Manga</string>

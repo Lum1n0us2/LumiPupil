@@ -96,7 +96,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,10 +108,13 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.Suggestion
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.util.tagsMatchingTranslation
+import xyz.quaver.pupil.util.translations
 
 private val MinQueryHeight = 48.dp
 
@@ -189,7 +196,15 @@ fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
 //endregion
 
 @Stable
-class QueryEditorController(val root: EditableSearchQueryState.Root) {
+class QueryEditorController(
+    val root: EditableSearchQueryState.Root,
+) : SearchEditorController {
+
+    override val committedQuery: SearchQuery?
+        get() = root.toSearchQuery()
+
+    override val isEmpty: Boolean
+        get() = root.query.value == null
 
     var orMode by mutableStateOf(false)
         private set
@@ -240,12 +255,12 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         replace(term, null)
     }
 
-    fun clear() {
+    override fun clear() {
         openOrGroup = null
         root.query.value = null
     }
 
-    fun replaceWith(query: SearchQuery?) {
+    override fun replaceWith(query: SearchQuery?) {
         openOrGroup = null
         orMode = false
         notMode = false
@@ -293,8 +308,45 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
     }
 }
 
+/**
+ * What Hitomi's tag index offers for [query], or nothing at all where it has no
+ * answer to give.
+ */
+private suspend fun suggestionsFor(query: String): List<Suggestion> =
+    runCatching { hitomiClient.getSuggestionsForQuery(query) }.getOrElse {
+        if (it is CancellationException) throw it
+        emptyList()
+    }
+
+/**
+ * Tags to offer for a partly typed [tag], from Hitomi's index and -- since that
+ * index is in English only -- from every tag whose translation in the reader's
+ * own language matches what they typed.
+ */
+private suspend fun suggestTags(namespace: String?, tag: String): List<SearchQuery.Tag> =
+    coroutineScope {
+        fun queryFor(term: String) = if (namespace == null) term else "$namespace:$term"
+
+        val typed = async { suggestionsFor(queryFor(tag)) }
+
+        val translated = translations.tagsMatchingTranslation(tag).map { englishTag ->
+            async {
+                suggestionsFor(queryFor(englishTag))
+                    .filter { it.s.equals(englishTag, ignoreCase = true) }
+                    .sortedByDescending { it.t }
+            }
+        }
+
+        (listOf(typed) + translated)
+            .awaitAll()
+            .flatten()
+            .map { SearchQuery.Tag(it.n.ifEmpty { null }, it.s) }
+            .distinct()
+            .filterNot { it.namespace == namespace && it.tag == tag }
+    }
+
 @Composable
-private fun TagSuggestionList(
+internal fun TagSuggestionList(
     namespace: String?,
     tag: String,
     onPickFavoriteArtists: (() -> Unit)? = null,
@@ -313,15 +365,7 @@ private fun TagSuggestionList(
 
         delay(200) // debounce keystrokes
 
-        val query = if (namespace == null) tag else "$namespace:$tag"
-
-        suggestionList = withContext(Dispatchers.IO) {
-            runCatching {
-                hitomiClient.getSuggestionsForQuery(query)
-                    .map { SearchQuery.Tag(it.n.ifEmpty { null }, it.s) }
-                    .filterNot { it.namespace == namespace && it.tag == tag }
-            }.getOrDefault(emptyList())
-        }
+        suggestionList = withContext(Dispatchers.IO) { suggestTags(namespace, tag) }
     }
 
     // Taken once per list rather than read live: unfavouriting a tag from here
@@ -372,7 +416,7 @@ private fun TagSuggestionList(
 }
 
 @Composable
-private fun LoadingRow() {
+internal fun LoadingRow() {
     Row(
         Modifier.padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -384,7 +428,7 @@ private fun LoadingRow() {
 }
 
 /** What a gallery ID resolves to while the search field holds one. */
-private sealed interface GalleryLookup {
+internal sealed interface GalleryLookup {
     data object Loading : GalleryLookup
     data class Found(val block: GalleryBlock) : GalleryLookup
     data object NotFound : GalleryLookup
@@ -392,7 +436,7 @@ private sealed interface GalleryLookup {
 
 /** The gallery a typed ID names, offered in place of the tag suggestions. */
 @Composable
-private fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
+internal fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -428,6 +472,26 @@ private fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+internal fun rememberGalleryLookup(galleryID: Int?): GalleryLookup? {
+    val lookup by produceState<GalleryLookup?>(null, galleryID) {
+        value = null
+
+        val id = galleryID ?: return@produceState
+
+        value = GalleryLookup.Loading
+
+        delay(200) // debounce keystrokes
+
+        value = withContext(Dispatchers.IO) {
+            runCatching { hitomiClient.getGalleryBlock(id) }
+                .fold({ GalleryLookup.Found(it) }, { GalleryLookup.NotFound })
+        }
+    }
+
+    return lookup
 }
 
 @Composable
@@ -544,20 +608,7 @@ fun TagInputField(
         .takeIf { onOpenGallery != null && namespace == null && it.isNotEmpty() && it.all(Char::isDigit) }
         ?.toIntOrNull()
 
-    val lookup by produceState<GalleryLookup?>(null, galleryID) {
-        value = null
-
-        val id = galleryID ?: return@produceState
-
-        value = GalleryLookup.Loading
-
-        delay(200) // debounce keystrokes
-
-        value = withContext(Dispatchers.IO) {
-            runCatching { hitomiClient.getGalleryBlock(id) }
-                .fold({ GalleryLookup.Found(it) }, { GalleryLookup.NotFound })
-        }
-    }
+    val lookup = rememberGalleryLookup(galleryID)
 
     // Enter on a number opens the gallery it names, so a press that lands
     // before the lookup does waits for it rather than searching for the digits.

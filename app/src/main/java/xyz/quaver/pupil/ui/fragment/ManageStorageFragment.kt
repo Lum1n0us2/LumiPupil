@@ -45,6 +45,8 @@ import xyz.quaver.pupil.util.byteToString
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.Metadata
+import xyz.quaver.pupil.util.downloader.isArchiveName
+import xyz.quaver.pupil.util.downloader.readArchiveEntry
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -96,20 +98,27 @@ class ManageStorageFragment : PreferenceFragmentCompat(), Preference.OnPreferenc
 
                     val downloadFolderMap = mutableMapOf<Int, String>()
 
-                    downloadManager.downloadFolder.listFiles { file -> file.isDirectory }?.forEach { folder ->
-                        val metadataFile = FileX(context, folder, ".metadata")
+                    downloadManager.downloadFolder.listFiles()?.forEach { entry ->
+                        val serialized = when {
+                            entry.isDirectory ->
+                                FileX(context, entry, ".metadata")
+                                    .takeIf { it.exists() }
+                                    ?.readText()
 
-                        if (!metadataFile.exists()) return@forEach
+                            isArchiveName(entry.name) ->
+                                readArchiveEntry(FileX(context, entry), ".metadata")
+                                    ?.decodeToString()
 
-                        val metadata = metadataFile.readText()?.let {
-                            runCatching {
-                                json.decodeFromString<Metadata>(it)
-                            }.getOrNull()
+                            else -> null
                         } ?: return@forEach
+
+                        val metadata = runCatching {
+                            json.decodeFromString<Metadata>(serialized)
+                        }.getOrNull() ?: return@forEach
 
                         val galleryID = metadata.galleryBlock?.id ?: metadata.galleryInfo?.id?.toIntOrNull() ?: return@forEach
 
-                        downloadFolderMap[galleryID] = folder.name
+                        downloadFolderMap[galleryID] = entry.name
                     }
 
                     downloadManager.replaceDownloadFolders(downloadFolderMap)

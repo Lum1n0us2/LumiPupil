@@ -26,6 +26,7 @@ import xyz.quaver.pupil.util.heapUsage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 
 data class SearchArgs(
@@ -85,12 +86,38 @@ const val max_node_size = 464
 const val B = 16
 const val compressed_nozomi_prefix = "n"
 
+private const val INDEX_VERSION_TTL_MS = 10 * 60 * 1000L
+
+/**
+ * The version naming the b-tree index files, which hitomi republishes under a
+ * new one whenever the index is rebuilt.
+ *
+ * Held onto because a single query walks the tree over many reads, which all
+ * have to address the one snapshot. It is resolved again once it is
+ * [INDEX_VERSION_TTL_MS] old, and again for each [Revalidate] however recently
+ * it was resolved, so a refresh reads the index hitomi serves now rather than
+ * the one it served when the app started.
+ */
 internal class IndexVersion(private val client: HitomiClient, private val name: String) {
     private val mutex = Mutex()
     private var value: String? = null
+    private var resolvedAt = 0L
+    private var resolvedUnder: Revalidate? = null
 
-    suspend fun get(): String =
-        value ?: mutex.withLock { value ?: client.getIndexVersion(name).also { value = it } }
+    suspend fun get(): String {
+        val revalidate = coroutineContext[Revalidate.Key]
+
+        return mutex.withLock {
+            value?.takeIf {
+                if (revalidate != null) revalidate === resolvedUnder
+                else System.currentTimeMillis() - resolvedAt < INDEX_VERSION_TTL_MS
+            } ?: client.getIndexVersion(name).also {
+                value = it
+                resolvedAt = System.currentTimeMillis()
+                resolvedUnder = revalidate
+            }
+        }
+    }
 }
 
 val tagIndexDomain = "tagindex.hitomi.la"

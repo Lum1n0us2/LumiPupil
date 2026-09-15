@@ -130,9 +130,23 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun isDownloading(galleryID: Int): Boolean =
         downloadFolderMap.containsKey(galleryID) && DownloadService.isDownloading(galleryID)
 
+    fun isSaved(galleryID: Int): Boolean = downloadFolderMap.containsKey(galleryID)
+
     @Synchronized
     fun getDownloadFolder(galleryID: Int): FileX? =
-        downloadFolderMap[galleryID]?.let { downloadFolder.getChild(it) }
+        downloadFolderMap[galleryID]
+            ?.takeUnless { isArchiveName(it) }
+            ?.let { downloadFolder.getChild(it) }
+
+    /**
+     * The zip [galleryID] is saved into, for a download saved as an archive. It
+     * only exists once the gallery is complete and has been packed into it.
+     */
+    @Synchronized
+    fun getDownloadArchive(galleryID: Int): FileX? =
+        downloadFolderMap[galleryID]
+            ?.takeIf { isArchiveName(it) }
+            ?.let { downloadFolder.getChild(it) }
 
     /**
      * Registers [galleryID] as a download and creates the folder it is saved to.
@@ -140,26 +154,45 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      * Suspends rather than launching: a download that starts before its folder is
      * registered writes to the cache and never moves, since the move is skipped for
      * a gallery [getDownloadFolder] doesn't answer for.
+     *
+     * A gallery that is already a download keeps the name it was saved under, so
+     * that saving it again -- from the reader, say -- never leaves the files it
+     * already has behind under a name nothing points at.
      */
     suspend fun addDownloadFolder(galleryID: Int) = withContext(Dispatchers.IO) {
-        val name = Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()
-            ?.formatDownloadFolder() ?: return@withContext
+        val name = downloadFolderMap[galleryID] ?: run {
+            val galleryBlock = Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()
+                ?: return@withContext
+
+            val extension = if (Preferences["download_archive", false]) ARCHIVE_EXTENSION else ""
+
+            (galleryBlock.formatDownloadFolder() + extension).also { registered ->
+                update { it + (galleryID to registered) }
+            }
+        }
+
+        // An archive is written in one piece once the gallery is complete; until
+        // then the download lives in the cache like any other.
+        if (isArchiveName(name)) return@withContext
 
         val folder = downloadFolder.getChild(name)
-
-        update { it + (galleryID to name) }
 
         if (folder.exists()) return@withContext
         folder.mkdir()
     }
 
+    /**
+     * Drops [galleryID] from the downloads once its folder is gone, whether this
+     * call deleted it or something outside the app already had: deleting a folder
+     * that isn't there throws, and an entry left behind is a download the user
+     * cannot get rid of and the downloader keeps writing to.
+     */
     @Synchronized
     fun deleteDownloadFolder(galleryID: Int) {
-        downloadFolderMap[galleryID]?.let {
-            kotlin.runCatching {
-                downloadFolder.getChild(it).deleteRecursively()
-                update { map -> map - galleryID }
-            }
-        }
+        val folder = downloadFolderMap[galleryID]?.let { downloadFolder.getChild(it) } ?: return
+
+        kotlin.runCatching { folder.deleteRecursively() }
+
+        if (!folder.exists()) update { map -> map - galleryID }
     }
 }
