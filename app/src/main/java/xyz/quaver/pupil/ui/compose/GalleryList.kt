@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -211,6 +212,13 @@ fun GalleryList(
         // Turning while a page is still loading would race the fetch.
         val canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading
         val canTurnNext = viewModel.nextPageAvailable && !viewModel.loading
+
+        // Composed under the search bar, so it is offered back before the bar's
+        // own handler and has to leave the expanded bar the first thing back
+        // closes.
+        BackHandler(canTurnPrev && searchBarState == HitomiSearchBarState.NORMAL) {
+            viewModel.goToPage(1)
+        }
 
         // The keys stay the list's while it is on screen, whether or not this
         // page is one it can leave: a volume key that turns nothing is better
