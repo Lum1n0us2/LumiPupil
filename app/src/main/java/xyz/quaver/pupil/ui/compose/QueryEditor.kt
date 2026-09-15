@@ -28,12 +28,14 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -106,6 +108,8 @@ import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+
+private val MinQueryHeight = 48.dp
 
 private val Blue300 = Color(0xFF64B5F6)
 private val Red300 = Color(0xFFE57373)
@@ -979,56 +983,64 @@ fun QueryEditor(
         }
     }
 
-    Column(modifier) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .onGloballyPositioned { topY = it.positionInRoot().y }
-                .verticalScroll(scrollState)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            when (val root = controller.root.query.value) {
-                null -> Unit
+    BoxWithConstraints(modifier) {
+        val inputMaxHeight = if (controller.root.query.value != null)
+            (maxHeight - MinQueryHeight).coerceAtLeast(0.dp)
+        else
+            maxHeight
 
-                is EditableSearchQueryState.And -> TermRow {
-                    root.queries.forEach { term ->
-                        QueryEditorQueryView(
-                            state = term,
-                            activeOrGroup = controller.openOrGroup,
-                            onQueryRemove = controller::remove,
-                            requestScrollTo = requestScrollTo,
-                        )
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { topY = it.positionInRoot().y }
+                    .verticalScroll(scrollState)
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (val root = controller.root.query.value) {
+                    null -> Unit
+
+                    is EditableSearchQueryState.And -> TermRow {
+                        root.queries.forEach { term ->
+                            QueryEditorQueryView(
+                                state = term,
+                                activeOrGroup = controller.openOrGroup,
+                                onQueryRemove = controller::remove,
+                                requestScrollTo = requestScrollTo,
+                            )
+                        }
                     }
+
+                    else -> QueryEditorQueryView(
+                        state = root,
+                        activeOrGroup = controller.openOrGroup,
+                        onQueryRemove = controller::remove,
+                        requestScrollTo = requestScrollTo,
+                    )
                 }
-
-                else -> QueryEditorQueryView(
-                    state = root,
-                    activeOrGroup = controller.openOrGroup,
-                    onQueryRemove = controller::remove,
-                    requestScrollTo = requestScrollTo,
-                )
             }
-        }
 
-        TagInputField(
-            onCommit = controller::commit,
-            onOpenGallery = onOpenGallery,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 8.dp),
-            onCommitFavoriteArtists = controller::commitFavoriteArtists,
-            onCommitReadLater = controller::commitReadLater,
-            onSubmitEmpty = onSubmit,
-            suggestionsAbove = true,
-            leading = {
-                ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
-            },
-            trailing = {
-                ModeToggle("OR", selected = controller.orMode, onClick = controller::toggleOr)
-            },
-        )
+            TagInputField(
+                onCommit = controller::commit,
+                onOpenGallery = onOpenGallery,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = inputMaxHeight)
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = 8.dp),
+                onCommitFavoriteArtists = controller::commitFavoriteArtists,
+                onCommitReadLater = controller::commitReadLater,
+                onSubmitEmpty = onSubmit,
+                suggestionsAbove = true,
+                leading = {
+                    ModeToggle("−", selected = controller.notMode, onClick = controller::toggleNot)
+                },
+                trailing = {
+                    ModeToggle("OR", selected = controller.orMode, onClick = controller::toggleOr)
+                },
+            )
+        }
     }
 }
