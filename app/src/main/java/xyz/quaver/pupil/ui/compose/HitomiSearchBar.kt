@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -102,6 +103,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -691,6 +693,7 @@ private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
  * [topOffset] is driven by the result list's nested scroll so the bar slides
  * away as you scroll down.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HitomiSearchBar(
     query: SearchQuery?,
@@ -710,6 +713,18 @@ fun HitomiSearchBar(
     val controller = remember(query, simplified) {
         if (simplified) SimpleQueryController(query)
         else QueryEditorController(query.toEditableState())
+    }
+
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) imeWasVisible = true
+        else if (imeWasVisible) {
+            imeWasVisible = false
+            focusManager.clearFocus()
+        }
     }
 
     LaunchedEffect(state) {
