@@ -73,6 +73,31 @@ class ReadProgressTest {
     }
 
     @Test
+    fun `a gallery opens where it was left`() {
+        assertEquals(12, ReadProgress(12, 20).resumePage(20))
+    }
+
+    @Test
+    fun `a gallery never read opens at the first page`() {
+        assertEquals(1, null.resumePage(20))
+    }
+
+    @Test
+    fun `a gallery read to the end opens at the first page again`() {
+        assertEquals(1, ReadProgress(20, 20).resumePage(20))
+    }
+
+    @Test
+    fun `a gallery that lost the page it was left on opens at the first page`() {
+        assertEquals(1, ReadProgress(18, 20).resumePage(15))
+    }
+
+    @Test
+    fun `a gallery that gained pages still opens where it was left`() {
+        assertEquals(20, ReadProgress(20, 20).resumePage(25))
+    }
+
+    @Test
     fun `the bar fills to the fraction read`() {
         assertEquals(0.25f, ReadProgress(5, 20).fraction)
         assertEquals(0f, ReadProgress(0, 0).fraction)
