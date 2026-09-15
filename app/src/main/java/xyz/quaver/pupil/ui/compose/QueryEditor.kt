@@ -1081,8 +1081,7 @@ fun QueryEditor(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = inputMaxHeight)
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 8.dp),
+                    .padding(8.dp),
                 onCommitFavoriteArtists = controller::commitFavoriteArtists,
                 onCommitReadLater = controller::commitReadLater,
                 onSubmitEmpty = onSubmit,
