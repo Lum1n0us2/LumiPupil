@@ -76,6 +76,7 @@ import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.requestNotificationPermission
+import xyz.quaver.pupil.util.resumePage
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
 import xyz.quaver.pupil.util.startCamera
 
@@ -442,6 +443,8 @@ class ReaderActivity : BaseActivity() {
                             notifyDataSetChanged()
                         }
 
+                        resumeReading(galleryInfo.files.size)
+
                         title = galleryInfo.title
                         menu?.findItem(R.id.reader_menu_page_indicator)?.title =
                             "$currentPage/${galleryInfo.files.size}"
@@ -457,6 +460,19 @@ class ReaderActivity : BaseActivity() {
                 }
             }
         }
+    }
+
+    // currentPage is set here rather than left to the scroll listener: the page
+    // indicator is written from it as soon as this returns.
+    private fun resumeReading(pageCount: Int) {
+        val adapter = binding.recyclerview.adapter as ReaderAdapter
+        val spread = adapter.spreadOf(readProgress[galleryID].resumePage(pageCount) - 1)
+
+        if (spread <= 0)
+            return
+
+        currentPage = adapter.pageOf(spread) + 1
+        (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(spread, 0)
     }
 
     private fun initView() {

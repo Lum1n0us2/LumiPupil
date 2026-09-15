@@ -153,13 +153,18 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         folder.mkdir()
     }
 
+    /**
+     * Drops [galleryID] from the downloads once its folder is gone, whether this
+     * call deleted it or something outside the app already had: deleting a folder
+     * that isn't there throws, and an entry left behind is a download the user
+     * cannot get rid of and the downloader keeps writing to.
+     */
     @Synchronized
     fun deleteDownloadFolder(galleryID: Int) {
-        downloadFolderMap[galleryID]?.let {
-            kotlin.runCatching {
-                downloadFolder.getChild(it).deleteRecursively()
-                update { map -> map - galleryID }
-            }
-        }
+        val folder = downloadFolderMap[galleryID]?.let { downloadFolder.getChild(it) } ?: return
+
+        kotlin.runCatching { folder.deleteRecursively() }
+
+        if (!folder.exists()) update { map -> map - galleryID }
     }
 }
