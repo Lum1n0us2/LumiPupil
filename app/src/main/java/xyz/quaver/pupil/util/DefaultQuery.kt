@@ -20,8 +20,9 @@ package xyz.quaver.pupil.util
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateListOf
+import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
-import xyz.quaver.pupil.types.Tags
+import xyz.quaver.pupil.types.Tag
 
 private const val PREFERENCE_KEY = "default_query"
 
@@ -40,11 +41,7 @@ object DefaultQuery {
     val bannedTags: List<SearchQuery.Tag> get() = _bannedTags
 
     val signature: String
-        get() = buildList {
-            languages.forEach { add("language:$it") }
-            requiredTags.forEach { add(it.toString()) }
-            bannedTags.forEach { add("-$it") }
-        }.joinToString(" ")
+        get() = encodeDefaultQuery(languages, requiredTags, bannedTags)
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PREFERENCE_KEY) reload()
@@ -133,24 +130,57 @@ object DefaultQuery {
 
         if (stored == signature) return
 
-        val tags = Tags.parse(stored)
+        val terms = parseDefaultQuery(stored)
 
         _languages.clear()
-        tags.filter { it.area == "language" && !it.isNegative }
-            .map { it.tag }
-            .distinct()
-            .let { _languages.addAll(it) }
+        _languages.addAll(terms.languages)
 
         _requiredTags.clear()
-        tags.filter { !it.isNegative && it.area != "language" }
-            .map { SearchQuery.Tag(it.area, it.tag) }
-            .distinct()
-            .let { _requiredTags.addAll(it) }
+        _requiredTags.addAll(terms.requiredTags)
 
         _bannedTags.clear()
-        tags.filter { it.isNegative }
-            .map { SearchQuery.Tag(it.area, it.tag) }
-            .distinct()
-            .let { _bannedTags.addAll(it) }
+        _bannedTags.addAll(terms.bannedTags)
     }
+}
+
+/** What [DefaultQuery] keeps, as it is stored. */
+internal data class DefaultQueryTerms(
+    val languages: List<String> = emptyList(),
+    val requiredTags: List<SearchQuery.Tag> = emptyList(),
+    val bannedTags: List<SearchQuery.Tag> = emptyList(),
+)
+
+private val json = Json
+
+/**
+ * A JSON array rather than the terms joined by spaces, which a tag is allowed
+ * to contain: splitting `-artist:mizuryu kei` back apart on spaces left a
+ * banned `-artist:mizuryu` and a required `kei`.
+ */
+internal fun encodeDefaultQuery(
+    languages: List<String>,
+    requiredTags: List<SearchQuery.Tag>,
+    bannedTags: List<SearchQuery.Tag>,
+): String = json.encodeToString(
+    buildList {
+        languages.forEach { add("language:$it") }
+        requiredTags.forEach { add(it.toString()) }
+        bannedTags.forEach { add("-$it") }
+    }
+)
+
+internal fun parseDefaultQuery(stored: String): DefaultQueryTerms {
+    val tags = runCatching { json.decodeFromString<List<String>>(stored) }
+        // Stored while the terms were joined by spaces, so it splits on them.
+        .getOrElse { stored.split(' ') }
+        .filter { it.isNotBlank() }
+        .map { Tag.parse(it) }
+        .distinct()
+
+    return DefaultQueryTerms(
+        languages = tags.filter { it.area == "language" && !it.isNegative }.map { it.tag },
+        requiredTags = tags.filter { !it.isNegative && it.area != "language" }
+            .map { SearchQuery.Tag(it.area, it.tag) },
+        bannedTags = tags.filter { it.isNegative }.map { SearchQuery.Tag(it.area, it.tag) },
+    )
 }
