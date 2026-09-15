@@ -19,6 +19,12 @@
 package xyz.quaver.pupil.util
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlin.reflect.KClass
 
 lateinit var preferences: SharedPreferences
@@ -45,4 +51,26 @@ object Preferences: SharedPreferences by preferences {
     fun remove(key: String) {
         edit().remove(key).apply()
     }
+}
+
+/**
+ * A preference as Compose state. The settings live in an Activity of their own,
+ * so a screen underneath has to hear about a change rather than read the value
+ * once.
+ */
+@Composable
+fun rememberPreference(key: String, defaultValue: Boolean): Boolean {
+    var value by remember(key) { mutableStateOf(Preferences[key, defaultValue]) }
+
+    DisposableEffect(key) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+            if (changedKey == key) value = Preferences[key, defaultValue]
+        }
+
+        Preferences.registerOnSharedPreferenceChangeListener(listener)
+
+        onDispose { Preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    return value
 }

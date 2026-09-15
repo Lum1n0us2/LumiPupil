@@ -161,6 +161,8 @@
 
     <string name="settings_search_title">Search Settings</string>
     <string name="settings_galleries_per_page">Galleries per page</string>
+    <string name="settings_simplified_search_title">Simplified search</string>
+    <string name="settings_simplified_search_summary">Type the whole query as plain text, the way the search bar worked before</string>
     <string name="settings_default_query">Default query</string>
 
     <!-- SETTINGS/READER -->

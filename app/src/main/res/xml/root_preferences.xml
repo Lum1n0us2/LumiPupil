@@ -21,6 +21,12 @@
             app:defaultValue="25"
             app:useSimpleSummaryProvider="true"/>
 
+        <SwitchPreferenceCompat
+            app:key="simplified_search"
+            app:title="@string/settings_simplified_search_title"
+            app:summary="@string/settings_simplified_search_summary"
+            app:defaultValue="false"/>
+
         <Preference
             app:key="default_query_moved"
             app:title="@string/settings_default_query"
