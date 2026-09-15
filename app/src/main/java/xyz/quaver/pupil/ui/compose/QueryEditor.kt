@@ -94,7 +94,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,10 +106,13 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.Suggestion
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.util.tagsMatchingTranslation
+import xyz.quaver.pupil.util.translations
 
 private val Blue300 = Color(0xFF64B5F6)
 private val Red300 = Color(0xFFE57373)
@@ -289,6 +296,43 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
     }
 }
 
+/**
+ * What Hitomi's tag index offers for [query], or nothing at all where it has no
+ * answer to give.
+ */
+private suspend fun suggestionsFor(query: String): List<Suggestion> =
+    runCatching { hitomiClient.getSuggestionsForQuery(query) }.getOrElse {
+        if (it is CancellationException) throw it
+        emptyList()
+    }
+
+/**
+ * Tags to offer for a partly typed [tag], from Hitomi's index and -- since that
+ * index is in English only -- from every tag whose translation in the reader's
+ * own language matches what they typed.
+ */
+private suspend fun suggestTags(namespace: String?, tag: String): List<SearchQuery.Tag> =
+    coroutineScope {
+        fun queryFor(term: String) = if (namespace == null) term else "$namespace:$term"
+
+        val typed = async { suggestionsFor(queryFor(tag)) }
+
+        val translated = translations.tagsMatchingTranslation(tag).map { englishTag ->
+            async {
+                suggestionsFor(queryFor(englishTag))
+                    .filter { it.s.equals(englishTag, ignoreCase = true) }
+                    .sortedByDescending { it.t }
+            }
+        }
+
+        (listOf(typed) + translated)
+            .awaitAll()
+            .flatten()
+            .map { SearchQuery.Tag(it.n.ifEmpty { null }, it.s) }
+            .distinct()
+            .filterNot { it.namespace == namespace && it.tag == tag }
+    }
+
 @Composable
 private fun TagSuggestionList(
     namespace: String?,
@@ -309,15 +353,7 @@ private fun TagSuggestionList(
 
         delay(200) // debounce keystrokes
 
-        val query = if (namespace == null) tag else "$namespace:$tag"
-
-        suggestionList = withContext(Dispatchers.IO) {
-            runCatching {
-                hitomiClient.getSuggestionsForQuery(query)
-                    .map { SearchQuery.Tag(it.n.ifEmpty { null }, it.s) }
-                    .filterNot { it.namespace == namespace && it.tag == tag }
-            }.getOrDefault(emptyList())
-        }
+        suggestionList = withContext(Dispatchers.IO) { suggestTags(namespace, tag) }
     }
 
     // Taken once per list rather than read live: unfavouriting a tag from here

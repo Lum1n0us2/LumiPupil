@@ -52,3 +52,25 @@ private fun loadTranslations(language: String): Map<String, String> =
 
 fun getAvailableLanguages(): List<String> =
     listOf("en") + Pupil.instance.assets.list(TRANSLATIONS_DIR).orEmpty().map { it.substringBefore('.') }.sorted()
+
+/**
+ * Tag names whose translation in the reader's language matches [term], closest
+ * match first.
+ *
+ * Hitomi's tag index only knows the English names, so a reader searching in
+ * their own language has to be pointed back at the English tag before anything
+ * can be looked up.
+ */
+fun Map<String, String>.tagsMatchingTranslation(term: String, limit: Int = 5): List<String> {
+    val needle = term.trim().lowercase()
+
+    if (needle.isEmpty()) return emptyList()
+
+    return this
+        .mapNotNull { (tag, translation) ->
+            translation.lowercase().indexOf(needle).takeIf { it >= 0 }?.let { it to tag }
+        }
+        .sortedWith(compareBy({ it.first }, { it.second }))
+        .take(limit)
+        .map { it.second }
+}
