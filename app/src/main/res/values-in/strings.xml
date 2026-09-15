@@ -132,6 +132,8 @@
 
     <string name="settings_search_title">Pengaturan pencarian</string>
     <string name="settings_galleries_per_page">Galeri per halaman</string>
+    <string name="settings_simplified_search_title">Pencarian sederhana</string>
+    <string name="settings_simplified_search_summary">Ketik seluruh kueri sebagai teks biasa, seperti bilah pencarian sebelumnya</string>
     <string name="settings_default_query">Kueri pencarian default</string>
 
     <!-- SETTINGS/STORAGE -->

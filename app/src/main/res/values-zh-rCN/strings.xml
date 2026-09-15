@@ -133,6 +133,8 @@
 
     <string name="settings_search_title">搜索设置</string>
     <string name="settings_galleries_per_page">每页画廊数量</string>
+    <string name="settings_simplified_search_title">简易搜索</string>
+    <string name="settings_simplified_search_summary">像以前的搜索栏那样，用纯文本输入整条查询</string>
     <string name="settings_default_query">默认查询</string>
 
     <!-- SETTINGS/READER -->

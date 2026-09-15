@@ -192,7 +192,15 @@ fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
 //endregion
 
 @Stable
-class QueryEditorController(val root: EditableSearchQueryState.Root) {
+class QueryEditorController(
+    val root: EditableSearchQueryState.Root,
+) : SearchEditorController {
+
+    override val committedQuery: SearchQuery?
+        get() = root.toSearchQuery()
+
+    override val isEmpty: Boolean
+        get() = root.query.value == null
 
     var orMode by mutableStateOf(false)
         private set
@@ -243,12 +251,12 @@ class QueryEditorController(val root: EditableSearchQueryState.Root) {
         replace(term, null)
     }
 
-    fun clear() {
+    override fun clear() {
         openOrGroup = null
         root.query.value = null
     }
 
-    fun replaceWith(query: SearchQuery?) {
+    override fun replaceWith(query: SearchQuery?) {
         openOrGroup = null
         orMode = false
         notMode = false
@@ -334,7 +342,7 @@ private suspend fun suggestTags(namespace: String?, tag: String): List<SearchQue
     }
 
 @Composable
-private fun TagSuggestionList(
+internal fun TagSuggestionList(
     namespace: String?,
     tag: String,
     onPickFavoriteArtists: (() -> Unit)? = null,
@@ -404,7 +412,7 @@ private fun TagSuggestionList(
 }
 
 @Composable
-private fun LoadingRow() {
+internal fun LoadingRow() {
     Row(
         Modifier.padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -416,7 +424,7 @@ private fun LoadingRow() {
 }
 
 /** What a gallery ID resolves to while the search field holds one. */
-private sealed interface GalleryLookup {
+internal sealed interface GalleryLookup {
     data object Loading : GalleryLookup
     data class Found(val block: GalleryBlock) : GalleryLookup
     data object NotFound : GalleryLookup
@@ -424,7 +432,7 @@ private sealed interface GalleryLookup {
 
 /** The gallery a typed ID names, offered in place of the tag suggestions. */
 @Composable
-private fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
+internal fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -460,6 +468,26 @@ private fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+internal fun rememberGalleryLookup(galleryID: Int?): GalleryLookup? {
+    val lookup by produceState<GalleryLookup?>(null, galleryID) {
+        value = null
+
+        val id = galleryID ?: return@produceState
+
+        value = GalleryLookup.Loading
+
+        delay(200) // debounce keystrokes
+
+        value = withContext(Dispatchers.IO) {
+            runCatching { hitomiClient.getGalleryBlock(id) }
+                .fold({ GalleryLookup.Found(it) }, { GalleryLookup.NotFound })
+        }
+    }
+
+    return lookup
 }
 
 @Composable
@@ -575,20 +603,7 @@ fun TagInputField(
         .takeIf { onOpenGallery != null && namespace == null && it.isNotEmpty() && it.all(Char::isDigit) }
         ?.toIntOrNull()
 
-    val lookup by produceState<GalleryLookup?>(null, galleryID) {
-        value = null
-
-        val id = galleryID ?: return@produceState
-
-        value = GalleryLookup.Loading
-
-        delay(200) // debounce keystrokes
-
-        value = withContext(Dispatchers.IO) {
-            runCatching { hitomiClient.getGalleryBlock(id) }
-                .fold({ GalleryLookup.Found(it) }, { GalleryLookup.NotFound })
-        }
-    }
+    val lookup = rememberGalleryLookup(galleryID)
 
     // Enter on a number opens the gallery it names, so a press that lands
     // before the lookup does waits for it rather than searching for the digits.
