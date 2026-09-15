@@ -37,6 +37,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -135,7 +136,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun theLiveReleaseFeedStillOffersAnApkWeCanDownload() {
+    fun theLiveReleaseFeedStillOffersAnApkWeCanDownload(): Unit = runBlocking {
         val releaseUrl = context.getString(R.string.release_url)
         val releases = getReleases(releaseUrl)
 
@@ -167,7 +168,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun theUpdateCheckPicksTheNewestReleaseTheUserOptedInTo() {
+    fun theUpdateCheckPicksTheNewestReleaseTheUserOptedInTo(): Unit = runBlocking {
         feed = feed(
             release("99.99.99", prerelease = true),
             release("99.99.98", prerelease = false)
@@ -189,7 +190,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun theUpdateCheckIgnoresTheReleaseWeAreAlreadyRunning() {
+    fun theUpdateCheckIgnoresTheReleaseWeAreAlreadyRunning(): Unit = runBlocking {
         feed = feed(release(BuildConfig.VERSION_NAME, prerelease = false))
 
         assertNull(
@@ -199,7 +200,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun aBrokenFeedIsNeverAnUpdate() {
+    fun aBrokenFeedIsNeverAnUpdate(): Unit = runBlocking {
         assertNull("an http error was read as an update", checkUpdate("http://127.0.0.1:${server.port}/gone"))
 
         feed = "<html>we are down for maintenance</html>"
@@ -240,7 +241,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun anAvailableUpdateEndsUpAsAnInstallableNotification() {
+    fun anAvailableUpdateEndsUpAsAnInstallableNotification(): Unit = runBlocking {
         assumeTrue(
             "reading back posted notifications needs API 23+",
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
@@ -304,7 +305,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun openingTheAppOffersAnAvailableUpdateWithoutBeingAsked() {
+    fun openingTheAppOffersAnAvailableUpdateWithoutBeingAsked(): Unit = runBlocking {
         val update = checkUpdate(context.getString(R.string.release_url))
         assumeTrue("we are already running the newest release", update != null)
 
