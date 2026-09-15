@@ -179,6 +179,7 @@ class ReaderActivity : BaseActivity() {
 
         handleIntent(intent)
         cache = Cache.getInstance(this, galleryID)
+        Downloads.reading = galleryID
         Crashlytics.setCustomKey("GalleryID", galleryID)
 
         if (galleryID == 0) {
@@ -344,7 +345,10 @@ class ReaderActivity : BaseActivity() {
         // question.
         histories.add(galleryID)
 
-        if (Downloads.state(galleryID) == null)
+        // A gallery saved as an archive is commanded again even when this process
+        // already counted it complete: its images live in the zip, and the service
+        // is what unpacks them back into the cache this reads from.
+        if (Downloads.state(galleryID) == null || cache.downloadArchive != null)
             DownloadService.download(this, galleryID, true)
 
         if (cameraEnabled)
@@ -367,6 +371,8 @@ class ReaderActivity : BaseActivity() {
         super.onDestroy()
 
         update = false
+
+        if (Downloads.reading == galleryID) Downloads.reading = 0
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

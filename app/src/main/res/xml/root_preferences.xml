@@ -99,6 +99,12 @@
             app:key="download_folder"
             app:title="@string/settings_download_folder"/>
 
+        <SwitchPreferenceCompat
+            app:key="download_archive"
+            app:title="@string/settings_download_archive"
+            app:summary="@string/settings_download_archive_summary"
+            app:defaultValue="false"/>
+
         <ListPreference
             app:key="cache_limit"
             app:title="@string/settings_cache_limit"

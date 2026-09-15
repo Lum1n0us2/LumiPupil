@@ -207,6 +207,8 @@
     <string name="settings_invalid_download_folder_name">Folder naming pattern is containing invalid characters</string>
     <string name="settings_download_folder_name_message">%s will be replaced to its corresponding value\n\n%s</string>
     <string name="settings_download_folder">Download folder</string>
+    <string name="settings_download_archive">Save downloads as ZIP</string>
+    <string name="settings_download_archive_summary">Each new download is kept as a single .zip file instead of a folder of images. Galleries already downloaded keep the form they were saved in.</string>
     <string name="settings_download_folder_removable">Removable Storage</string>
     <string name="settings_download_folder_internal">Internal Storage</string>
     <string name="settings_download_folder_available">%s available</string>

@@ -104,6 +104,8 @@
     <string name="settings_restore_failed">복원에 실패했습니다</string>
     <string name="settings_restore_success">%1$d개 항목을 복원했습니다</string>
     <string name="settings_download_folder">다운로드 위치</string>
+    <string name="settings_download_archive">다운로드를 ZIP으로 저장</string>
+    <string name="settings_download_archive_summary">새로 받는 갤러리를 이미지 폴더 대신 .zip 파일 하나로 보관합니다. 이미 받은 갤러리는 저장된 형태를 그대로 유지합니다.</string>
     <string name="settings_download_folder_internal">내부 저장공간</string>
     <string name="settings_download_folder_removable">외부 SD카드</string>
     <string name="settings_download_folder_available">%s 사용 가능</string>

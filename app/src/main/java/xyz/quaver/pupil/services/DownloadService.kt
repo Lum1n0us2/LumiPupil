@@ -128,7 +128,7 @@ class DownloadService : Service() {
             else -> Unit
         }
 
-        if (DownloadManager.getInstance(this).getDownloadFolder(galleryID) != null || galleryID == Downloads.priority)
+        if (DownloadManager.getInstance(this).isSaved(galleryID) || galleryID == Downloads.priority)
             notification.let { notificationManager.notify(galleryID, it.build()) }
         else
             notificationManager.cancel(galleryID)
@@ -239,7 +239,7 @@ class DownloadService : Service() {
     fun download(galleryID: Int, priority: Boolean = false, save: Boolean = false, startId: Int? = null): Job {
         // A gallery already on its way into the cache has to start again to be
         // saved, since where a job writes is settled before it fetches anything.
-        if (save && DownloadManager.getInstance(this).getDownloadFolder(galleryID) == null)
+        if (save && !DownloadManager.getInstance(this).isSaved(galleryID))
             cancel(galleryID)
 
         downloadJobs[galleryID]?.let { if (it.isActive) return it }
@@ -268,6 +268,10 @@ class DownloadService : Service() {
         Downloads.preparing(galleryID)
         initNotification(galleryID)
 
+        // A gallery saved as an archive is read out of the cache like any other, so
+        // it is unpacked back into it before anything asks what is on disk.
+        val archived = cache.restoreFromArchive()
+
         val galleryInfo = cache.getGalleryInfo()
 
         // Gallery doesn't exist. Torn down inline rather than through delete(), which
@@ -291,6 +295,8 @@ class DownloadService : Service() {
         present.forEach { index -> Downloads.complete(galleryID, index) }
 
         if (Downloads.state(galleryID) is DownloadState.Complete) {
+            if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
+
             notificationManager.cancel(galleryID)
             return
         }
@@ -320,6 +326,8 @@ class DownloadService : Service() {
                 }
             }
         }
+
+        if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
 
         preempted.forEach { download(it) }
     }
