@@ -12,6 +12,8 @@
     <string name="settings_clear_cache_alert_message">캐시를 정리하면 이미지 로딩속도가 느려질 수 있습니다. 계속하시겠습니까?</string>
     <string name="settings_storage_usage">%s 사용중</string>
     <string name="settings_galleries_per_page">한 번에 로드할 갤러리 수</string>
+    <string name="settings_simplified_search_title">간단 검색</string>
+    <string name="settings_simplified_search_summary">예전 검색창처럼 검색어 전체를 한 줄 텍스트로 입력합니다</string>
     <string name="settings_search_title">검색 설정</string>
     <string name="settings_title">설정</string>
     <string name="update_notification_description">업데이트 다운로드중&#8230;</string>
