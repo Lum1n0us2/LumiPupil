@@ -611,6 +611,7 @@ fun TagInputField(
         ) {
             if (suggestionsAbove) Box(
                 Modifier
+                    .weight(1f, fill = false)
                     .heightIn(max = 280.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
