@@ -151,6 +151,17 @@ abstract class GalleryListViewModel(
         load()
     }
 
+    /**
+     * Back to an unnarrowed, freshly loaded first page: the destination's own
+     * navigation bar button, tapped while its list is already on screen.
+     */
+    fun reset() {
+        query = null
+        currentPage = 1
+        onScroll(0, 0)
+        refresh()
+    }
+
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
         currentPage = page

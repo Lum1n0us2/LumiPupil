@@ -115,7 +115,10 @@ fun PupilApp(
                                     return@NavigationBarItem
                                 }
 
-                                if (currentRoute == destination.route) return@NavigationBarItem
+                                if (currentRoute == destination.route) {
+                                    if (destination == Destination.Home) searchViewModel.reset()
+                                    return@NavigationBarItem
+                                }
 
                                 navController.navigateToTopLevel(destination)
                             },
