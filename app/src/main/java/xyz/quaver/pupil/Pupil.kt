@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil
 
+import android.app.Activity
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
@@ -26,6 +27,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -252,6 +254,14 @@ class Pupil : Application(), SingletonImageLoader.Factory {
     }
 
     /**
+     * Whoever is on screen right now, so code with nothing but an application
+     * context — a broadcast receiver, say — can tell whether the user is looking
+     * at the app and put something in front of them instead of in the shade.
+     */
+    var resumedActivity: Activity? = null
+        private set
+
+    /**
      * Coil fetches over [client], which carries the Referer and User-Agent the
      * image hosts require along with the proxy and the trust store. Asked for
      * lazily, since the client is only built in [onCreate].
@@ -263,6 +273,22 @@ class Pupil : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         instance = this
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                resumedActivity = activity
+            }
+
+            override fun onActivityPaused(activity: Activity) {
+                if (resumedActivity === activity) resumedActivity = null
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
 
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
 

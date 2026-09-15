@@ -98,6 +98,12 @@ class UpdateEndToEndTest {
 
     @Before
     fun setUp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                context.packageName,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+
         beta = Preferences["beta"]
         ignoreUpdateUntil = Preferences["ignore_update_until"]
 
@@ -126,9 +132,10 @@ class UpdateEndToEndTest {
         Preferences["beta"] = beta
         Preferences["ignore_update_until"] = ignoreUpdateUntil
 
-        val id: Long = Preferences["update_download_id"]
+        val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
         if (id != -1L) downloadManager.remove(id)
-        Preferences.remove("update_download_id")
+        Preferences.remove(UPDATE_DOWNLOAD_ID)
+        Preferences.remove(UPDATE_DOWNLOAD_VERSION)
 
         downloadTarget.delete()
         notificationManager.cancel(R.id.notification_id_update)
@@ -263,7 +270,7 @@ class UpdateEndToEndTest {
                 .setTitle(context.getText(R.string.update_notification_description))
                 .setDestinationUri(Uri.fromFile(target))
         )
-        Preferences["update_download_id"] = id
+        Preferences[UPDATE_DOWNLOAD_ID] = id
 
         assertEquals(
             "DownloadManager could not write the update to ${target.absolutePath}",
@@ -301,6 +308,55 @@ class UpdateEndToEndTest {
         assertNotNull(
             "nothing on this device can install ${install.data} as ${install.type}",
             context.packageManager.resolveActivity(install, 0)
+        )
+    }
+
+    /**
+     * The completion broadcast never reaches a package the system considers
+     * stopped, which leaves a finished apk on disk with nothing to open it. The
+     * apk has to be offered again without a broadcast to lean on, and with
+     * nobody in the app to show a dialog to, that offer is a notification.
+     */
+    @Test
+    fun aDownloadThatFinishedUnheardIsStillHandedToTheInstaller(): Unit = runBlocking {
+        assumeTrue(
+            "reading back posted notifications needs API 23+",
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+        )
+
+        feed = feed(release("99.99.99", prerelease = false))
+
+        val apkUrl = getApkUrl(checkUpdate(releasesUrl)!!)
+        assertNotNull("the fixture release yielded no apk url", apkUrl)
+
+        notificationManager.cancel(R.id.notification_id_update)
+        Preferences.remove(UPDATE_DOWNLOAD_ID)
+
+        val target = downloadTarget.also { it.delete() }
+        val id = downloadManager.enqueue(
+            DownloadManager.Request(Uri.parse(apkUrl))
+                .setTitle(context.getText(R.string.update_notification_description))
+                .setDestinationUri(Uri.fromFile(target))
+        )
+
+        assertEquals(
+            "DownloadManager could not write the update to ${target.absolutePath}",
+            DownloadManager.STATUS_SUCCESSFUL,
+            awaitDownload(id)
+        )
+
+        Thread.sleep(2_000)
+        assertNull(
+            "the receiver answered a download it was not tracking, so nothing was proven",
+            activeUpdateNotification()
+        )
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { offerUpdateInstall(context, id) }
+        Preferences[UPDATE_DOWNLOAD_ID] = id
+
+        assertNotNull(
+            "a download that finished unheard was never handed to the installer",
+            awaitUpdateNotification().contentIntent
         )
     }
 
@@ -381,13 +437,16 @@ class UpdateEndToEndTest {
         error("unreachable")
     }
 
+    private fun activeUpdateNotification(): Notification? =
+        notificationManager.activeNotifications
+            .firstOrNull { it.id == R.id.notification_id_update }
+            ?.notification
+
     private fun awaitUpdateNotification(): Notification {
         val deadline = System.currentTimeMillis() + 30_000
 
         while (System.currentTimeMillis() < deadline) {
-            notificationManager.activeNotifications
-                .firstOrNull { it.id == R.id.notification_id_update }
-                ?.let { return it.notification }
+            activeUpdateNotification()?.let { return it }
 
             Thread.sleep(100)
         }
