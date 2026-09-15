@@ -18,7 +18,6 @@
 
 package xyz.quaver.pupil.ui.compose
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -28,6 +27,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.google.android.material.color.DynamicColors
 
 // Fallback palettes for devices without dynamic color. Material 3 palettes
 // generated from the View theme's colorPrimary
@@ -121,7 +121,7 @@ fun PupilTheme(
     val context = LocalContext.current
 
     val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        DynamicColors.isDynamicColorAvailable() ->
             if (useDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         useDarkTheme -> DarkColorScheme
         else -> LightColorScheme
