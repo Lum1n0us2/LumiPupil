@@ -140,6 +140,12 @@ abstract class GalleryListViewModel(
     /** Drops whatever a subclass kept from the last run of the active query. */
     protected open fun invalidateQueryCache() = Unit
 
+    /**
+     * The list has gone back to holding everything, so whatever a subclass
+     * narrowed alongside the query goes back to its default too.
+     */
+    protected open fun onQueryCleared() = Unit
+
     /** One of the IDs the last load paged through, past the page on screen. */
     fun randomGalleryID(): Int? = loadedIDs?.randomOrNull()
 
@@ -157,6 +163,7 @@ abstract class GalleryListViewModel(
      */
     fun reset() {
         query = null
+        onQueryCleared()
         currentPage = 1
         onScroll(0, 0)
         refresh()
@@ -177,6 +184,7 @@ abstract class GalleryListViewModel(
     fun onQueryChange(newQuery: SearchQuery?) {
         if (newQuery == query) return
         query = newQuery
+        if (newQuery == null) onQueryCleared()
         goToFirstPage()
     }
 
