@@ -56,6 +56,14 @@ class QueryEditorControllerTest {
     }
 
     @Test
+    fun `a namespace sent whole with the text is split off`() {
+        val controller = QueryEditorController(null.toEditableState())
+        controller.input.tag = "language:korean"
+
+        assertEquals(SearchQuery.Tag("language", "korean"), controller.commitQuery())
+    }
+
+    @Test
     fun `a bare namespace is dropped`() {
         val controller = QueryEditorController(null.toEditableState())
         controller.input.namespace = "female"

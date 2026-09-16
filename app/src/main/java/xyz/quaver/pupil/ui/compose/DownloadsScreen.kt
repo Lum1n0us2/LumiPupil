@@ -20,7 +20,9 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import xyz.quaver.pupil.R
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 
 /** Galleries with a download folder, most recently downloaded first. */
@@ -36,5 +38,7 @@ fun DownloadsScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        emptyMessage = stringResource(R.string.downloads_empty),
+        noMatchMessage = stringResource(R.string.downloads_no_match),
     )
 }

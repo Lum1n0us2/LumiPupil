@@ -55,6 +55,9 @@
     <string name="main_jump_message">現在頁面: %1$d\n最大頁面: %2$d</string>
     <string name="main_open_gallery_by_id">以ID開啟相簿</string>
     <string name="reader_failed_to_find_gallery">無法開啟相簿</string>
+    <string name="download_failed_out_of_space">裝置儲存空間不足</string>
+    <string name="download_failed_storage">無法儲存到下載資料夾</string>
+    <string name="download_failed_network">無法連線到 hitomi.la</string>
     <string name="main_fab_random">隨機相簿</string>
     <string name="main_fab_cancel">取消所有下載作業</string>
 
@@ -309,6 +312,8 @@
     <string name="gallery_cancel_download">取消下載</string>
     <string name="gallery_remove_download">刪除下載</string>
     <string name="gallery_saved">已儲存</string>
+    <string name="gallery_download_missing">檔案遺失</string>
+    <string name="gallery_download_again">重新下載</string>
     <string name="gallery_remove_download_title">要移除下載嗎？</string>
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
@@ -339,4 +344,21 @@
     <string name="settings_multipage_cover_summary">封面之後的頁面依照印刷順序成對顯示</string>
     <string name="settings_volume_page_turn_title">使用音量鍵翻頁</string>
     <string name="settings_volume_page_turn_summary">音量增加為上一頁，音量減少為下一頁</string>
+    <string name="search_no_result_empty_term">沒有任何畫廊符合這個條件。</string>
+    <string name="search_no_result_excluding_term">這個條件排除了其餘搜尋找到的全部結果。</string>
+    <string name="search_no_result_remove_term">移除這個條件</string>
+    <string name="search_no_result_no_overlap">每個條件單獨都有結果，但沒有畫廊能同時滿足全部條件。</string>
+    <string name="search_no_result_language">搜尋結果中沒有你所選語言的畫廊。</string>
+    <string name="search_no_result_edit_languages">變更語言</string>
+    <string name="search_no_result_required_tag">搜尋篩選器要求這個標籤，但搜尋結果中沒有畫廊帶有它。</string>
+    <string name="search_no_result_banned_tag">搜尋篩選器封鎖了這個標籤，而搜尋結果全部帶有它。</string>
+    <string name="search_no_result_filtered">搜尋篩選器隱藏了這次搜尋找到的全部結果。</string>
+    <string name="search_no_result_edit_filters">編輯搜尋篩選器</string>
+    <string name="main_page_load_failed">這一頁的畫廊一個也沒能載入。</string>
+    <string name="history_empty">你開啟過的畫廊會顯示在這裡。</string>
+    <string name="history_no_match">你開啟過的畫廊中沒有符合這次搜尋的。</string>
+    <string name="favorites_empty">你收藏的畫廊會顯示在這裡。</string>
+    <string name="favorites_no_match">你的收藏中沒有符合這次搜尋的。</string>
+    <string name="downloads_empty">你下載的畫廊會顯示在這裡。</string>
+    <string name="downloads_no_match">你的下載中沒有符合這次搜尋的。</string>
 </resources>

@@ -66,10 +66,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.hitomi.NoResultReason
+import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.without
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 import xyz.quaver.pupil.util.ListStyle
@@ -84,6 +88,10 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
  * menu every list has, and [menuActions] lead that menu. [onRemoveFromHistory]
  * is only for the history list, the one list a card can be dropped from.
+ *
+ * A list the app keeps itself says [emptyMessage] when nothing is in it at all
+ * and [noMatchMessage] when a query narrowed everything away; the search, whose
+ * empty result is always about the query, has neither.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +101,8 @@ fun GalleryList(
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
+    emptyMessage: String? = null,
+    noMatchMessage: String? = null,
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -252,6 +262,7 @@ fun GalleryList(
                     ),
             ) {
                 val exception = viewModel.exception
+                val empty = viewModel.galleries.isEmpty()
 
                 when {
                     exception != null -> ErrorState(
@@ -260,15 +271,32 @@ fun GalleryList(
                         onRetry = viewModel::load,
                     )
 
-                    viewModel.loading && viewModel.galleries.isEmpty() ->
+                    viewModel.loading && empty ->
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                    viewModel.galleries.isEmpty() -> ErrorMessage(
+                    // The query found galleries and every one of their blocks
+                    // failed to arrive: a page that could not be built, rather
+                    // than a search with nothing to show.
+                    empty && viewModel.totalItems > 0 -> PageLoadFailed(
                         modifier = Modifier.align(Alignment.Center),
-                        kaomoji = "(ﾟoﾟ;;",
-                    ) {
-                        Text(stringResource(R.string.main_no_result))
-                    }
+                        onRetry = viewModel::load,
+                    )
+
+                    empty && viewModel.query == null && emptyMessage != null -> NothingYet(
+                        modifier = Modifier.align(Alignment.Center),
+                        message = emptyMessage,
+                    )
+
+                    empty -> NoResult(
+                        modifier = Modifier.align(Alignment.Center),
+                        reason = viewModel.noResultReason,
+                        fallback = noMatchMessage,
+                        onRemoveTerm = { term ->
+                            viewModel.onQueryChange(viewModel.query?.without(term))
+                        },
+                        onEditLanguages = { searchBarState = HitomiSearchBarState.SEARCH },
+                        onEditFilters = { searchBarState = HitomiSearchBarState.FILTERS },
+                    )
 
                     grid -> {
                         LazyVerticalGrid(
@@ -355,6 +383,119 @@ fun GalleryList(
                 )
             }
         }
+    }
+}
+
+/** A list nothing has been put in yet, which no search can explain. */
+@Composable
+private fun NothingYet(modifier: Modifier, message: String) {
+    ErrorMessage(modifier = modifier, kaomoji = "(・_・)") {
+        EmptyStateDetail(text = message)
+    }
+}
+
+/** A page whose galleries were all found and none of them could be fetched. */
+@Composable
+private fun PageLoadFailed(modifier: Modifier, onRetry: () -> Unit) {
+    ErrorMessage(modifier = modifier, kaomoji = "(×_×)⌒☆") {
+        EmptyStateDetail(
+            text = stringResource(R.string.main_page_load_failed),
+            action = stringResource(R.string.reader_fab_retry),
+            onAction = onRetry,
+        )
+    }
+}
+
+/**
+ * The empty list, with whatever the view model worked out about why it is
+ * empty and the one thing to do about it. [fallback] is what a list says where
+ * the query is not enough to explain it.
+ */
+@Composable
+private fun NoResult(
+    modifier: Modifier,
+    reason: NoResultReason?,
+    fallback: String?,
+    onRemoveTerm: (SearchQuery) -> Unit,
+    onEditLanguages: () -> Unit,
+    onEditFilters: () -> Unit,
+) {
+    ErrorMessage(modifier = modifier, kaomoji = "(ﾟoﾟ;;") {
+        Text(stringResource(R.string.main_no_result))
+
+        when (reason) {
+            null -> if (fallback != null) EmptyStateDetail(text = fallback)
+
+            is NoResultReason.EmptyTerm -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_empty_term),
+                term = reason.term,
+                action = stringResource(R.string.search_no_result_remove_term),
+                onAction = { onRemoveTerm(reason.term) },
+            )
+
+            is NoResultReason.ExcludingTerm -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_excluding_term),
+                term = reason.term,
+                action = stringResource(R.string.search_no_result_remove_term),
+                onAction = { onRemoveTerm(reason.term) },
+            )
+
+            NoResultReason.NoOverlap -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_no_overlap),
+            )
+
+            is NoResultReason.UnavailableLanguage -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_language),
+                term = reason.languages,
+                action = stringResource(R.string.search_no_result_edit_languages),
+                onAction = onEditLanguages,
+            )
+
+            is NoResultReason.MissingRequiredTag -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_required_tag),
+                term = reason.tag,
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+
+            is NoResultReason.BannedTag -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_banned_tag),
+                term = reason.tag,
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+
+            NoResultReason.Filtered -> EmptyStateDetail(
+                text = stringResource(R.string.search_no_result_filtered),
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateDetail(
+    text: String,
+    term: SearchQuery? = null,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        if (term != null) QueryView(term)
+
+        if (action != null) TextButton(onClick = onAction) { Text(action) }
     }
 }
 

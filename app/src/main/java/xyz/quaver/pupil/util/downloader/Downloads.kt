@@ -18,8 +18,37 @@
 
 package xyz.quaver.pupil.util.downloader
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateMapOf
+import xyz.quaver.pupil.R
 import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Why a download stopped short of every image.
+ *
+ * Declared worst first: a gallery that hit more than one of these is named by the
+ * one the user has to act on, and running out of room outranks a page hitomi would
+ * probably hand over on the next try.
+ */
+enum class DownloadFailure {
+
+    /** The device has no room left for the rest of the gallery. */
+    OUT_OF_SPACE,
+
+    /** The images arrived but could not be written to the folder they belong in. */
+    STORAGE,
+
+    /** Hitomi could not be reached, or gave up part way through. */
+    NETWORK,
+}
+
+/** What to put in front of the user for a [DownloadFailure]. */
+@StringRes
+fun DownloadFailure.message(): Int = when (this) {
+    DownloadFailure.OUT_OF_SPACE -> R.string.download_failed_out_of_space
+    DownloadFailure.STORAGE -> R.string.download_failed_storage
+    DownloadFailure.NETWORK -> R.string.download_failed_network
+}
 
 /** How far a gallery's download has got. */
 sealed interface DownloadState {
@@ -35,6 +64,19 @@ sealed interface DownloadState {
 
     /** Every image is on disk. */
     data class Complete(val total: Int) : DownloadState
+
+    /**
+     * Nothing is still being fetched and [completed] of [total] images made it.
+     * [total] is 0 for a gallery that failed before there was an image count.
+     *
+     * A reader left looking at a page that is never going to arrive is the thing
+     * this exists to prevent, so every way a download can stop short ends here.
+     */
+    data class Failed(
+        val reason: DownloadFailure,
+        val completed: Int,
+        val total: Int,
+    ) : DownloadState
 }
 
 /** How far one image of a gallery has got. */
@@ -45,6 +87,9 @@ sealed interface ImageProgress {
 
     /** Written to the cache. */
     data object Complete : ImageProgress
+
+    /** It is not coming: [reason] is what stopped it. */
+    data class Failed(val reason: DownloadFailure) : ImageProgress
 }
 
 /**
@@ -81,6 +126,28 @@ object Downloads {
      */
     @Volatile
     var reading: Int = 0
+
+    private val focuses = ConcurrentHashMap<Int, Int>()
+
+    /**
+     * Tells the downloader which image of [galleryID] a reader is showing.
+     *
+     * Held until the reader that set it says [unfocus], rather than being dropped
+     * with the rest of a gallery's state: a download that is cancelled and
+     * immediately commanded again -- which is what unsaving one does -- is still
+     * the gallery on the screen.
+     */
+    fun focus(galleryID: Int, index: Int) {
+        focuses[galleryID] = index
+    }
+
+    /** No reader is on [galleryID] any more; it goes back to being fetched in order. */
+    fun unfocus(galleryID: Int) {
+        focuses.remove(galleryID)
+    }
+
+    /** The image [galleryID] is being read at; its first until a reader says otherwise. */
+    internal fun focusOf(galleryID: Int): Int = focuses[galleryID] ?: 0
 
     /** Null when nothing has been commanded for [galleryID] this process. */
     fun state(galleryID: Int): DownloadState? = states[galleryID]
@@ -120,6 +187,21 @@ object Downloads {
         }
     }
 
+    internal fun fail(galleryID: Int, index: Int, reason: DownloadFailure) {
+        val download = galleries[galleryID] ?: return
+
+        synchronized(download) {
+            download.fail(index, reason)
+            states[galleryID] = download.state()
+        }
+    }
+
+    /** For a gallery that failed before [begin] gave it an image count to track. */
+    internal fun failed(galleryID: Int, reason: DownloadFailure) {
+        galleries.remove(galleryID)
+        states[galleryID] = DownloadState.Failed(reason, 0, 0)
+    }
+
     internal fun forget(galleryID: Int) {
         galleries.remove(galleryID)
         states.remove(galleryID)
@@ -142,7 +224,9 @@ private class GalleryDownload(private val total: Int) {
 
     private val fractions = FloatArray(total)
     private val done = BooleanArray(total)
+    private val failures = arrayOfNulls<DownloadFailure>(total)
     private var completed = 0
+    private var failed = 0
 
     fun advance(index: Int, fraction: Float) {
         if (index in fractions.indices && !done[index]) fractions[index] = fraction
@@ -155,13 +239,27 @@ private class GalleryDownload(private val total: Int) {
         completed++
     }
 
+    fun fail(index: Int, reason: DownloadFailure) {
+        if (index !in done.indices || done[index] || failures[index] != null) return
+
+        failures[index] = reason
+        failed++
+    }
+
     fun imageProgress(index: Int): ImageProgress? = when {
         index !in done.indices -> null
         done[index] -> ImageProgress.Complete
-        else -> ImageProgress.Downloading(fractions[index])
+        else -> failures[index]?.let { ImageProgress.Failed(it) }
+            ?: ImageProgress.Downloading(fractions[index])
     }
 
-    fun state(): DownloadState =
-        if (completed == total) DownloadState.Complete(total)
-        else DownloadState.Downloading(completed, total)
+    /**
+     * Failed only once nothing is still on its way: an image that could not be
+     * written while the rest are still arriving is not the whole gallery giving up.
+     */
+    fun state(): DownloadState = when {
+        completed == total -> DownloadState.Complete(total)
+        completed + failed < total -> DownloadState.Downloading(completed, total)
+        else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total)
+    }
 }

@@ -20,7 +20,9 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import xyz.quaver.pupil.R
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
@@ -41,6 +43,8 @@ fun HistoryScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        emptyMessage = stringResource(R.string.history_empty),
+        noMatchMessage = stringResource(R.string.history_no_match),
         onRemoveFromHistory = {
             histories.remove(it)
             readProgress.remove(it)

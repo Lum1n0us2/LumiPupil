@@ -52,17 +52,21 @@ object DefaultQuery {
         Preferences.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    /** The picked languages as the one term [apply] narrows a search with. */
+    val languageTerm: SearchQuery?
+        get() = languages.map { SearchQuery.Tag("language", it) }.let { tags ->
+            when (tags.size) {
+                0 -> null
+                1 -> tags.single()
+                else -> SearchQuery.Or(tags)
+            }
+        }
+
     fun apply(query: SearchQuery?): SearchQuery? {
         val terms = buildList {
             query?.let { add(it) }
 
-            languages.map { SearchQuery.Tag("language", it) }.let { tags ->
-                when (tags.size) {
-                    0 -> Unit
-                    1 -> add(tags.single())
-                    else -> add(SearchQuery.Or(tags))
-                }
-            }
+            languageTerm?.let { add(it) }
 
             requiredTags.forEach { add(it) }
 

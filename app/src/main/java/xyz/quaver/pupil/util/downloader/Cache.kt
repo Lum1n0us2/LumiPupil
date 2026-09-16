@@ -225,24 +225,24 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             }.getOrNull()
         } ?: metadata.galleryBlock?.thumbnails?.firstOrNull()
 
-    suspend fun getGalleryInfo(): GalleryInfo? {
-
-        return metadata.galleryInfo
+    /**
+     * Throws rather than answering null for a fetch that failed: hitomi saying it
+     * has no such gallery and hitomi not answering at all are the same absence here
+     * but not to the reader, which would otherwise tell someone with no signal that
+     * their gallery is gone.
+     */
+    suspend fun getGalleryInfo(): GalleryInfo =
+        metadata.galleryInfo
             ?: withContext(Dispatchers.IO) {
-                try {
-                    hitomiClient.getGalleryInfo(galleryID).also {
-                        setMetadata { metadata ->
-                            metadata.galleryInfo = it
+                hitomiClient.getGalleryInfo(galleryID).also {
+                    setMetadata { metadata ->
+                        metadata.galleryInfo = it
 
-                            if (metadata.imageList == null)
-                                metadata.imageList = MutableList(it.files.size) { null }
-                        }
+                        if (metadata.imageList == null)
+                            metadata.imageList = MutableList(it.files.size) { null }
                     }
-                } catch (e: Exception) {
-                    null
                 }
             }
-    }
 
     fun getImage(index: Int): FileX? =
         metadata.imageList?.getOrNull(index)?.let { findFile(it) }

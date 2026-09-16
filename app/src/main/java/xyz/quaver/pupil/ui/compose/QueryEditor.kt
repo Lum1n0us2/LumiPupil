@@ -50,6 +50,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -96,6 +97,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -107,12 +109,14 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.Suggestion
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.tagsMatchingTranslation
 import xyz.quaver.pupil.util.translations
 
@@ -202,7 +206,11 @@ class TagInputState {
     var tag by mutableStateOf("")
 
     val pendingTag: SearchQuery.Tag?
-        get() = tag.lowercase().trim().takeIf { it.isNotBlank() }?.let { SearchQuery.Tag(namespace, it) }
+        get() {
+            val (area, name) = splitNamespace(tag, namespace)
+
+            return name.lowercase().trim().takeIf { it.isNotBlank() }?.let { SearchQuery.Tag(area, it) }
+        }
 
     fun clear() {
         namespace = null
@@ -332,13 +340,15 @@ class QueryEditorController(
 }
 
 /**
- * What Hitomi's tag index offers for [query], or nothing at all where it has no
- * answer to give.
+ * What Hitomi's tag index offers for [query]. A 404 is the index answering that
+ * it has nothing filed under that prefix; anything else is a failure to reach
+ * it, which the reader is told about rather than shown an empty list.
  */
 private suspend fun suggestionsFor(query: String): List<Suggestion> =
-    runCatching { hitomiClient.getSuggestionsForQuery(query) }.getOrElse {
-        if (it is CancellationException) throw it
-        emptyList()
+    try {
+        hitomiClient.getSuggestionsForQuery(query)
+    } catch (e: HitomiResponseException) {
+        if (e.statusCode == HttpStatusCode.NotFound.value) emptyList() else throw e
     }
 
 /**
@@ -379,7 +389,8 @@ internal fun TagSuggestionList(
 ) {
     val showPresets = namespace == null && tag.isBlank()
 
-    var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
+    var suggestionList: Result<List<SearchQuery.Tag>>? by remember { mutableStateOf(null) }
+    var lastReportedFailure: String? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
@@ -388,7 +399,24 @@ internal fun TagSuggestionList(
 
         delay(200) // debounce keystrokes
 
-        suggestionList = withContext(Dispatchers.IO) { suggestTags(namespace, tag) }
+        suggestionList = withContext(Dispatchers.IO) {
+            try {
+                Result.success(suggestTags(namespace, tag))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val field = namespace ?: "text"
+                val failure = "$field ${e::class.qualifiedName} ${e.message}"
+
+                if (failure != lastReportedFailure) {
+                    lastReportedFailure = failure
+                    Crashlytics.log("tag suggestions for $field failed")
+                    Crashlytics.recordException(e)
+                }
+
+                Result.failure(e)
+            }
+        }
     }
 
     // Taken once per list rather than read live: unfavouriting a tag from here
@@ -398,43 +426,46 @@ internal fun TagSuggestionList(
         else emptyList()
     }
 
-    val suggestions = if (showPresets) favorites else suggestionList
+    val result = if (showPresets) Result.success(favorites) else suggestionList
 
-    when (suggestions) {
+    when (result) {
         null -> LoadingRow()
 
-        else -> {
-            val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showPresets }
-            val pickReadLater = onPickReadLater.takeIf { showPresets }
+        else -> result.fold(
+            onSuccess = { suggestions ->
+                val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showPresets }
+                val pickReadLater = onPickReadLater.takeIf { showPresets }
 
-            val hasContent = suggestions.isNotEmpty() ||
-                pickFavoriteArtists != null ||
-                pickReadLater != null
+                val hasContent = suggestions.isNotEmpty() ||
+                    pickFavoriteArtists != null ||
+                    pickReadLater != null
 
-            if (hasContent) Column(Modifier.padding(vertical = 4.dp)) {
-                if (pickFavoriteArtists != null)
-                    FavoriteArtistsSuggestionRow(onClick = pickFavoriteArtists)
+                if (hasContent) Column(Modifier.padding(vertical = 4.dp)) {
+                    if (pickFavoriteArtists != null)
+                        FavoriteArtistsSuggestionRow(onClick = pickFavoriteArtists)
 
-                if (pickReadLater != null) ReadLaterSuggestionRow(onClick = pickReadLater)
+                    if (pickReadLater != null) ReadLaterSuggestionRow(onClick = pickReadLater)
 
-                suggestions.forEach { suggestion ->
-                    TagSuggestionRow(
-                        tag = suggestion.toString(),
-                        onClick = { onPick(suggestion) },
-                        content = { area, tagPart ->
-                            val label = tagLabel(area, tagPart)
+                    suggestions.forEach { suggestion ->
+                        TagSuggestionRow(
+                            tag = suggestion.toString(),
+                            onClick = { onPick(suggestion) },
+                            content = { area, tagPart ->
+                                val label = tagLabel(area, tagPart)
 
-                            Text(
-                                text = if (label.equals(tagPart, ignoreCase = true)) label
-                                else "$label ($tagPart)",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
+                                Text(
+                                    text = if (label.equals(tagPart, ignoreCase = true)) label
+                                    else "$label ($tagPart)",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
                 }
-            }
-        }
+            },
+            onFailure = { SuggestionErrorRow() },
+        )
     }
 }
 
@@ -447,6 +478,24 @@ internal fun LoadingRow() {
     ) {
         CircularProgressIndicator(Modifier.size(24.dp))
         Text(stringResource(R.string.reader_loading))
+    }
+}
+
+@Composable
+private fun SuggestionErrorRow() {
+    Row(
+        Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
+            Icon(
+                imageVector = Icons.Default.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(stringResource(R.string.unable_to_connect))
+        }
     }
 }
 
@@ -574,7 +623,10 @@ private fun TagTextField(
             val newTag = newValue.text
             val possibleNamespace = newTag.dropLast(1).lowercase().trim()
 
-            // Typing "female:" promotes the text to a namespace.
+            // Typing "female:" promotes the text to a namespace. Only the colon
+            // that has just been typed does so: emptying the field costs
+            // whatever else is arriving in the same breath, and text that came
+            // in carrying its own prefix is split by [commit] anyway.
             if (namespace == null && newTag.endsWith(':') && possibleNamespace in validNamespace) {
                 onNamespaceChange(possibleNamespace)
                 onTagChange("")
@@ -583,6 +635,26 @@ private fun TagTextField(
             textFieldValue = newValue
         },
     )
+}
+
+/**
+ * The namespace and tag [text] carries, splitting off a `female:` prefix it
+ * still has on it.
+ *
+ * Text arrives in whatever chunks the keyboard sends -- a word committed whole,
+ * a paste, an autocompletion -- and a chunk carrying both halves at once never
+ * ends on the colon that would have promoted its prefix to a namespace. Left
+ * alone it was committed as one flat tag, `language:korean`, which hitomi reads
+ * as the language `korean` but which nothing else in the app can take apart.
+ */
+internal fun splitNamespace(text: String, namespace: String?): Pair<String?, String> {
+    val colon = text.indexOf(':')
+    if (colon < 0) return namespace to text
+
+    val prefix = text.take(colon).lowercase().trim()
+    if (prefix !in validNamespace) return namespace to text
+
+    return prefix to text.substring(colon + 1)
 }
 
 @Composable
@@ -630,6 +702,8 @@ fun TagInputField(
 
     val lookup = rememberGalleryLookup(galleryID)
 
+    val suggestFor = splitNamespace(tag, namespace)
+
     // Enter on a number opens the gallery it names, so a press that lands
     // before the lookup does waits for it rather than searching for the digits.
     var openRequested by remember { mutableStateOf(false) }
@@ -659,8 +733,8 @@ fun TagInputField(
 
             // A number nothing answers to is just another tag to search for.
             else -> TagSuggestionList(
-                namespace = namespace,
-                tag = tag,
+                namespace = suggestFor.first,
+                tag = suggestFor.second,
                 onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
                     { commitFavorites(); reset() }
                 },

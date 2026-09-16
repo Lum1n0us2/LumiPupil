@@ -75,6 +75,7 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.resumePage
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
@@ -86,7 +87,15 @@ private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
+
+    // The downloader fetches the images nearest this one first, so every assignment
+    // reports it: the page indicator and the fetch order read the same number, and
+    // a reader resuming mid-gallery does not wait on its first pages.
     private var currentPage = 0
+        set(value) {
+            field = value
+            Downloads.focus(galleryID, value - 1)
+        }
     private var furthestPage = 0
 
     //Index of the spread currentPage sits in
@@ -345,6 +354,14 @@ class ReaderActivity : BaseActivity() {
         // question.
         histories.add(galleryID)
 
+        // Ahead of the fetch: resumeReading cannot say where this opens until the
+        // gallery info lands a second later, and the fetch does not wait for it.
+        // The page count recorded with the progress stands in for the one the
+        // gallery info will give.
+        readProgress[galleryID]?.let {
+            Downloads.focus(galleryID, it.resumePage(it.pageCount) - 1)
+        }
+
         // A gallery saved as an archive is commanded again even when this process
         // already counted it complete: its images live in the zip, and the service
         // is what unpacks them back into the cache this reads from.
@@ -373,6 +390,8 @@ class ReaderActivity : BaseActivity() {
         update = false
 
         if (Downloads.reading == galleryID) Downloads.reading = 0
+
+        Downloads.unfocus(galleryID)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -430,6 +449,24 @@ class ReaderActivity : BaseActivity() {
                     Snackbar
                         .make(binding.root, R.string.reader_failed_to_find_gallery, Snackbar.LENGTH_INDEFINITE)
                         .show()
+
+                    return@launch
+                }
+
+                // The pages that did land are still worth reading, so the gallery is
+                // left on screen with the reason and a way to ask for the rest again.
+                if (state is DownloadState.Failed) {
+                    update = false
+                    Snackbar
+                        .make(binding.root, state.reason.message(), Snackbar.LENGTH_INDEFINITE)
+                        .setAction(R.string.reader_fab_retry) {
+                            update = true
+                            initDownloadListener()
+                            DownloadService.download(this@ReaderActivity, galleryID)
+                        }
+                        .show()
+
+                    binding.downloadProgressbar.visibility = View.GONE
 
                     return@launch
                 }
