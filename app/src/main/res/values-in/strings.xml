@@ -59,6 +59,9 @@
     <string name="main_jump_message">Sekarang halaman: %1$d\nHalaman paling belakang: %2$d</string>
     <string name="main_open_gallery_by_id">Buka Galeri dari ID</string>
     <string name="reader_failed_to_find_gallery">Gagal membuka galeri</string>
+    <string name="download_failed_out_of_space">Ruang penyimpanan perangkat tidak cukup</string>
+    <string name="download_failed_storage">Tidak bisa menyimpan ke folder unduhan</string>
+    <string name="download_failed_network">Tidak bisa menghubungi hitomi.la</string>
     <string name="main_fab_random">Buka galeri acak</string>
     <string name="main_fab_cancel">Batalkan semua unduhan</string>
 

@@ -75,6 +75,7 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.resumePage
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
@@ -430,6 +431,24 @@ class ReaderActivity : BaseActivity() {
                     Snackbar
                         .make(binding.root, R.string.reader_failed_to_find_gallery, Snackbar.LENGTH_INDEFINITE)
                         .show()
+
+                    return@launch
+                }
+
+                // The pages that did land are still worth reading, so the gallery is
+                // left on screen with the reason and a way to ask for the rest again.
+                if (state is DownloadState.Failed) {
+                    update = false
+                    Snackbar
+                        .make(binding.root, state.reason.message(), Snackbar.LENGTH_INDEFINITE)
+                        .setAction(R.string.reader_fab_retry) {
+                            update = true
+                            initDownloadListener()
+                            DownloadService.download(this@ReaderActivity, galleryID)
+                        }
+                        .show()
+
+                    binding.downloadProgressbar.visibility = View.GONE
 
                     return@launch
                 }
