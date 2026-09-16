@@ -59,6 +59,9 @@
     <string name="main_jump_message">Sekarang halaman: %1$d\nHalaman paling belakang: %2$d</string>
     <string name="main_open_gallery_by_id">Buka Galeri dari ID</string>
     <string name="reader_failed_to_find_gallery">Gagal membuka galeri</string>
+    <string name="download_failed_out_of_space">Ruang penyimpanan perangkat tidak cukup</string>
+    <string name="download_failed_storage">Tidak bisa menyimpan ke folder unduhan</string>
+    <string name="download_failed_network">Tidak bisa menghubungi hitomi.la</string>
     <string name="main_fab_random">Buka galeri acak</string>
     <string name="main_fab_cancel">Batalkan semua unduhan</string>
 
@@ -305,6 +308,8 @@
     <string name="gallery_cancel_download">Batalkan unduhan</string>
     <string name="gallery_remove_download">Hapus unduhan</string>
     <string name="gallery_saved">Tersimpan</string>
+    <string name="gallery_download_missing">Berkas hilang</string>
+    <string name="gallery_download_again">Unduh lagi</string>
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>

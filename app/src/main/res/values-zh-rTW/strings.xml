@@ -55,6 +55,9 @@
     <string name="main_jump_message">現在頁面: %1$d\n最大頁面: %2$d</string>
     <string name="main_open_gallery_by_id">以ID開啟相簿</string>
     <string name="reader_failed_to_find_gallery">無法開啟相簿</string>
+    <string name="download_failed_out_of_space">裝置儲存空間不足</string>
+    <string name="download_failed_storage">無法儲存到下載資料夾</string>
+    <string name="download_failed_network">無法連線到 hitomi.la</string>
     <string name="main_fab_random">隨機相簿</string>
     <string name="main_fab_cancel">取消所有下載作業</string>
 
@@ -309,6 +312,8 @@
     <string name="gallery_cancel_download">取消下載</string>
     <string name="gallery_remove_download">刪除下載</string>
     <string name="gallery_saved">已儲存</string>
+    <string name="gallery_download_missing">檔案遺失</string>
+    <string name="gallery_download_again">重新下載</string>
     <string name="gallery_remove_download_title">要移除下載嗎？</string>
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>

@@ -86,6 +86,9 @@
     <string name="main_jump_message">Current page: %1$d\nMaximum page: %2$d</string>
     <string name="main_open_gallery_by_id">Open Gallery by ID</string>
     <string name="reader_failed_to_find_gallery">Failed to open gallery</string>
+    <string name="download_failed_out_of_space">Not enough storage left on this device</string>
+    <string name="download_failed_storage">Could not save to the download folder</string>
+    <string name="download_failed_network">Could not reach hitomi.la</string>
     <string name="main_fab_random">Open a random gallery</string>
     <string name="main_fab_cancel">Cancel all downloads</string>
 
@@ -358,6 +361,8 @@
     <string name="gallery_cancel_download">Cancel download</string>
     <string name="gallery_remove_download">Remove download</string>
     <string name="gallery_saved">Saved</string>
+    <string name="gallery_download_missing">Files missing</string>
+    <string name="gallery_download_again">Download again</string>
     <string name="gallery_remove_download_title">Remove download?</string>
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
