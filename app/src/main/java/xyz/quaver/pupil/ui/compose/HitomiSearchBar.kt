@@ -769,9 +769,6 @@ fun HitomiSearchBar(
         val height by transition.animateDp(label = "searchBarHeight") { focused ->
             if (focused) maxHeight - statusBarHeight else 64.dp
         }
-        val padding by transition.animateDp(label = "searchBarPadding") { focused ->
-            if (focused) 16.dp else 8.dp
-        }
 
         content()
 
@@ -789,7 +786,7 @@ fun HitomiSearchBar(
                 .imePadding()
                 .width(width)
                 .height(height)
-                .padding(padding)
+                .padding(8.dp)
                 .align(Alignment.TopCenter)
                 .absoluteOffset { IntOffset(0, topOffset) }
                 .clickable(
@@ -804,6 +801,7 @@ fun HitomiSearchBar(
                         HitomiSearchBarState.WATCHLIST -> Unit
                     }
                 },
+            shape = RoundedCornerShape(4.dp),
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
             colors = CardDefaults.elevatedCardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
