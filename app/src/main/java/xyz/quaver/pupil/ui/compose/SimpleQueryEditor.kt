@@ -81,8 +81,7 @@ class SimpleQueryController(query: SearchQuery?) : SearchEditorController {
     var text by mutableStateOf(query?.toQueryText().orEmpty())
         private set
 
-    override val committedQuery: SearchQuery?
-        get() = unspellableQuery ?: parseQueryText(text)
+    override fun commitQuery(): SearchQuery? = unspellableQuery ?: parseQueryText(text)
 
     override val isEmpty: Boolean
         get() = unspellableQuery == null && text.isBlank()
