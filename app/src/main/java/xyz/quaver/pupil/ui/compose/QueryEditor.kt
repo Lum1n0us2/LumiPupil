@@ -596,7 +596,10 @@ private fun TagTextField(
             val newTag = newValue.text
             val possibleNamespace = newTag.dropLast(1).lowercase().trim()
 
-            // Typing "female:" promotes the text to a namespace.
+            // Typing "female:" promotes the text to a namespace. Only the colon
+            // that has just been typed does so: emptying the field costs
+            // whatever else is arriving in the same breath, and text that came
+            // in carrying its own prefix is split by [commit] anyway.
             if (namespace == null && newTag.endsWith(':') && possibleNamespace in validNamespace) {
                 onNamespaceChange(possibleNamespace)
                 onTagChange("")
@@ -605,6 +608,26 @@ private fun TagTextField(
             textFieldValue = newValue
         },
     )
+}
+
+/**
+ * The namespace and tag [text] carries, splitting off a `female:` prefix it
+ * still has on it.
+ *
+ * Text arrives in whatever chunks the keyboard sends -- a word committed whole,
+ * a paste, an autocompletion -- and a chunk carrying both halves at once never
+ * ends on the colon that would have promoted its prefix to a namespace. Left
+ * alone it was committed as one flat tag, `language:korean`, which hitomi reads
+ * as the language `korean` but which nothing else in the app can take apart.
+ */
+internal fun splitNamespace(text: String, namespace: String?): Pair<String?, String> {
+    val colon = text.indexOf(':')
+    if (colon < 0) return namespace to text
+
+    val prefix = text.take(colon).lowercase().trim()
+    if (prefix !in validNamespace) return namespace to text
+
+    return prefix to text.substring(colon + 1)
 }
 
 @Composable
@@ -642,10 +665,12 @@ fun TagInputField(
     }
 
     fun commit(newNamespace: String?, newTag: String) {
-        val trimmed = newTag.lowercase().trim()
+        val (area, name) = splitNamespace(newTag, newNamespace)
+
+        val trimmed = name.lowercase().trim()
         if (trimmed.isBlank()) return
 
-        onCommit(SearchQuery.Tag(newNamespace, trimmed))
+        onCommit(SearchQuery.Tag(area, trimmed))
         reset()
     }
 
@@ -654,6 +679,8 @@ fun TagInputField(
         ?.toIntOrNull()
 
     val lookup = rememberGalleryLookup(galleryID)
+
+    val suggestFor = splitNamespace(tag, namespace)
 
     // Enter on a number opens the gallery it names, so a press that lands
     // before the lookup does waits for it rather than searching for the digits.
@@ -685,8 +712,8 @@ fun TagInputField(
 
             // A number nothing answers to is just another tag to search for.
             else -> TagSuggestionList(
-                namespace = namespace,
-                tag = tag,
+                namespace = suggestFor.first,
+                tag = suggestFor.second,
                 onPickFavoriteArtists = onCommitFavoriteArtists?.let { commitFavorites ->
                     { commitFavorites(); reset() }
                 },
