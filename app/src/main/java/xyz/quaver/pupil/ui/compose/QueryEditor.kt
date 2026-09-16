@@ -116,6 +116,7 @@ import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.tagsMatchingTranslation
 import xyz.quaver.pupil.util.translations
 
@@ -362,6 +363,7 @@ internal fun TagSuggestionList(
     val showPresets = namespace == null && tag.isBlank()
 
     var suggestionList: Result<List<SearchQuery.Tag>>? by remember { mutableStateOf(null) }
+    var lastReportedFailure: String? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
@@ -376,6 +378,15 @@ internal fun TagSuggestionList(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val field = namespace ?: "text"
+                val failure = "$field ${e::class.qualifiedName} ${e.message}"
+
+                if (failure != lastReportedFailure) {
+                    lastReportedFailure = failure
+                    Crashlytics.log("tag suggestions for $field failed")
+                    Crashlytics.recordException(e)
+                }
+
                 Result.failure(e)
             }
         }
