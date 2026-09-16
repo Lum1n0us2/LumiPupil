@@ -83,6 +83,10 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
         cachedIDs = null
     }
 
+    override fun onQueryCleared() {
+        sortMode = SortMode.DATE_ADDED
+    }
+
     fun onDefaultQueryChange() {
         goToFirstPage()
     }
