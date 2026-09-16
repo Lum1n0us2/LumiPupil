@@ -229,7 +229,7 @@ jobs:
             ':(exclude).forgejo' ':(exclude)gradle' ':(exclude)*.gradle.kts' \
             ':(exclude)gradlew' ':(exclude)gradlew.bat' ':(exclude)gradle.properties' \
             ':(exclude)README.md')"
-          PROMPT=$(printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
+          printf '%s\n\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n\n%s\n%s' \
             "You write release notes for Pupil, an Android app for reading manga and doujinshi from Hitomi.la. They are read by people who use the app and have never seen its source code." \
             "Past releases set the house style. Match it:" \
             "  v5.3.22  English: Fixed No Result / Fixed Image loading" \
@@ -257,14 +257,14 @@ jobs:
             "9. Order by what people notice — a change many will hit outranks a small one, and a feature that was wholly unusable outranks a cosmetic tweak." \
             "10. All three languages cover the same changes and say the same thing about each. Backgrounding an app is not closing it." \
             "Return markdown bullet points for each language, with no version header. Commit log:" \
-            "$LOG")
+            "$LOG" > prompt.txt
 
           # Opus rather than Haiku: Haiku kept inverting the Korean and Japanese
           # — it wrote that the app unlocks when backgrounded — and no wording
           # reliably stops a semantic inversion. Thinking is on by default on
           # this model and is drawn from max_tokens, hence the raised ceiling;
           # the notes themselves are about a thousand tokens.
-          REQ=$(jq -n --arg p "$PROMPT" '{
+          jq -n --rawfile p prompt.txt '{
             model: "claude-opus-5",
             max_tokens: 32000,
             output_config: { format: { type: "json_schema", schema: {
@@ -274,13 +274,13 @@ jobs:
               additionalProperties: false
             }}},
             messages: [ { role: "user", content: $p } ]
-          }')
+          }' > request.json
 
           RESP=$(curl -sS https://api.anthropic.com/v1/messages \
             -H "content-type: application/json" \
             -H "x-api-key: $ANTHROPIC_API_KEY" \
             -H "anthropic-version: 2023-06-01" \
-            -d "$REQ")
+            --data-binary @request.json)
 
           # Truncation breaks the parse below, but reads there as though the
           # model returned the wrong shape. Checking stop_reason first names
