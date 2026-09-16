@@ -39,6 +39,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,6 +92,12 @@ fun PupilApp(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val searchAll = { query: SearchQuery ->
+        // The detail is drawn over the whole app rather than inside the screen it
+        // was opened from, so it outlives a move to another one. It covers the
+        // search this is navigating to, and the screen it leaves behind registers
+        // its back and volume keys after the detail did -- taking them from it.
+        detailStack.clear()
+
         searchViewModel.onQueryChange(query)
         navController.navigateToTopLevel(Destination.Home)
     }
@@ -145,55 +152,62 @@ fun PupilApp(
                 }
             },
         ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Destination.Home.route,
-                // Consume as well as apply: otherwise imePadding() further in would
-                // add insets Scaffold has already accounted for, stacking the bottom
-                // bar's height on top of the keyboard inset.
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
+            // The detail page covers these, and a screen that is covered owns
+            // neither key: see LocalScreenCovered for why being composed first
+            // is not enough to settle that.
+            CompositionLocalProvider(
+                LocalScreenCovered provides detailStack.isNotEmpty(),
             ) {
-                composable(Destination.Home.route) {
-                    SearchScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = searchViewModel,
-                    )
-                }
+                NavHost(
+                    navController = navController,
+                    startDestination = Destination.Home.route,
+                    // Consume as well as apply: otherwise imePadding() further in would
+                    // add insets Scaffold has already accounted for, stacking the bottom
+                    // bar's height on top of the keyboard inset.
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding),
+                ) {
+                    composable(Destination.Home.route) {
+                        SearchScreen(
+                            onGalleryClick = onGalleryClick,
+                            onShowDetail = { detailStack.add(it) },
+                            viewModel = searchViewModel,
+                        )
+                    }
 
-                composable(Destination.History.route) {
-                    val viewModel: HistoryViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                    composable(Destination.History.route) {
+                        val viewModel: HistoryViewModel = viewModel()
+                        OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    HistoryScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
-                }
+                        HistoryScreen(
+                            onGalleryClick = onGalleryClick,
+                            onShowDetail = { detailStack.add(it) },
+                            viewModel = viewModel,
+                        )
+                    }
 
-                composable(Destination.Favorites.route) {
-                    val viewModel: FavoritesViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                    composable(Destination.Favorites.route) {
+                        val viewModel: FavoritesViewModel = viewModel()
+                        OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    FavoritesScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
-                }
+                        FavoritesScreen(
+                            onGalleryClick = onGalleryClick,
+                            onShowDetail = { detailStack.add(it) },
+                            viewModel = viewModel,
+                        )
+                    }
 
-                composable(Destination.Downloads.route) {
-                    val viewModel: DownloadsViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                    composable(Destination.Downloads.route) {
+                        val viewModel: DownloadsViewModel = viewModel()
+                        OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    DownloadsScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
+                        DownloadsScreen(
+                            onGalleryClick = onGalleryClick,
+                            onShowDetail = { detailStack.add(it) },
+                            viewModel = viewModel,
+                        )
+                    }
                 }
             }
         }
