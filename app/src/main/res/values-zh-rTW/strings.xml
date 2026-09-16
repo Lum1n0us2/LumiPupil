@@ -344,4 +344,14 @@
     <string name="settings_multipage_cover_summary">封面之後的頁面依照印刷順序成對顯示</string>
     <string name="settings_volume_page_turn_title">使用音量鍵翻頁</string>
     <string name="settings_volume_page_turn_summary">音量增加為上一頁，音量減少為下一頁</string>
+    <string name="search_no_result_empty_term">沒有任何畫廊符合這個條件。</string>
+    <string name="search_no_result_excluding_term">這個條件排除了其餘搜尋找到的全部結果。</string>
+    <string name="search_no_result_remove_term">移除這個條件</string>
+    <string name="search_no_result_no_overlap">每個條件單獨都有結果，但沒有畫廊能同時滿足全部條件。</string>
+    <string name="search_no_result_language">搜尋結果中沒有你所選語言的畫廊。</string>
+    <string name="search_no_result_edit_languages">變更語言</string>
+    <string name="search_no_result_required_tag">搜尋篩選器要求這個標籤，但搜尋結果中沒有畫廊帶有它。</string>
+    <string name="search_no_result_banned_tag">搜尋篩選器封鎖了這個標籤，而搜尋結果全部帶有它。</string>
+    <string name="search_no_result_filtered">搜尋篩選器隱藏了這次搜尋找到的全部結果。</string>
+    <string name="search_no_result_edit_filters">編輯搜尋篩選器</string>
 </resources>

@@ -375,4 +375,14 @@
     <string name="artist_cg">Artist CG</string>
     <string name="game_cg">Game CG</string>
     <string name="image_set">Image Set</string>
+    <string name="search_no_result_empty_term">Nothing at all matches this term.</string>
+    <string name="search_no_result_excluding_term">This term leaves out everything the rest of the search finds.</string>
+    <string name="search_no_result_remove_term">Remove this term</string>
+    <string name="search_no_result_no_overlap">Every term finds something on its own, but no gallery answers all of them at once.</string>
+    <string name="search_no_result_language">Nothing this search finds is in the languages you picked.</string>
+    <string name="search_no_result_edit_languages">Change languages</string>
+    <string name="search_no_result_required_tag">Your search filter requires this tag, and nothing this search finds carries it.</string>
+    <string name="search_no_result_banned_tag">Your search filter bans this tag, and everything this search finds carries it.</string>
+    <string name="search_no_result_filtered">Your search filter hides everything this search finds.</string>
+    <string name="search_no_result_edit_filters">Edit search filter</string>
 </resources>

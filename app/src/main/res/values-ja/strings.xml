@@ -306,4 +306,14 @@
     <string name="artist_cg">アーティストCG</string>
     <string name="game_cg">ゲームCG</string>
     <string name="image_set">イメージまとめ</string>
+    <string name="search_no_result_empty_term">この条件に当てはまるギャラリーは一つもありません。</string>
+    <string name="search_no_result_excluding_term">この条件が、残りの検索結果をすべて除外しています。</string>
+    <string name="search_no_result_remove_term">この条件を外す</string>
+    <string name="search_no_result_no_overlap">各条件には結果がありますが、すべてを同時に満たすギャラリーがありません。</string>
+    <string name="search_no_result_language">検索結果の中に、選んだ言語のギャラリーがありません。</string>
+    <string name="search_no_result_edit_languages">言語を変更</string>
+    <string name="search_no_result_required_tag">検索フィルターがこのタグを必須にしていますが、検索結果にこのタグを持つギャラリーがありません。</string>
+    <string name="search_no_result_banned_tag">検索フィルターがこのタグを除外していますが、検索結果はすべてこのタグを持っています。</string>
+    <string name="search_no_result_filtered">検索フィルターが、この検索の結果をすべて隠しています。</string>
+    <string name="search_no_result_edit_filters">検索フィルターを編集</string>
 </resources>

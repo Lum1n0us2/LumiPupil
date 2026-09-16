@@ -340,4 +340,14 @@
     <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
     <string name="settings_volume_page_turn_title">Balik halaman dengan tombol volume</string>
     <string name="settings_volume_page_turn_summary">Volume atas untuk mundur, volume bawah untuk maju</string>
+    <string name="search_no_result_empty_term">Tidak ada galeri yang cocok dengan istilah ini.</string>
+    <string name="search_no_result_excluding_term">Istilah ini menyingkirkan semua yang ditemukan oleh sisa pencarian.</string>
+    <string name="search_no_result_remove_term">Hapus istilah ini</string>
+    <string name="search_no_result_no_overlap">Setiap istilah menemukan sesuatu sendiri, tetapi tidak ada galeri yang memenuhi semuanya sekaligus.</string>
+    <string name="search_no_result_language">Tidak ada hasil pencarian ini dalam bahasa yang kamu pilih.</string>
+    <string name="search_no_result_edit_languages">Ubah bahasa</string>
+    <string name="search_no_result_required_tag">Filter pencarian mewajibkan tag ini, dan tidak ada hasil pencarian yang membawanya.</string>
+    <string name="search_no_result_banned_tag">Filter pencarian melarang tag ini, dan semua hasil pencarian membawanya.</string>
+    <string name="search_no_result_filtered">Filter pencarian menyembunyikan semua yang ditemukan pencarian ini.</string>
+    <string name="search_no_result_edit_filters">Ubah filter pencarian</string>
 </resources>

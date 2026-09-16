@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.NoResultReason
 import xyz.quaver.pupil.hitomi.Revalidate
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
@@ -104,6 +105,14 @@ abstract class GalleryListViewModel(
     var exception by mutableStateOf<Throwable?>(null)
         private set
 
+    /**
+     * What emptied the list, worked out once the page it belongs to is already
+     * on screen: answering it runs the search again a term at a time, which the
+     * list has nothing to wait for.
+     */
+    var noResultReason by mutableStateOf<NoResultReason?>(null)
+        private set
+
     /** A reload the user pulled for, rather than one a page or query change asked for. */
     var refreshing by mutableStateOf(false)
         private set
@@ -145,6 +154,12 @@ abstract class GalleryListViewModel(
      * narrowed alongside the query goes back to its default too.
      */
     protected open fun onQueryCleared() = Unit
+
+    /**
+     * Why the query the last load ran found nothing, where the list can tell.
+     * Called on [Dispatchers.IO].
+     */
+    protected open suspend fun diagnoseNoResult(): NoResultReason? = null
 
     /** One of the IDs the last load paged through, past the page on screen. */
     fun randomGalleryID(): Int? = loadedIDs?.randomOrNull()
@@ -244,6 +259,7 @@ abstract class GalleryListViewModel(
             if (!replacing) galleries.clear()
             loading = true
             exception = null
+            noResultReason = null
 
             loadJob = launch(Dispatchers.IO) {
                 runCatching {
@@ -307,6 +323,19 @@ abstract class GalleryListViewModel(
                 withContext(Dispatchers.Main) {
                     loading = false
                     refreshing = false
+                }
+
+                if (exception == null && totalItems == 0) {
+                    val reason = try {
+                        diagnoseNoResult()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        Crashlytics.log("$listName: could not tell why the search found nothing: $e")
+                        null
+                    }
+
+                    withContext(Dispatchers.Main) { noResultReason = reason }
                 }
             }
         }

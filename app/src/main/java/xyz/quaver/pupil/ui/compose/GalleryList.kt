@@ -66,10 +66,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.hitomi.NoResultReason
+import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.without
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 import xyz.quaver.pupil.util.ListStyle
@@ -263,12 +267,15 @@ fun GalleryList(
                     viewModel.loading && viewModel.galleries.isEmpty() ->
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                    viewModel.galleries.isEmpty() -> ErrorMessage(
+                    viewModel.galleries.isEmpty() -> NoResult(
                         modifier = Modifier.align(Alignment.Center),
-                        kaomoji = "(ﾟoﾟ;;",
-                    ) {
-                        Text(stringResource(R.string.main_no_result))
-                    }
+                        reason = viewModel.noResultReason,
+                        onRemoveTerm = { term ->
+                            viewModel.onQueryChange(viewModel.query?.without(term))
+                        },
+                        onEditLanguages = { searchBarState = HitomiSearchBarState.SEARCH },
+                        onEditFilters = { searchBarState = HitomiSearchBarState.FILTERS },
+                    )
 
                     grid -> {
                         LazyVerticalGrid(
@@ -355,6 +362,97 @@ fun GalleryList(
                 )
             }
         }
+    }
+}
+
+/**
+ * The empty list, with whatever the view model worked out about why it is
+ * empty and the one thing to do about it.
+ */
+@Composable
+private fun NoResult(
+    modifier: Modifier,
+    reason: NoResultReason?,
+    onRemoveTerm: (SearchQuery) -> Unit,
+    onEditLanguages: () -> Unit,
+    onEditFilters: () -> Unit,
+) {
+    ErrorMessage(modifier = modifier, kaomoji = "(ﾟoﾟ;;") {
+        Text(stringResource(R.string.main_no_result))
+
+        when (reason) {
+            null -> Unit
+
+            is NoResultReason.EmptyTerm -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_empty_term),
+                term = reason.term,
+                action = stringResource(R.string.search_no_result_remove_term),
+                onAction = { onRemoveTerm(reason.term) },
+            )
+
+            is NoResultReason.ExcludingTerm -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_excluding_term),
+                term = reason.term,
+                action = stringResource(R.string.search_no_result_remove_term),
+                onAction = { onRemoveTerm(reason.term) },
+            )
+
+            NoResultReason.NoOverlap -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_no_overlap),
+            )
+
+            is NoResultReason.UnavailableLanguage -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_language),
+                term = reason.languages,
+                action = stringResource(R.string.search_no_result_edit_languages),
+                onAction = onEditLanguages,
+            )
+
+            is NoResultReason.MissingRequiredTag -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_required_tag),
+                term = reason.tag,
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+
+            is NoResultReason.BannedTag -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_banned_tag),
+                term = reason.tag,
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+
+            NoResultReason.Filtered -> NoResultDetail(
+                text = stringResource(R.string.search_no_result_filtered),
+                action = stringResource(R.string.search_no_result_edit_filters),
+                onAction = onEditFilters,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoResultDetail(
+    text: String,
+    term: SearchQuery? = null,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        if (term != null) QueryView(term)
+
+        if (action != null) TextButton(onClick = onAction) { Text(action) }
     }
 }
 
