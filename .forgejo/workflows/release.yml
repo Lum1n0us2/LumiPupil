@@ -88,7 +88,6 @@ jobs:
           PREV="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"  # latest existing tag = previous release
           echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "prev_tag=$PREV"   >> "$GITHUB_OUTPUT"
 
           # Runners disagree on whether a boolean input arrives as a boolean or
           # as text, so these are flattened here and compared as strings after.
@@ -103,13 +102,19 @@ jobs:
           echo "notes_only=$NOTES_ONLY" >> "$GITHUB_OUTPUT"
           echo "beta=$BETA"             >> "$GITHUB_OUTPUT"
 
+          STABLE=$(curl -sS "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases?limit=100" \
+            -H "Authorization: token $TOKEN" \
+            | jq -c 'first(.[] | select(.draft == false and .prerelease == false)) // empty')
+          STABLE_TAG=$(echo "$STABLE" | jq -r '.tag_name // empty')
+
+          if [ "$BETA" = false ] && [ -n "$STABLE_TAG" ]; then
+            PREV="$STABLE_TAG"
+          fi
+          echo "prev_tag=$PREV" >> "$GITHUB_OUTPUT"
+
           # Android refuses a lower versionCode, so a beta reuses the stable's
           # to leave the stable APK installable over it.
           if [ "$BETA" = true ]; then
-            STABLE=$(curl -sS "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/releases?limit=100" \
-              -H "Authorization: token $TOKEN" \
-              | jq -c 'first(.[] | select(.draft == false and .prerelease == false)) // empty')
-            STABLE_TAG=$(echo "$STABLE" | jq -r '.tag_name // empty')
             STABLE_APK=$(echo "$STABLE" | jq -r 'first(.assets[]? | select(.name | test("^Pupil-v.+\\.apk$")) | .browser_download_url) // empty')
             if [ -z "$STABLE_APK" ]; then
               echo "A beta keeps the stable's versionCode, but no published stable release has an APK to read it from."
