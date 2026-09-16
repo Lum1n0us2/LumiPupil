@@ -25,6 +25,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -41,16 +43,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
+import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.downloader.DownloadFailure
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
+import xyz.quaver.pupil.util.downloader.message
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 import kotlin.math.log10
 
@@ -125,6 +131,14 @@ class DownloadService : Service() {
                 notification
                     .setProgress(state.total, state.completed, false)
                     .setContentText("${state.completed}/${state.total}")
+
+            is DownloadState.Failed ->
+                notification
+                    .setContentText(getString(state.reason.message()))
+                    .setProgress(0, 0, false)
+                    .setOngoing(false)
+                    .mActions.clear()
+
             else -> Unit
         }
 
@@ -163,14 +177,39 @@ class DownloadService : Service() {
         }
     }
 
+    /** An image that did not land, and what to tell the user about it. */
+    private class ImageFailure(val reason: DownloadFailure, cause: Throwable) : IOException(cause)
+
+    /**
+     * A disk with no room reports it as the errno behind the write, or as a plain
+     * message from `createNewFile`, depending on which of the two runs out first.
+     */
+    private fun Throwable.isOutOfSpace(): Boolean =
+        generateSequence(this) { it.cause }.take(CAUSE_DEPTH).any { failure ->
+            (failure as? ErrnoException)?.errno == OsConstants.ENOSPC ||
+                failure.message?.contains("ENOSPC") == true ||
+                failure.message?.contains("No space left on device") == true
+        }
+
     private suspend fun downloadImage(galleryID: Int, index: Int, url: String, total: Int) {
-        val image = fetchImage(galleryID, index, url)
+        val image = try {
+            fetchImage(galleryID, index, url)
+        } catch (e: Exception) {
+            throw ImageFailure(DownloadFailure.NETWORK, e)
+        }
 
         val padding = ceil(log10(total.toFloat())).toInt()
         val ext = url.substringBefore('?').substringAfterLast('.')
 
-        Cache.getInstance(this, galleryID)
-            .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
+        try {
+            Cache.getInstance(this, galleryID)
+                .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
+        } catch (e: Exception) {
+            throw ImageFailure(
+                if (e.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE,
+                e,
+            )
+        }
 
         Downloads.complete(galleryID, index)
         notify(galleryID)
@@ -272,11 +311,17 @@ class DownloadService : Service() {
         // it is unpacked back into it before anything asks what is on disk.
         val archived = cache.restoreFromArchive()
 
-        val galleryInfo = cache.getGalleryInfo()
+        val galleryInfo = kotlin.runCatching { cache.getGalleryInfo() }.getOrElse { failure ->
+            // Hitomi answering that it has no such gallery is the gallery being gone.
+            // Hitomi not answering is not, so nothing is deleted over it.
+            if ((failure as? HitomiResponseException)?.statusCode != NOT_FOUND) {
+                Downloads.failed(galleryID, DownloadFailure.NETWORK)
+                notify(galleryID)
+                return
+            }
 
-        // Gallery doesn't exist. Torn down inline rather than through delete(), which
-        // would cancel this very job and leave the state unset.
-        if (galleryInfo == null) {
+            // Torn down inline rather than through delete(), which would cancel this
+            // very job and leave the state unset.
             notification.remove(galleryID)
             notificationManager.cancel(galleryID)
 
@@ -310,6 +355,10 @@ class DownloadService : Service() {
         else
             emptyList()
 
+        // A device that has run out of room has none for the next image either, so
+        // the rest of the gallery is given up rather than fetched to be thrown away.
+        val outOfSpace = AtomicBoolean(false)
+
         coroutineScope {
             galleryInfo.getImageUrls().forEachIndexed { index, url ->
                 // Already on disk, or past the image count the gallery info gave.
@@ -317,11 +366,24 @@ class DownloadService : Service() {
                     return@forEachIndexed
 
                 launch {
+                    if (outOfSpace.get()) {
+                        Downloads.fail(galleryID, index, DownloadFailure.OUT_OF_SPACE)
+                        return@launch
+                    }
+
                     kotlin.runCatching {
                         downloadImage(galleryID, index, url, galleryInfo.files.size)
-                    }.onFailure {
-                        Log.d("PUPILD", "DOWNLOAD FAILED $galleryID $index, $it")
-                        Crashlytics.recordException(it)
+                    }.onFailure { failure ->
+                        val reason =
+                            (failure as? ImageFailure)?.reason ?: DownloadFailure.STORAGE
+
+                        if (reason == DownloadFailure.OUT_OF_SPACE) outOfSpace.set(true)
+
+                        Log.d("PUPILD", "DOWNLOAD FAILED $galleryID $index, $failure")
+                        Crashlytics.recordException(failure)
+
+                        Downloads.fail(galleryID, index, reason)
+                        notify(galleryID)
                     }
                 }
             }
@@ -347,6 +409,8 @@ class DownloadService : Service() {
         private const val MAX_RETRY = 10
         private const val RETRY_DELAY = 200L
         private const val SERVICE_UNAVAILABLE = 503
+        private const val NOT_FOUND = 404
+        private const val CAUSE_DEPTH = 8
 
         /**
          * In-flight gallery downloads, keyed by gallery ID. Process-wide because

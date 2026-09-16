@@ -54,6 +54,7 @@ import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
+import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.fitsSpread
 import java.io.File
 import java.io.IOException
@@ -327,22 +328,41 @@ class ReaderAdapter(
                 else
                     null
 
+            // A page that is not coming says so rather than sitting behind a progress
+            // bar that will never move.
+            val failure = progress.filterIsInstance<ImageProgress.Failed>().minOfOrNull { it.reason }
+
+            // The group sets the views it holds, so the progress bar is put back
+            // after it rather than before.
             if (image != null) {
                 binding.progressGroup.visibility = View.INVISIBLE
+                binding.readerItemError.visibility = View.GONE
                 binding.image.showImage(image)
             } else {
                 binding.progressGroup.visibility = View.VISIBLE
-                binding.readerItemProgressbar.progress =
-                    progress.minOf {
-                        when (it) {
-                            is ImageProgress.Complete -> 100
-                            is ImageProgress.Downloading -> (it.fraction * 100).roundToInt()
-                            null -> 0
+
+                if (failure != null) {
+                    binding.readerItemProgressbar.visibility = View.INVISIBLE
+                    binding.readerItemError.visibility = View.VISIBLE
+                    binding.readerItemError.setText(failure.message())
+                } else {
+                    binding.readerItemProgressbar.visibility = View.VISIBLE
+                    binding.readerItemError.visibility = View.GONE
+                    binding.readerItemProgressbar.progress =
+                        progress.minOf {
+                            when (it) {
+                                is ImageProgress.Complete -> 100
+                                is ImageProgress.Downloading -> (it.fraction * 100).roundToInt()
+                                is ImageProgress.Failed -> 0
+                                null -> 0
+                            }
                         }
-                    }
+                }
 
                 clear()
 
+                // A page that failed keeps looking too: a retry puts it back on its
+                // way, and nothing else would tell this item about it.
                 CoroutineScope(Dispatchers.Main).launch {
                     delay(1000)
                     notifyItemChanged(position)
