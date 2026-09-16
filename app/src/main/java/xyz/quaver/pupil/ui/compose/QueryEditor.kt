@@ -50,6 +50,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -96,6 +97,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -107,12 +109,14 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.Suggestion
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.tagsMatchingTranslation
 import xyz.quaver.pupil.util.translations
 
@@ -309,13 +313,15 @@ class QueryEditorController(
 }
 
 /**
- * What Hitomi's tag index offers for [query], or nothing at all where it has no
- * answer to give.
+ * What Hitomi's tag index offers for [query]. A 404 is the index answering that
+ * it has nothing filed under that prefix; anything else is a failure to reach
+ * it, which the reader is told about rather than shown an empty list.
  */
 private suspend fun suggestionsFor(query: String): List<Suggestion> =
-    runCatching { hitomiClient.getSuggestionsForQuery(query) }.getOrElse {
-        if (it is CancellationException) throw it
-        emptyList()
+    try {
+        hitomiClient.getSuggestionsForQuery(query)
+    } catch (e: HitomiResponseException) {
+        if (e.statusCode == HttpStatusCode.NotFound.value) emptyList() else throw e
     }
 
 /**
@@ -356,7 +362,8 @@ internal fun TagSuggestionList(
 ) {
     val showPresets = namespace == null && tag.isBlank()
 
-    var suggestionList: List<SearchQuery.Tag>? by remember { mutableStateOf(null) }
+    var suggestionList: Result<List<SearchQuery.Tag>>? by remember { mutableStateOf(null) }
+    var lastReportedFailure: String? by remember { mutableStateOf(null) }
 
     LaunchedEffect(namespace, tag) {
         suggestionList = null
@@ -365,7 +372,24 @@ internal fun TagSuggestionList(
 
         delay(200) // debounce keystrokes
 
-        suggestionList = withContext(Dispatchers.IO) { suggestTags(namespace, tag) }
+        suggestionList = withContext(Dispatchers.IO) {
+            try {
+                Result.success(suggestTags(namespace, tag))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val field = namespace ?: "text"
+                val failure = "$field ${e::class.qualifiedName} ${e.message}"
+
+                if (failure != lastReportedFailure) {
+                    lastReportedFailure = failure
+                    Crashlytics.log("tag suggestions for $field failed")
+                    Crashlytics.recordException(e)
+                }
+
+                Result.failure(e)
+            }
+        }
     }
 
     // Taken once per list rather than read live: unfavouriting a tag from here
@@ -375,43 +399,46 @@ internal fun TagSuggestionList(
         else emptyList()
     }
 
-    val suggestions = if (showPresets) favorites else suggestionList
+    val result = if (showPresets) Result.success(favorites) else suggestionList
 
-    when (suggestions) {
+    when (result) {
         null -> LoadingRow()
 
-        else -> {
-            val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showPresets }
-            val pickReadLater = onPickReadLater.takeIf { showPresets }
+        else -> result.fold(
+            onSuccess = { suggestions ->
+                val pickFavoriteArtists = onPickFavoriteArtists.takeIf { showPresets }
+                val pickReadLater = onPickReadLater.takeIf { showPresets }
 
-            val hasContent = suggestions.isNotEmpty() ||
-                pickFavoriteArtists != null ||
-                pickReadLater != null
+                val hasContent = suggestions.isNotEmpty() ||
+                    pickFavoriteArtists != null ||
+                    pickReadLater != null
 
-            if (hasContent) Column(Modifier.padding(vertical = 4.dp)) {
-                if (pickFavoriteArtists != null)
-                    FavoriteArtistsSuggestionRow(onClick = pickFavoriteArtists)
+                if (hasContent) Column(Modifier.padding(vertical = 4.dp)) {
+                    if (pickFavoriteArtists != null)
+                        FavoriteArtistsSuggestionRow(onClick = pickFavoriteArtists)
 
-                if (pickReadLater != null) ReadLaterSuggestionRow(onClick = pickReadLater)
+                    if (pickReadLater != null) ReadLaterSuggestionRow(onClick = pickReadLater)
 
-                suggestions.forEach { suggestion ->
-                    TagSuggestionRow(
-                        tag = suggestion.toString(),
-                        onClick = { onPick(suggestion) },
-                        content = { area, tagPart ->
-                            val label = tagLabel(area, tagPart)
+                    suggestions.forEach { suggestion ->
+                        TagSuggestionRow(
+                            tag = suggestion.toString(),
+                            onClick = { onPick(suggestion) },
+                            content = { area, tagPart ->
+                                val label = tagLabel(area, tagPart)
 
-                            Text(
-                                text = if (label.equals(tagPart, ignoreCase = true)) label
-                                else "$label ($tagPart)",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
+                                Text(
+                                    text = if (label.equals(tagPart, ignoreCase = true)) label
+                                    else "$label ($tagPart)",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
                 }
-            }
-        }
+            },
+            onFailure = { SuggestionErrorRow() },
+        )
     }
 }
 
@@ -424,6 +451,24 @@ internal fun LoadingRow() {
     ) {
         CircularProgressIndicator(Modifier.size(24.dp))
         Text(stringResource(R.string.reader_loading))
+    }
+}
+
+@Composable
+private fun SuggestionErrorRow() {
+    Row(
+        Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
+            Icon(
+                imageVector = Icons.Default.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(stringResource(R.string.unable_to_connect))
+        }
     }
 }
 
