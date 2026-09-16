@@ -273,4 +273,21 @@
     <string name="settings_multipage_cover_summary">표지 다음 페이지부터 인쇄된 대로 짝지어집니다</string>
     <string name="settings_volume_page_turn_title">볼륨 키로 페이지 넘기기</string>
     <string name="settings_volume_page_turn_summary">볼륨 위는 이전 쪽, 볼륨 아래는 다음 쪽</string>
+    <string name="search_no_result_empty_term">이 조건에 해당하는 갤러리가 하나도 없습니다.</string>
+    <string name="search_no_result_excluding_term">이 조건이 나머지 검색 결과를 모두 제외합니다.</string>
+    <string name="search_no_result_remove_term">이 조건 제거</string>
+    <string name="search_no_result_no_overlap">각 조건은 결과가 있지만, 모든 조건을 동시에 만족하는 갤러리가 없습니다.</string>
+    <string name="search_no_result_language">검색 결과 중 선택한 언어로 된 갤러리가 없습니다.</string>
+    <string name="search_no_result_edit_languages">언어 변경</string>
+    <string name="search_no_result_required_tag">검색 필터가 이 태그를 요구하는데, 검색 결과 중 이 태그가 달린 갤러리가 없습니다.</string>
+    <string name="search_no_result_banned_tag">검색 필터가 이 태그를 차단하는데, 검색 결과가 모두 이 태그를 달고 있습니다.</string>
+    <string name="search_no_result_filtered">검색 필터가 이 검색의 결과를 모두 숨겼습니다.</string>
+    <string name="search_no_result_edit_filters">검색 필터 편집</string>
+    <string name="main_page_load_failed">이 페이지의 갤러리를 하나도 불러오지 못했습니다.</string>
+    <string name="history_empty">열어 본 갤러리가 여기에 표시됩니다.</string>
+    <string name="history_no_match">열어 본 갤러리 중 이 검색과 일치하는 것이 없습니다.</string>
+    <string name="favorites_empty">즐겨찾기한 갤러리가 여기에 표시됩니다.</string>
+    <string name="favorites_no_match">즐겨찾기 중 이 검색과 일치하는 것이 없습니다.</string>
+    <string name="downloads_empty">다운로드한 갤러리가 여기에 표시됩니다.</string>
+    <string name="downloads_no_match">다운로드 중 이 검색과 일치하는 것이 없습니다.</string>
 </resources>

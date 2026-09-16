@@ -20,7 +20,9 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.ui.viewmodel.FavoritesViewModel
 
@@ -37,5 +39,7 @@ fun FavoritesScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        emptyMessage = stringResource(R.string.favorites_empty),
+        noMatchMessage = stringResource(R.string.favorites_no_match),
     )
 }

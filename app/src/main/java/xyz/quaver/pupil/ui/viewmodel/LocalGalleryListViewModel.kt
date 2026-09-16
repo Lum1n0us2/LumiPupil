@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import xyz.quaver.pupil.hitomi.NoResultReason
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.emptyTerm
 import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.shape
@@ -85,6 +87,14 @@ abstract class LocalGalleryListViewModel(
     override fun invalidateQueryCache() {
         cachedMatches = null
     }
+
+    /**
+     * Only a term that matches nothing anywhere: everything else a query does
+     * here it does within one list, which is too small a pool to read anything
+     * into an empty result.
+     */
+    override suspend fun diagnoseNoResult(): NoResultReason? =
+        query?.let { hitomiClient.emptyTerm(it) }?.let(NoResultReason::EmptyTerm)
 
     final override suspend fun galleryIDs(): IntArray {
         val ids = localIDs()
