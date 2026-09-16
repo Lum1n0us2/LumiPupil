@@ -536,7 +536,7 @@ class ReaderActivity : BaseActivity() {
         }
 
         with(binding.downloadFab) {
-            animateDownloadFAB(DownloadManager.getInstance(this@ReaderActivity).getDownloadFolder(galleryID) != null) //If download in progress, animate button
+            animateDownloadFAB(DownloadManager.getInstance(this@ReaderActivity).isSaved(galleryID)) //If download in progress, animate button
 
             setOnClickListener {
                 requestNotificationPermission(
@@ -545,7 +545,7 @@ class ReaderActivity : BaseActivity() {
                 ) {
                     // Saved or not, rather than downloading or not: a finished
                     // download is still saved, and the button still unsaves it.
-                    if (DownloadManager.getInstance(this@ReaderActivity).getDownloadFolder(galleryID) != null) {
+                    if (DownloadManager.getInstance(this@ReaderActivity).isSaved(galleryID)) {
                         DownloadService.unsave(context, galleryID)
                         animateDownloadFAB(false)
                     } else {
