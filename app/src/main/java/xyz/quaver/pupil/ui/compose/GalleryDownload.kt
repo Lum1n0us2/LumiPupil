@@ -50,6 +50,9 @@ sealed interface GalleryDownload {
     data class Running(val completed: Int, val total: Int) : GalleryDownload
 
     data object Saved : GalleryDownload
+
+    /** Saved, but nothing of it is left on the device. */
+    data object Missing : GalleryDownload
 }
 
 /**
@@ -57,7 +60,9 @@ sealed interface GalleryDownload {
  *
  * [Downloads] knows nothing about a download this process didn't run, so what is
  * on disk answers for one that ended with an earlier process: it reads as the
- * count it reached rather than as finished.
+ * count it reached rather than as finished, and as [GalleryDownload.Missing] once
+ * a folder deleted from outside the app has taken the metadata naming its images
+ * with it.
  */
 @Composable
 fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
@@ -71,21 +76,30 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
         if (!isDownload) return@produceState
 
         value = withContext(Dispatchers.IO) {
-            val images = Cache.getInstance(context, galleryID).metadata.imageList
-                ?: return@withContext null
+            val images = Cache.getInstance(context, galleryID).metadata.imageList.orEmpty()
 
             val completed = images.count { it != null }
 
-            if (completed < images.size) GalleryDownload.Running(completed, images.size)
-            else GalleryDownload.Saved
+            when {
+                completed == 0 -> GalleryDownload.Missing
+                completed < images.size -> GalleryDownload.Running(completed, images.size)
+                else -> GalleryDownload.Saved
+            }
         }
     }
 
     if (!isDownload) return GalleryDownload.None
 
-    return when (val state = Downloads.state(galleryID)) {
-        is DownloadState.Downloading -> GalleryDownload.Running(state.completed, state.total)
-        is DownloadState.Complete -> GalleryDownload.Saved
+    val state = Downloads.state(galleryID)
+
+    return when {
+        state is DownloadState.Downloading -> GalleryDownload.Running(state.completed, state.total)
+        state is DownloadState.Complete -> GalleryDownload.Saved
+
+        // A download this process has started is on its way to the folder, so
+        // nothing being there yet is not the same as nothing being left.
+        state != null && onDisk is GalleryDownload.Missing -> GalleryDownload.Saved
+
         else -> onDisk ?: GalleryDownload.Saved
     }
 }
