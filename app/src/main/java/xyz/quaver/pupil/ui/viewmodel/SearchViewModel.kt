@@ -22,8 +22,10 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import xyz.quaver.pupil.hitomi.NoResultReason
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
+import xyz.quaver.pupil.hitomi.diagnoseNoResult
 import xyz.quaver.pupil.hitomi.doSearch
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -86,6 +88,14 @@ class SearchViewModel(application: Application) : GalleryListViewModel(applicati
     override fun onQueryCleared() {
         sortMode = SortMode.DATE_ADDED
     }
+
+    override suspend fun diagnoseNoResult(): NoResultReason? = hitomiClient.diagnoseNoResult(
+        query = query,
+        languages = DefaultQuery.languageTerm,
+        requiredTags = DefaultQuery.requiredTags,
+        bannedTags = DefaultQuery.bannedTags,
+        sortMode = sortMode,
+    )
 
     fun onDefaultQueryChange() {
         goToFirstPage()

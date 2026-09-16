@@ -319,4 +319,21 @@
     <string name="artist_cg">画师 CG</string>
     <string name="game_cg">游戏 CG</string>
     <string name="image_set">图集</string>
+    <string name="search_no_result_empty_term">没有任何画廊符合这个条件。</string>
+    <string name="search_no_result_excluding_term">这个条件排除了其余搜索找到的全部结果。</string>
+    <string name="search_no_result_remove_term">移除这个条件</string>
+    <string name="search_no_result_no_overlap">每个条件单独都有结果，但没有画廊能同时满足全部条件。</string>
+    <string name="search_no_result_language">搜索结果中没有你所选语言的画廊。</string>
+    <string name="search_no_result_edit_languages">更改语言</string>
+    <string name="search_no_result_required_tag">搜索过滤器要求这个标签，但搜索结果中没有画廊带有它。</string>
+    <string name="search_no_result_banned_tag">搜索过滤器屏蔽了这个标签，而搜索结果全部带有它。</string>
+    <string name="search_no_result_filtered">搜索过滤器隐藏了这次搜索找到的全部结果。</string>
+    <string name="search_no_result_edit_filters">编辑搜索过滤器</string>
+    <string name="main_page_load_failed">这一页的画廊一个也没能加载。</string>
+    <string name="history_empty">你打开过的画廊会显示在这里。</string>
+    <string name="history_no_match">你打开过的画廊中没有符合这次搜索的。</string>
+    <string name="favorites_empty">你收藏的画廊会显示在这里。</string>
+    <string name="favorites_no_match">你的收藏中没有符合这次搜索的。</string>
+    <string name="downloads_empty">你下载的画廊会显示在这里。</string>
+    <string name="downloads_no_match">你的下载中没有符合这次搜索的。</string>
 </resources>

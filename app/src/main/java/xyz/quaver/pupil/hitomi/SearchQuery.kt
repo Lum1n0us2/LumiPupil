@@ -109,7 +109,7 @@ private fun favoriteArtistTags(): List<SearchQuery.Tag> =
         .filter { it.area in favoriteArtistNamespaces }
         .map { SearchQuery.Tag(it.area, it.tag) }
 
-private suspend fun HitomiClient.allGalleryIDs(sortMode: SortMode): IntArray =
+internal suspend fun HitomiClient.allGalleryIDs(sortMode: SortMode): IntArray =
     getGalleryIDsFromNozomi(SearchArgs("all", "index", "all"), sortMode)
 
 /**
@@ -169,10 +169,11 @@ suspend fun HitomiClient.evaluate(query: SearchQuery, sortMode: SortMode): IntAr
  * Every step stays within [candidates], so neither a NOT nor an OR needs the
  * whole index to complement or rank against.
  */
-suspend fun HitomiClient.evaluateWithin(query: SearchQuery, candidates: IntArray): IntArray =
-    evaluateWithin(query, candidates) {
-        getGalleryIDsForQuery(it.toString().lowercase(), SortMode.DATE_ADDED)
-    }
+suspend fun HitomiClient.evaluateWithin(
+    query: SearchQuery,
+    candidates: IntArray,
+    sortMode: SortMode = SortMode.DATE_ADDED,
+): IntArray = evaluateWithin(query, candidates, tagLookup(sortMode))
 
 internal suspend fun evaluateWithin(
     query: SearchQuery,
@@ -215,16 +216,33 @@ internal suspend fun evaluateWithin(
     return match(query)
 }
 
+/** How a tag is resolved against hitomi, for an evaluator that takes it apart. */
+internal fun HitomiClient.tagLookup(sortMode: SortMode): suspend (SearchQuery.Tag) -> IntArray =
+    { getGalleryIDsForQuery(it.toString().lowercase(), sortMode) }
+
 private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: SortMode): IntArray =
-    coroutineScope {
+    evaluateEverywhere(query, { allGalleryIDs(sortMode) }, tagLookup(sortMode))
+
+/**
+ * Everything [query] matches, in no particular order.
+ *
+ * [all] is only asked for where a query says nothing about what to include --
+ * a lone negation, or a conjunction of them -- since that is the only time the
+ * whole index is what the terms narrow.
+ */
+internal suspend fun evaluateEverywhere(
+    query: SearchQuery,
+    all: suspend () -> IntArray,
+    lookup: suspend (SearchQuery.Tag) -> IntArray,
+): IntArray {
+    suspend fun match(query: SearchQuery): IntArray = coroutineScope {
         when (query) {
-            is SearchQuery.Tag ->
-                getGalleryIDsForQuery(query.toString().lowercase(), sortMode)
+            is SearchQuery.Tag -> lookup(query)
 
             is SearchQuery.FavoriteArtists ->
                 favoriteArtistTags().let { artists ->
                     if (artists.isEmpty()) IntArray(0)
-                    else evaluateNode(SearchQuery.Or(artists), sortMode)
+                    else match(SearchQuery.Or(artists))
                 }
 
             is SearchQuery.ReadLater -> readLater.items.asReversed().toIntArray()
@@ -232,14 +250,12 @@ private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: Sort
             is SearchQuery.And -> {
                 val (negative, positive) = query.queries.partition { it is SearchQuery.Not }
 
-                val excluded = negative.map {
-                    async { evaluateNode((it as SearchQuery.Not).query, sortMode) }
-                }
+                val excluded = negative.map { async { match((it as SearchQuery.Not).query) } }
 
                 val included = if (positive.isEmpty())
-                    listOf(async { allGalleryIDs(sortMode) })
+                    listOf(async { all() })
                 else
-                    positive.map { async { evaluateNode(it, sortMode) } }
+                    positive.map { async { match(it) } }
 
                 excluded.awaitAll().fold(
                     included.awaitAll().reduce { acc, ids -> acc.intersectIds(ids) },
@@ -247,15 +263,39 @@ private suspend fun HitomiClient.evaluateNode(query: SearchQuery, sortMode: Sort
             }
 
             is SearchQuery.Or ->
-                query.queries.map { async { evaluateNode(it, sortMode) } }
-                    .awaitAll()
-                    .unionIds()
+                query.queries.map { async { match(it) } }.awaitAll().unionIds()
 
             // Complement, not intersection.
             is SearchQuery.Not -> {
-                val all = async { allGalleryIDs(sortMode) }
-                val excluded = evaluateNode(query.query, sortMode)
-                all.await().subtractIds(excluded)
+                val index = async { all() }
+                val excluded = match(query.query)
+                index.await().subtractIds(excluded)
             }
         }
     }
+
+    return match(query)
+}
+
+/**
+ * The terms of the query's top level conjunction, which are the ones that can
+ * be taken out of it on their own.
+ */
+fun SearchQuery?.terms(): List<SearchQuery> = when (this) {
+    null -> emptyList()
+    is SearchQuery.And -> queries
+    else -> listOf(this)
+}
+
+/** The query with [term] taken out of its top level conjunction. */
+fun SearchQuery.without(term: SearchQuery): SearchQuery? = when {
+    this == term -> null
+    this !is SearchQuery.And -> this
+    else -> queries.filterNot { it == term }.let { rest ->
+        when (rest.size) {
+            0 -> null
+            1 -> rest.single()
+            else -> SearchQuery.And(rest)
+        }
+    }
+}
