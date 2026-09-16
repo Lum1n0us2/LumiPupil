@@ -87,7 +87,15 @@ private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 class ReaderActivity : BaseActivity() {
 
     private var galleryID = 0
+
+    // The downloader fetches the images nearest this one first, so every assignment
+    // reports it: the page indicator and the fetch order read the same number, and
+    // a reader resuming mid-gallery does not wait on its first pages.
     private var currentPage = 0
+        set(value) {
+            field = value
+            Downloads.focus(galleryID, value - 1)
+        }
     private var furthestPage = 0
 
     //Index of the spread currentPage sits in
@@ -346,6 +354,14 @@ class ReaderActivity : BaseActivity() {
         // question.
         histories.add(galleryID)
 
+        // Ahead of the fetch: resumeReading cannot say where this opens until the
+        // gallery info lands a second later, and the fetch does not wait for it.
+        // The page count recorded with the progress stands in for the one the
+        // gallery info will give.
+        readProgress[galleryID]?.let {
+            Downloads.focus(galleryID, it.resumePage(it.pageCount) - 1)
+        }
+
         // A gallery saved as an archive is commanded again even when this process
         // already counted it complete: its images live in the zip, and the service
         // is what unpacks them back into the cache this reads from.
@@ -374,6 +390,8 @@ class ReaderActivity : BaseActivity() {
         update = false
 
         if (Downloads.reading == galleryID) Downloads.reading = 0
+
+        Downloads.unfocus(galleryID)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
