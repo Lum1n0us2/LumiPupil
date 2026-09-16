@@ -292,6 +292,8 @@
     <string name="gallery_cancel_download">ダウンロードを中止</string>
     <string name="gallery_remove_download">ダウンロードを削除</string>
     <string name="gallery_saved">保存済み</string>
+    <string name="gallery_download_missing">ファイルがありません</string>
+    <string name="gallery_download_again">再ダウンロード</string>
     <string name="gallery_remove_download_title">ダウンロードを削除しますか？</string>
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
     <string name="gallery_remove_download_confirm">削除</string>

@@ -308,6 +308,8 @@
     <string name="gallery_cancel_download">Batalkan unduhan</string>
     <string name="gallery_remove_download">Hapus unduhan</string>
     <string name="gallery_saved">Tersimpan</string>
+    <string name="gallery_download_missing">Berkas hilang</string>
+    <string name="gallery_download_again">Unduh lagi</string>
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>

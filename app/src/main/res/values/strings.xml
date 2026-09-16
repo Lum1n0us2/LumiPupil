@@ -361,6 +361,8 @@
     <string name="gallery_cancel_download">Cancel download</string>
     <string name="gallery_remove_download">Remove download</string>
     <string name="gallery_saved">Saved</string>
+    <string name="gallery_download_missing">Files missing</string>
+    <string name="gallery_download_again">Download again</string>
     <string name="gallery_remove_download_title">Remove download?</string>
     <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
