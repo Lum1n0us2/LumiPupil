@@ -355,24 +355,45 @@ class DownloadService : Service() {
         else
             emptyList()
 
+        downloadImages(galleryID, galleryInfo.getImageUrls())
+
+        if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
+
+        preempted.forEach { download(it) }
+    }
+
+    /**
+     * Fetches what [galleryID] is still missing, [concurrentImages] at a time, each
+     * worker taking the image nearest the page being read.
+     *
+     * A queue of its own rather than every image at once: requests beyond the few
+     * okhttp runs concurrently wait in its dispatcher in the order they were made,
+     * where a reader that has turned to a later page can no longer overtake them.
+     */
+    private suspend fun downloadImages(galleryID: Int, urls: List<String>) = coroutineScope {
+        // Already on disk, or past the image count the gallery info gave.
+        val pending = urls.indices.filter {
+            Downloads.imageProgress(galleryID, it) is ImageProgress.Downloading
+        }
+
+        val queue = ImageQueue(pending, urls.size)
+
         // A device that has run out of room has none for the next image either, so
         // the rest of the gallery is given up rather than fetched to be thrown away.
         val outOfSpace = AtomicBoolean(false)
 
-        coroutineScope {
-            galleryInfo.getImageUrls().forEachIndexed { index, url ->
-                // Already on disk, or past the image count the gallery info gave.
-                if (Downloads.imageProgress(galleryID, index) !is ImageProgress.Downloading)
-                    return@forEachIndexed
+        repeat(minOf(concurrentImages(), pending.size)) {
+            launch {
+                while (true) {
+                    val index = queue.take(Downloads.focusOf(galleryID)) ?: break
 
-                launch {
                     if (outOfSpace.get()) {
                         Downloads.fail(galleryID, index, DownloadFailure.OUT_OF_SPACE)
-                        return@launch
+                        continue
                     }
 
                     kotlin.runCatching {
-                        downloadImage(galleryID, index, url, galleryInfo.files.size)
+                        downloadImage(galleryID, index, urls[index], urls.size)
                     }.onFailure { failure ->
                         val reason =
                             (failure as? ImageFailure)?.reason ?: DownloadFailure.STORAGE
@@ -388,11 +409,17 @@ class DownloadService : Service() {
                 }
             }
         }
-
-        if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
-
-        preempted.forEach { download(it) }
     }
+
+    /**
+     * How many images of one gallery to have in flight, from the preference that caps
+     * every request the app makes. Unlimited is a cap all the same here: filling
+     * okhttp's queue is what settles the order before the reader can ask for another
+     * page.
+     */
+    private fun concurrentImages(): Int =
+        Preferences.get<String>("max_concurrent_download").toIntOrNull()?.takeIf { it > 0 }
+            ?: DEFAULT_CONCURRENT_IMAGES
     //endregion
 
     companion object {
@@ -411,6 +438,7 @@ class DownloadService : Service() {
         private const val SERVICE_UNAVAILABLE = 503
         private const val NOT_FOUND = 404
         private const val CAUSE_DEPTH = 8
+        private const val DEFAULT_CONCURRENT_IMAGES = 4
 
         /**
          * In-flight gallery downloads, keyed by gallery ID. Process-wide because

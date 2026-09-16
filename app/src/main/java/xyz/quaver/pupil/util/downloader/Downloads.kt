@@ -127,6 +127,28 @@ object Downloads {
     @Volatile
     var reading: Int = 0
 
+    private val focuses = ConcurrentHashMap<Int, Int>()
+
+    /**
+     * Tells the downloader which image of [galleryID] a reader is showing.
+     *
+     * Held until the reader that set it says [unfocus], rather than being dropped
+     * with the rest of a gallery's state: a download that is cancelled and
+     * immediately commanded again -- which is what unsaving one does -- is still
+     * the gallery on the screen.
+     */
+    fun focus(galleryID: Int, index: Int) {
+        focuses[galleryID] = index
+    }
+
+    /** No reader is on [galleryID] any more; it goes back to being fetched in order. */
+    fun unfocus(galleryID: Int) {
+        focuses.remove(galleryID)
+    }
+
+    /** The image [galleryID] is being read at; its first until a reader says otherwise. */
+    internal fun focusOf(galleryID: Int): Int = focuses[galleryID] ?: 0
+
     /** Null when nothing has been commanded for [galleryID] this process. */
     fun state(galleryID: Int): DownloadState? = states[galleryID]
 
