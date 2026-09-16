@@ -368,14 +368,14 @@ jobs:
 
           echo "Notes rewritten on draft $ID: $SERVER/$REPO/releases"
 
-  readme:
+  master:
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: docker
     container:
       # Only git is needed here, so this skips the Android image entirely.
       image: debian:stable-slim
     steps:
-      - name: Update download link in README on master
+      - name: Bring master up to the release and point the README at it
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
           CI_SSH_KEY: ${{ secrets.CI_SSH_KEY }}
@@ -397,20 +397,43 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git init -q
           git remote add origin "git@codeberg.org:${REPO}.git"
-          git fetch --no-tags --depth 1 origin master
-          git checkout -B master FETCH_HEAD
+          # Whole history, since a merge needs both sides entire, and the tag
+          # rather than dev, which may have moved on past what was released.
+          git fetch --no-tags origin \
+            "+refs/heads/master:refs/remotes/origin/master" \
+            "+refs/tags/${TAG}:refs/tags/${TAG}"
+          git checkout -B master origin/master
 
           git config user.name "Pupil Release Bot"
           git config user.email "noreply@codeberg.org"
+
+          if git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "master already carries $TAG."
+          elif git merge --no-ff -m "Merge $TAG into master [skip ci]" "$TAG"; then
+            echo "Merged $TAG into master."
+          else
+            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
+            git merge --abort || true
+            echo "Merging $TAG into master conflicted in:"
+            echo "$CONFLICTS"
+            echo "master carries something that never reached dev. Reconcile the two by"
+            echo "hand and re-run this job; the release itself is published and unaffected."
+            exit 1
+          fi
 
           # Rewrite the release-download URL to the new tag + apk name.
           sed -i -E "s#releases/download/[^)]*#releases/download/${TAG}/Pupil-v${V}.apk#g" README.md
 
           if git diff --quiet README.md; then
-            echo "README already up to date."
+            echo "README download link already points at v$V."
           else
             git add README.md
             git commit -m "Update download link to v$V [skip ci]"
+          fi
+
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" ]; then
+            echo "master is already at the release; nothing to push."
+          else
             git push "https://${TOKEN}@${HOST}/${REPO}.git" master
-            echo "README download link updated to v$V"
+            echo "master is at v$V, with the download link to match."
           fi
