@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
@@ -306,13 +307,25 @@ fun GalleryBlockCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (download is GalleryDownload.Saved)
-                    Icon(
+                when (download) {
+                    GalleryDownload.Saved -> Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = stringResource(R.string.gallery_saved),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
+
+                    // The text beside it spells the state out, so the icon adds
+                    // nothing for a screen reader.
+                    GalleryDownload.Missing -> Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+
+                    else -> Unit
+                }
 
                 Text(
                     text = when (download) {
@@ -322,14 +335,18 @@ fun GalleryBlockCard(
                             download.total,
                         )
 
+                        GalleryDownload.Missing ->
+                            stringResource(R.string.gallery_download_missing)
+
                         else -> pageCount
                             ?.let { stringResource(R.string.galleryblock_pagecount, it) }
                             ?: "-"
                     },
-                    color = if (download is GalleryDownload.Running)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        Color.Unspecified,
+                    color = when (download) {
+                        is GalleryDownload.Running -> MaterialTheme.colorScheme.primary
+                        GalleryDownload.Missing -> MaterialTheme.colorScheme.error
+                        else -> Color.Unspecified
+                    },
                 )
             }
 
@@ -499,6 +516,29 @@ internal fun GalleryBlockMenu(
                     confirmRemove = true
                 },
             )
+
+            GalleryDownload.Missing -> {
+                MenuItem(
+                    text = stringResource(R.string.gallery_download_again),
+                    icon = {
+                        Icon(painterResource(R.drawable.ic_download), contentDescription = null)
+                    },
+                    onClick = {
+                        onDismissRequest()
+                        save()
+                    },
+                )
+
+                // Nothing is left on the device to lose, so this goes without asking.
+                MenuItem(
+                    text = stringResource(R.string.gallery_remove_download),
+                    icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
+                    onClick = {
+                        onDismissRequest()
+                        DownloadService.unsave(context, galleryBlock.id)
+                    },
+                )
+            }
         }
 
         if (onRemoveFromHistory != null)

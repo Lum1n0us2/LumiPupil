@@ -19,6 +19,7 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,9 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -349,6 +352,27 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
             )
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.gallery_saved), maxLines = 1)
+        }
+
+        GalleryDownload.Missing -> OutlinedButton(
+            onClick = {
+                starting = true
+                save()
+            },
+            modifier = modifier,
+            enabled = !starting,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        ) {
+            Icon(
+                imageVector = Icons.Default.ErrorOutline,
+                contentDescription = stringResource(R.string.gallery_download_missing),
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.gallery_download_again), maxLines = 1)
         }
     }
 
