@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.util.DefaultQuery
+import xyz.quaver.pupil.watchlist
 
 @Composable
 fun rememberLanguageOptions(): List<Pair<String, String>> {
@@ -70,6 +73,7 @@ fun rememberLanguageOptions(): List<Pair<String, String>> {
 @Composable
 fun SearchCardFooter(
     onHistoryClick: () -> Unit,
+    onWatchlistClick: () -> Unit,
     onFiltersClick: () -> Unit,
     onClearClick: () -> Unit,
     clearEnabled: Boolean,
@@ -89,6 +93,16 @@ fun SearchCardFooter(
             Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = stringResource(R.string.search_history_title),
+            )
+        }
+
+        IconButton(onClick = onWatchlistClick) {
+            Icon(
+                imageVector = if (watchlist.items.any { it.newCount > 0 })
+                    Icons.Default.NotificationsActive
+                else
+                    Icons.Default.NotificationsNone,
+                contentDescription = stringResource(R.string.search_watchlist_title),
             )
         }
 

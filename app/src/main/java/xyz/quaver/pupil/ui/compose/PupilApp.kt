@@ -69,12 +69,15 @@ import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 import xyz.quaver.pupil.ui.viewmodel.LocalGalleryListViewModel
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
+import xyz.quaver.pupil.watchlist
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PupilApp(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    initialQuery: SearchQuery? = null,
+    onInitialQueryConsumed: () -> Unit = {},
     onGalleryClick: (Int) -> Unit = {},
     onSettingsClick: () -> Unit = {},
 ) {
@@ -90,6 +93,14 @@ fun PupilApp(
     val searchAll = { query: SearchQuery ->
         searchViewModel.onQueryChange(query)
         navController.navigateToTopLevel(Destination.Home)
+    }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery == null) return@LaunchedEffect
+
+        watchlist.markSeen(initialQuery)
+        searchAll(initialQuery)
+        onInitialQueryConsumed()
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -115,7 +126,10 @@ fun PupilApp(
                                     return@NavigationBarItem
                                 }
 
-                                if (currentRoute == destination.route) return@NavigationBarItem
+                                if (currentRoute == destination.route) {
+                                    if (destination == Destination.Home) searchViewModel.reset()
+                                    return@NavigationBarItem
+                                }
 
                                 navController.navigateToTopLevel(destination)
                             },

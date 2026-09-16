@@ -19,6 +19,8 @@
 
     <string name="channel_update">更新</string>
     <string name="channel_update_description">顯示更新狀態</string>
+    <string name="channel_watchlist">追蹤清單</string>
+    <string name="channel_watchlist_description">追蹤的搜尋有新內容時通知您</string>
 
 
     <string name="unable_to_connect">沒法與hitomi.la建立連線</string>
@@ -127,6 +129,8 @@
 
     <string name="settings_search_title">搜尋設定</string>
     <string name="settings_galleries_per_page">每頁展示相簿數量</string>
+    <string name="settings_simplified_search_title">簡易搜尋</string>
+    <string name="settings_simplified_search_summary">像以前的搜尋列那樣，用純文字輸入整條查詢</string>
     <string name="settings_default_query">預設查詢</string>
 
     <!-- SETTINGS/STORAGE -->
@@ -152,6 +156,8 @@
     <string name="settings_invalid_download_folder_name">有無效的字元！</string>
     <string name="settings_download_folder_name_message">%s 會被替換成對應的字元\n\n%s</string>
     <string name="settings_download_folder">下載資料夾</string>
+    <string name="settings_download_archive">下載儲存為 ZIP</string>
+    <string name="settings_download_archive_summary">新下載的畫廊會存成單一 .zip 檔，而不是圖片資料夾。已下載的畫廊維持原本儲存的形式。</string>
     <string name="settings_download_folder_removable">行動儲存</string>
     <string name="settings_download_folder_internal">內置儲存</string>
     <string name="settings_download_folder_available">%s 可用</string>
@@ -273,6 +279,22 @@
     <string name="search_history_empty">您搜尋過的內容會顯示在這裡。</string>
     <string name="search_history_remove">從最近搜尋中移除</string>
     <string name="search_history_clear">清除所有最近搜尋</string>
+    <string name="search_watchlist_title">追蹤清單</string>
+    <string name="search_watchlist_back">返回查詢</string>
+    <string name="search_watchlist_empty">您追蹤的搜尋會顯示在這裡。Pupil 會在背景檢查，並告訴您找到的新內容。</string>
+    <string name="search_watchlist_remove">取消追蹤</string>
+    <string name="search_watchlist_check_now">立即檢查</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">%d 個新相簿</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">尚未檢查</string>
+    <string name="search_watchlist_checked">已於 %1$s 檢查</string>
+    <string name="search_watch_query">追蹤這個搜尋</string>
+    <string name="search_unwatch_query">取消追蹤這個搜尋</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">%d 個新相簿</item>
+    </plurals>
+    <string name="watchlist_notification_more">還有 %d 個</string>
     <string name="search_required_tags_title">必要標籤</string>
     <string name="search_required_tags_description">僅顯示含有全部這些標籤的相簿。</string>
     <string name="search_required_tags_remove">移除必要標籤</string>
@@ -291,6 +313,8 @@
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_remove_history">從歷史記錄移除</string>
+    <string name="gallery_copy_id">複製作品 ID</string>
+    <string name="gallery_copy_link">複製連結</string>
     <string name="close">關閉</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫畫</string>

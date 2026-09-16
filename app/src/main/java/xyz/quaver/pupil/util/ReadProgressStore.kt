@@ -49,6 +49,10 @@ data class ReadProgress(val page: Int, val pageCount: Int) {
 fun ReadProgress?.advancedTo(page: Int, pageCount: Int) =
     ReadProgress(maxOf(page, this?.page ?: 0).coerceAtMost(pageCount), pageCount)
 
+/** The page the reader opens at: the furthest read, or the first one once the gallery was finished. */
+fun ReadProgress?.resumePage(pageCount: Int) =
+    if (this == null || page !in 1 until pageCount) 1 else page
+
 /**
  * [ReadProgress] by gallery ID, persisted through DataStore and mirrored into
  * snapshot state so the gallery cards recompose on every change.

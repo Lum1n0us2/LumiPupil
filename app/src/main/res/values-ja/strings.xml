@@ -13,6 +13,8 @@
     <string name="channel_downloader_description">ダウンローダの状態を表示</string>
     <string name="channel_update">アップデート</string>
     <string name="channel_update_description">アップデートの進行状況を表示</string>
+    <string name="channel_watchlist">ウォッチリスト</string>
+    <string name="channel_watchlist_description">ウォッチ中の検索に新着があるとお知らせ</string>
 
     <string name="unable_to_connect">hitomi.laに接続できません</string>
     <string name="lock_corrupted">ロックファイルが破損されています。Pupilを再インストールしてください。</string>
@@ -116,6 +118,8 @@
 
     <string name="settings_search_title">検索設定</string>
     <string name="settings_galleries_per_page">一度に読み込む作品数</string>
+    <string name="settings_simplified_search_title">シンプル検索</string>
+    <string name="settings_simplified_search_summary">以前の検索バーのように、検索語句全体を一行のテキストで入力します</string>
     <string name="settings_default_query">検索語句の初期値</string>
 
     <string name="settings_reader_title">ビューア設定</string>
@@ -154,6 +158,8 @@
     <string name="settings_invalid_download_folder_name">フォルダ名に使用できない文字が含まれています</string>
     <string name="settings_download_folder_name_message">変数 %s は対応する値に置換されます\n\n%s</string>
     <string name="settings_download_folder">ダウンロード場所</string>
+    <string name="settings_download_archive">ダウンロードをZIPで保存</string>
+    <string name="settings_download_archive_summary">新しくダウンロードするギャラリーを画像フォルダではなく1つの.zipファイルとして保存します。すでにダウンロード済みのギャラリーは保存された形式のままです。</string>
     <string name="settings_download_folder_removable">取り外し可能メディア</string>
     <string name="settings_download_folder_internal">内部の保存領域</string>
     <string name="settings_download_folder_available">%s 使用可能</string>
@@ -253,6 +259,22 @@
     <string name="search_history_empty">検索した語句がここに表示されます。</string>
     <string name="search_history_remove">最近の検索から削除</string>
     <string name="search_history_clear">最近の検索をすべて削除</string>
+    <string name="search_watchlist_title">ウォッチリスト</string>
+    <string name="search_watchlist_back">検索語句に戻る</string>
+    <string name="search_watchlist_empty">ウォッチした検索がここに表示されます。バックグラウンドで確認し、新着をお知らせします。</string>
+    <string name="search_watchlist_remove">ウォッチをやめる</string>
+    <string name="search_watchlist_check_now">今すぐ確認</string>
+    <plurals name="search_watchlist_new">
+        <item quantity="other">新着%d件</item>
+    </plurals>
+    <string name="search_watchlist_unchecked">未確認</string>
+    <string name="search_watchlist_checked">%1$sに確認</string>
+    <string name="search_watch_query">この検索をウォッチ</string>
+    <string name="search_unwatch_query">この検索のウォッチをやめる</string>
+    <plurals name="watchlist_notification_title">
+        <item quantity="other">新着作品%d件</item>
+    </plurals>
+    <string name="watchlist_notification_more">他%d件</string>
     <string name="search_required_tags_title">必須タグ</string>
     <string name="search_required_tags_description">これらのタグをすべて含む作品のみが表示されます。</string>
     <string name="search_required_tags_remove">必須タグを解除</string>
@@ -271,6 +293,8 @@
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
     <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_remove_history">履歴から削除</string>
+    <string name="gallery_copy_id">ギャラリーIDをコピー</string>
+    <string name="gallery_copy_link">リンクをコピー</string>
     <string name="close">閉じる</string>
     <string name="doujinshi">同人誌</string>
     <string name="manga">漫画</string>
