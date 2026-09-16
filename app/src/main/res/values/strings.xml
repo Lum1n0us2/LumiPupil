@@ -385,4 +385,11 @@
     <string name="search_no_result_banned_tag">Your search filter bans this tag, and everything this search finds carries it.</string>
     <string name="search_no_result_filtered">Your search filter hides everything this search finds.</string>
     <string name="search_no_result_edit_filters">Edit search filter</string>
+    <string name="main_page_load_failed">None of the galleries on this page could be loaded.</string>
+    <string name="history_empty">Galleries you open show up here.</string>
+    <string name="history_no_match">None of the galleries you have opened match this search.</string>
+    <string name="favorites_empty">Galleries you favorite show up here.</string>
+    <string name="favorites_no_match">None of your favorites match this search.</string>
+    <string name="downloads_empty">Galleries you download show up here.</string>
+    <string name="downloads_no_match">None of your downloads match this search.</string>
 </resources>

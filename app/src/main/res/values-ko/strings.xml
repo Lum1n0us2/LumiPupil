@@ -283,4 +283,11 @@
     <string name="search_no_result_banned_tag">검색 필터가 이 태그를 차단하는데, 검색 결과가 모두 이 태그를 달고 있습니다.</string>
     <string name="search_no_result_filtered">검색 필터가 이 검색의 결과를 모두 숨겼습니다.</string>
     <string name="search_no_result_edit_filters">검색 필터 편집</string>
+    <string name="main_page_load_failed">이 페이지의 갤러리를 하나도 불러오지 못했습니다.</string>
+    <string name="history_empty">열어 본 갤러리가 여기에 표시됩니다.</string>
+    <string name="history_no_match">열어 본 갤러리 중 이 검색과 일치하는 것이 없습니다.</string>
+    <string name="favorites_empty">즐겨찾기한 갤러리가 여기에 표시됩니다.</string>
+    <string name="favorites_no_match">즐겨찾기 중 이 검색과 일치하는 것이 없습니다.</string>
+    <string name="downloads_empty">다운로드한 갤러리가 여기에 표시됩니다.</string>
+    <string name="downloads_no_match">다운로드 중 이 검색과 일치하는 것이 없습니다.</string>
 </resources>

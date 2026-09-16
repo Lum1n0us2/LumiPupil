@@ -350,4 +350,11 @@
     <string name="search_no_result_banned_tag">Filter pencarian melarang tag ini, dan semua hasil pencarian membawanya.</string>
     <string name="search_no_result_filtered">Filter pencarian menyembunyikan semua yang ditemukan pencarian ini.</string>
     <string name="search_no_result_edit_filters">Ubah filter pencarian</string>
+    <string name="main_page_load_failed">Tidak satu pun galeri di halaman ini bisa dimuat.</string>
+    <string name="history_empty">Galeri yang kamu buka muncul di sini.</string>
+    <string name="history_no_match">Tidak ada galeri yang pernah kamu buka cocok dengan pencarian ini.</string>
+    <string name="favorites_empty">Galeri yang kamu favoritkan muncul di sini.</string>
+    <string name="favorites_no_match">Tidak ada favoritmu yang cocok dengan pencarian ini.</string>
+    <string name="downloads_empty">Galeri yang kamu unduh muncul di sini.</string>
+    <string name="downloads_no_match">Tidak ada unduhanmu yang cocok dengan pencarian ini.</string>
 </resources>

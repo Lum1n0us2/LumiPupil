@@ -316,4 +316,11 @@
     <string name="search_no_result_banned_tag">検索フィルターがこのタグを除外していますが、検索結果はすべてこのタグを持っています。</string>
     <string name="search_no_result_filtered">検索フィルターが、この検索の結果をすべて隠しています。</string>
     <string name="search_no_result_edit_filters">検索フィルターを編集</string>
+    <string name="main_page_load_failed">このページのギャラリーを一つも読み込めませんでした。</string>
+    <string name="history_empty">開いたギャラリーがここに表示されます。</string>
+    <string name="history_no_match">開いたギャラリーの中に、この検索と一致するものがありません。</string>
+    <string name="favorites_empty">お気に入りにしたギャラリーがここに表示されます。</string>
+    <string name="favorites_no_match">お気に入りの中に、この検索と一致するものがありません。</string>
+    <string name="downloads_empty">ダウンロードしたギャラリーがここに表示されます。</string>
+    <string name="downloads_no_match">ダウンロードの中に、この検索と一致するものがありません。</string>
 </resources>

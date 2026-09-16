@@ -329,4 +329,11 @@
     <string name="search_no_result_banned_tag">搜索过滤器屏蔽了这个标签，而搜索结果全部带有它。</string>
     <string name="search_no_result_filtered">搜索过滤器隐藏了这次搜索找到的全部结果。</string>
     <string name="search_no_result_edit_filters">编辑搜索过滤器</string>
+    <string name="main_page_load_failed">这一页的画廊一个也没能加载。</string>
+    <string name="history_empty">你打开过的画廊会显示在这里。</string>
+    <string name="history_no_match">你打开过的画廊中没有符合这次搜索的。</string>
+    <string name="favorites_empty">你收藏的画廊会显示在这里。</string>
+    <string name="favorites_no_match">你的收藏中没有符合这次搜索的。</string>
+    <string name="downloads_empty">你下载的画廊会显示在这里。</string>
+    <string name="downloads_no_match">你的下载中没有符合这次搜索的。</string>
 </resources>

@@ -354,4 +354,11 @@
     <string name="search_no_result_banned_tag">搜尋篩選器封鎖了這個標籤，而搜尋結果全部帶有它。</string>
     <string name="search_no_result_filtered">搜尋篩選器隱藏了這次搜尋找到的全部結果。</string>
     <string name="search_no_result_edit_filters">編輯搜尋篩選器</string>
+    <string name="main_page_load_failed">這一頁的畫廊一個也沒能載入。</string>
+    <string name="history_empty">你開啟過的畫廊會顯示在這裡。</string>
+    <string name="history_no_match">你開啟過的畫廊中沒有符合這次搜尋的。</string>
+    <string name="favorites_empty">你收藏的畫廊會顯示在這裡。</string>
+    <string name="favorites_no_match">你的收藏中沒有符合這次搜尋的。</string>
+    <string name="downloads_empty">你下載的畫廊會顯示在這裡。</string>
+    <string name="downloads_no_match">你的下載中沒有符合這次搜尋的。</string>
 </resources>
