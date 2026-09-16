@@ -124,8 +124,8 @@ import xyz.quaver.pupil.util.wordCapitalize
 
 /** What the expanded search bar is editing, whichever editor is on screen. */
 sealed interface SearchEditorController {
-    /** The query the bar hands back when it collapses. */
-    val committedQuery: SearchQuery?
+    /** The query the bar hands back when it collapses, text still being typed included. */
+    fun commitQuery(): SearchQuery?
 
     val isEmpty: Boolean
 
@@ -736,7 +736,7 @@ fun HitomiSearchBar(
 
         // Collapsing commits whatever the editor currently holds.
         if (state == HitomiSearchBarState.NORMAL) {
-            val committed = controller.committedQuery
+            val committed = controller.commitQuery()
 
             // Entering composition commits the query already showing, which
             // is not a search anyone just ran.

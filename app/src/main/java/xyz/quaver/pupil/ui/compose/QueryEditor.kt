@@ -199,16 +199,41 @@ fun EditableSearchQueryState.Root.toSearchQuery(): SearchQuery? =
 
 //endregion
 
+/** What [TagInputField] holds before it is committed. */
+@Stable
+class TagInputState {
+    var namespace by mutableStateOf<String?>(null)
+    var tag by mutableStateOf("")
+
+    val pendingTag: SearchQuery.Tag?
+        get() {
+            val (area, name) = splitNamespace(tag, namespace)
+
+            return name.lowercase().trim().takeIf { it.isNotBlank() }?.let { SearchQuery.Tag(area, it) }
+        }
+
+    fun clear() {
+        namespace = null
+        tag = ""
+    }
+}
+
 @Stable
 class QueryEditorController(
     val root: EditableSearchQueryState.Root,
 ) : SearchEditorController {
 
-    override val committedQuery: SearchQuery?
-        get() = root.toSearchQuery()
+    val input = TagInputState()
+
+    override fun commitQuery(): SearchQuery? {
+        input.pendingTag?.let(::commit)
+        input.clear()
+
+        return root.toSearchQuery()
+    }
 
     override val isEmpty: Boolean
-        get() = root.query.value == null
+        get() = root.query.value == null && input.tag.isEmpty() && input.namespace == null
 
     var orMode by mutableStateOf(false)
         private set
@@ -262,10 +287,12 @@ class QueryEditorController(
     override fun clear() {
         openOrGroup = null
         root.query.value = null
+        input.clear()
     }
 
     override fun replaceWith(query: SearchQuery?) {
         openOrGroup = null
+        input.clear()
         orMode = false
         notMode = false
         root.query.value = query.toEditableState().query.value
@@ -636,6 +663,7 @@ fun TagInputField(
     // Only the search bar opens galleries; the filter editor just collects tags.
     onOpenGallery: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    state: TagInputState = remember { TagInputState() },
     onCommitFavoriteArtists: (() -> Unit)? = null,
     onCommitReadLater: (() -> Unit)? = null,
     onSubmitEmpty: (() -> Unit)? = null,
@@ -645,8 +673,8 @@ fun TagInputField(
     leading: @Composable () -> Unit = { },
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    var namespace by remember { mutableStateOf<String?>(null) }
-    var tag by remember { mutableStateOf("") }
+    var namespace by state::namespace
+    var tag by state::tag
     var focused by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
@@ -657,20 +685,14 @@ fun TagInputField(
     }
 
     fun reset() {
-        namespace = null
-        tag = ""
+        state.clear()
 
         runCatching { focusRequester.requestFocus() }
         keyboard?.show()
     }
 
-    fun commit(newNamespace: String?, newTag: String) {
-        val (area, name) = splitNamespace(newTag, newNamespace)
-
-        val trimmed = name.lowercase().trim()
-        if (trimmed.isBlank()) return
-
-        onCommit(SearchQuery.Tag(area, trimmed))
+    fun commit() {
+        onCommit(state.pendingTag ?: return)
         reset()
     }
 
@@ -688,8 +710,7 @@ fun TagInputField(
 
     fun open(id: Int) {
         openRequested = false
-        namespace = null
-        tag = ""
+        state.clear()
 
         onOpenGallery?.invoke(id)
     }
@@ -699,7 +720,7 @@ fun TagInputField(
 
         when (val current = lookup) {
             is GalleryLookup.Found -> open(current.block.id)
-            GalleryLookup.NotFound -> { openRequested = false; commit(namespace, tag) }
+            GalleryLookup.NotFound -> { openRequested = false; commit() }
             else -> Unit
         }
     }
@@ -721,7 +742,7 @@ fun TagInputField(
                     { commitReadLater(); reset() }
                 },
                 suggestFavorites = suggestFavorites,
-                onPick = { commit(it.namespace, it.tag) },
+                onPick = { onCommit(it); reset() },
             )
         }
     }
@@ -760,7 +781,7 @@ fun TagInputField(
                     onDone = {
                         when {
                             tag.isBlank() -> onSubmitEmpty?.invoke()
-                            galleryID == null -> commit(namespace, tag)
+                            galleryID == null -> commit()
                             else -> openRequested = true
                         }
                     },
@@ -1150,6 +1171,7 @@ fun QueryEditor(
             TagInputField(
                 onCommit = controller::commit,
                 onOpenGallery = onOpenGallery,
+                state = controller.input,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = inputMaxHeight)
