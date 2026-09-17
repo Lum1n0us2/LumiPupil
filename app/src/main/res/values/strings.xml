@@ -82,7 +82,6 @@
     <string name="main_menu_sort_random">Random</string>
 
     <string name="main_menu_more">More actions</string>
-    <string name="main_open_drawer">Open navigation menu</string>
     <string name="main_jump_title">Jump to page</string>
     <string name="main_jump_message">Current page: %1$d\nMaximum page: %2$d</string>
     <string name="main_open_gallery_by_id">Open Gallery by ID</string>
