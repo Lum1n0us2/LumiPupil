@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,8 +89,9 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  * bar over a page of [GalleryBlockCard]s, or a grid of [GalleryGridCard]s, with
  * the pull-to-turn gesture around it.
  *
- * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
- * menu every list has, and [menuActions] lead that menu. [onRemoveFromHistory]
+ * [onMenuClick] is the collapsed search bar's leading button. [actions] lead its
+ * trailing row, ahead of the settings button and the overflow menu every list
+ * has, and [menuActions] lead that menu. [onRemoveFromHistory]
  * is only for the history list, the one list a card can be dropped from.
  *
  * A list the app keeps itself says [emptyMessage] when nothing is in it at all
@@ -100,6 +105,8 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onMenuClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     onRemoveFromHistory: ((Int) -> Unit)? = null,
     emptyMessage: String? = null,
     noMatchMessage: String? = null,
@@ -113,6 +120,7 @@ fun GalleryList(
     val searchBarSpace = 64.dp
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val searchBarTravelPx = with(density) { (statusBarHeight + searchBarSpace).roundToPx() }
+    val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // Slides the search bar away as the list scrolls down, mirroring the
     // reference implementation's SearchLayout.
@@ -205,12 +213,20 @@ fun GalleryList(
         onTopOffsetChange = { viewModel.searchBarOffset = it },
         state = searchBarState,
         onStateChange = { searchBarState = it },
+        onMenuClick = onMenuClick,
         onOpenGallery = { galleryID ->
             searchBarState = HitomiSearchBarState.NORMAL
             onShowDetail(galleryID)
         },
         actions = {
             actions()
+
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    painterResource(R.drawable.ic_settings),
+                    contentDescription = stringResource(R.string.settings_title),
+                )
+            }
 
             GalleryListMenu(
                 currentPage = viewModel.currentPage,
@@ -252,6 +268,7 @@ fun GalleryList(
             onPageTurn = viewModel::goToPage,
             modifier = modifier.fillMaxSize(),
             topInset = statusBarHeight + searchBarSpace,
+            bottomInset = navigationBarHeight,
         ) {
             Box(
                 modifier = Modifier
@@ -313,7 +330,7 @@ fun GalleryList(
                                 start = 4.dp,
                                 end = 4.dp,
                                 top = statusBarHeight + searchBarSpace + 8.dp,
-                                bottom = 8.dp,
+                                bottom = navigationBarHeight + 8.dp,
                             ),
                             horizontalArrangement = Arrangement.SpaceAround,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,7 +353,10 @@ fun GalleryList(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .fillMaxHeight()
-                                .padding(top = statusBarHeight + searchBarSpace),
+                                .padding(
+                                    top = statusBarHeight + searchBarSpace,
+                                    bottom = navigationBarHeight,
+                                ),
                         )
                     }
 
@@ -351,7 +371,7 @@ fun GalleryList(
                                 start = 8.dp,
                                 end = 8.dp,
                                 top = statusBarHeight + searchBarSpace + 8.dp,
-                                bottom = 8.dp,
+                                bottom = navigationBarHeight + 8.dp,
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -373,7 +393,10 @@ fun GalleryList(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .fillMaxHeight()
-                                .padding(top = statusBarHeight + searchBarSpace),
+                                .padding(
+                                    top = statusBarHeight + searchBarSpace,
+                                    bottom = navigationBarHeight,
+                                ),
                         )
                     }
                 }

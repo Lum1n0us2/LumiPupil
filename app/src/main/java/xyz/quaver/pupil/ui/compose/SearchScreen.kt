@@ -58,6 +58,8 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onMenuClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
     // Kick off the first page once, rather than on every recomposition.
@@ -76,6 +78,8 @@ fun SearchScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onMenuClick = onMenuClick,
+        onSettingsClick = onSettingsClick,
         menuActions = { onDismissRequest ->
             WatchQueryMenuItem(
                 query = viewModel.query,

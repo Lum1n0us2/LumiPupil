@@ -56,6 +56,7 @@
     <string name="main_menu_sort_random">随机</string>
 
     <string name="main_menu_more">更多操作</string>
+    <string name="main_open_drawer">打开导航菜单</string>
     <string name="main_jump_title">跳转到页面</string>
     <string name="main_jump_message">当前页：%1$d\n最大页：%2$d</string>
     <string name="main_open_gallery_by_id">按 ID 打开画廊</string>
