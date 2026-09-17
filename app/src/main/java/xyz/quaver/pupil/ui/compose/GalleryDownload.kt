@@ -131,21 +131,43 @@ fun rememberSaveAction(galleryID: Int): () -> Unit {
 }
 
 /**
- * Asks before [galleryID]'s files go: they are deleted the moment this is
- * confirmed, and getting them back costs the network again.
+ * Asks before [galleryID]'s files go, and its history with them when
+ * [removeHistory]: they are deleted the moment this is confirmed, and getting
+ * them back costs the network again.
  */
 @Composable
-fun RemoveDownloadDialog(galleryID: Int, title: String, onDismiss: () -> Unit) {
+fun RemoveDownloadDialog(
+    galleryID: Int,
+    title: String,
+    onDismiss: () -> Unit,
+    removeHistory: Boolean = false,
+) {
     val context = LocalContext.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.gallery_remove_download_title)) },
-        text = { Text(stringResource(R.string.gallery_remove_download_message, title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (removeHistory) R.string.gallery_remove_both_title
+                    else R.string.gallery_remove_download_title
+                )
+            )
+        },
+        text = {
+            Text(
+                stringResource(
+                    if (removeHistory) R.string.gallery_remove_both_message
+                    else R.string.gallery_remove_download_message,
+                    title,
+                )
+            )
+        },
         confirmButton = {
             TextButton(
                 onClick = {
                     DownloadService.unsave(context, galleryID)
+                    if (removeHistory) removeFromHistory(galleryID)
                     onDismiss()
                 }
             ) {
