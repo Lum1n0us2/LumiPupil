@@ -55,7 +55,6 @@
     <string name="main_menu_sort_random">Acak</string>
 
     <string name="main_menu_more">Tindakan lain</string>
-    <string name="main_open_drawer">Buka menu navigasi</string>
     <string name="main_jump_title">Lompat ke Halaman</string>
     <string name="main_jump_message">Sekarang halaman: %1$d\nHalaman paling belakang: %2$d</string>
     <string name="main_open_gallery_by_id">Buka Galeri dari ID</string>
