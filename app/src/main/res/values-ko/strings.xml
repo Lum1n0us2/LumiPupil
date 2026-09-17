@@ -174,6 +174,11 @@
     <string name="reader_fab_timer">타이머로 페이지 넘기기</string>
     <string name="reader_fab_timer_cancel">타이머로 페이지 넘기기 중지</string>
     <string name="reader_timer_interval">페이지당 시간(초)</string>
+    <string name="reader_save_page">%1$d페이지 저장</string>
+    <string name="reader_share_page">%1$d페이지 공유</string>
+    <string name="reader_image_saved">이미지를 저장했습니다</string>
+    <string name="reader_image_save_failed">이미지를 저장하지 못했습니다</string>
+    <string name="reader_image_share_failed">이미지를 공유하지 못했습니다</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>
     <string name="no_camera">이 장치에는 전면 카메라가 없습니다</string>
     <string name="error">오류</string>
@@ -247,6 +252,9 @@
     <string name="gallery_remove_download_message">%1$s이(가) 이 기기에서 삭제됩니다. 기록에는 그대로 남아 있고, 언제든지 다시 다운로드할 수 있습니다.</string>
     <string name="gallery_remove_download_confirm">삭제</string>
     <string name="gallery_remove_history">기록에서 삭제</string>
+    <string name="gallery_remove_both">모두 삭제</string>
+    <string name="gallery_remove_both_title">다운로드와 기록을 삭제할까요?</string>
+    <string name="gallery_remove_both_message">%1$s이(가) 이 기기에서 삭제되고 기록에서도 사라집니다.</string>
     <string name="gallery_copy_id">갤러리 ID 복사</string>
     <string name="gallery_copy_link">링크 복사</string>
     <string name="close">닫기</string>

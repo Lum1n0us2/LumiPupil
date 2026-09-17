@@ -50,6 +50,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -86,8 +87,7 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  * the pull-to-turn gesture around it.
  *
  * [actions] lead the collapsed search bar's trailing row, ahead of the overflow
- * menu every list has, and [menuActions] lead that menu. [onRemoveFromHistory]
- * is only for the history list, the one list a card can be dropped from.
+ * menu every list has, and [menuActions] lead that menu.
  *
  * A list the app keeps itself says [emptyMessage] when nothing is in it at all
  * and [noMatchMessage] when a query narrowed everything away; the search, whose
@@ -100,7 +100,6 @@ fun GalleryList(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onRemoveFromHistory: ((Int) -> Unit)? = null,
     emptyMessage: String? = null,
     noMatchMessage: String? = null,
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
@@ -149,6 +148,8 @@ fun GalleryList(
     val gridState = rememberLazyGridState()
 
     val grid = listStyle.style == ListStyle.GRID
+
+    val swipeRevealGroup = remember { SwipeRevealGroup() }
 
     val pullToRefreshState = rememberPullToRefreshState()
 
@@ -229,7 +230,11 @@ fun GalleryList(
         // Composed under the search bar, so it is offered back before the bar's
         // own handler and has to leave the expanded bar the first thing back
         // closes.
-        BackHandler(canTurnPrev && searchBarState == HitomiSearchBarState.NORMAL) {
+        BackHandler(
+            canTurnPrev &&
+                searchBarState == HitomiSearchBarState.NORMAL &&
+                !LocalScreenCovered.current,
+        ) {
             viewModel.goToPage(1)
         }
 
@@ -320,9 +325,6 @@ fun GalleryList(
                                     onClick = { onGalleryClick(galleryBlock.id) },
                                     onShowDetail = { onShowDetail(galleryBlock.id) },
                                     onTagClick = viewModel::onQueryChange,
-                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                        { remove(galleryBlock.id) }
-                                    },
                                 )
                             }
                         }
@@ -337,30 +339,29 @@ fun GalleryList(
                     }
 
                     else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(nestedScroll),
-                            // Leave room for the status bar and the floating search bar.
-                            contentPadding = PaddingValues(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = statusBarHeight + searchBarSpace + 8.dp,
-                                bottom = 8.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                                GalleryBlockCard(
-                                    galleryBlock = galleryBlock,
-                                    onClick = { onGalleryClick(galleryBlock.id) },
-                                    onShowDetail = { onShowDetail(galleryBlock.id) },
-                                    onTagClick = viewModel::onQueryChange,
-                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                        { remove(galleryBlock.id) }
-                                    },
-                                )
+                        CompositionLocalProvider(LocalSwipeRevealGroup provides swipeRevealGroup) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(nestedScroll),
+                                // Leave room for the status bar and the floating search bar.
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = statusBarHeight + searchBarSpace + 8.dp,
+                                    bottom = 8.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                    GalleryBlockCard(
+                                        galleryBlock = galleryBlock,
+                                        onClick = { onGalleryClick(galleryBlock.id) },
+                                        onShowDetail = { onShowDetail(galleryBlock.id) },
+                                        onTagClick = viewModel::onQueryChange,
+                                    )
+                                }
                             }
                         }
 

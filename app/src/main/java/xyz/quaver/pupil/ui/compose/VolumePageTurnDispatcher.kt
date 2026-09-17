@@ -62,9 +62,10 @@ val LocalVolumePageTurn = staticCompositionLocalOf { VolumePageTurnDispatcher() 
 @Composable
 fun VolumePageTurnHandler(onTurn: ((Int) -> Unit)?) {
     val dispatcher = LocalVolumePageTurn.current
+    val covered = LocalScreenCovered.current
     val registration = remember { VolumePageTurnDispatcher.Registration(onTurn) }
 
-    SideEffect { registration.onTurn = onTurn }
+    SideEffect { registration.onTurn = if (covered) null else onTurn }
 
     DisposableEffect(dispatcher, registration) {
         dispatcher.add(registration)
