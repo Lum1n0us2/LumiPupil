@@ -31,6 +31,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import xyz.quaver.io.FileX
+import xyz.quaver.io.RawFileX
 import xyz.quaver.io.util.deleteRecursively
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readText
@@ -38,6 +39,7 @@ import xyz.quaver.io.util.writeText
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.formatDownloadFolder
+import java.io.File
 
 class DownloadManager private constructor(context: Context) : ContextWrapper(context) {
 
@@ -58,6 +60,14 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         }.getOrElse {
             Preferences["download_folder"] = defaultDownloadFolder.uri.toString()
             defaultDownloadFolder
+        }
+
+    // documentfilex appends a child to a file URI as if it were already encoded, so
+    // a gallery title with a `%` in it decodes into a different path, or into one
+    // with a NUL in it that no file can be created at.
+    private fun downloadFolderChild(name: String): FileX =
+        downloadFolder.let { folder ->
+            if (folder is RawFileX) FileX(this, File(folder, name)) else folder.getChild(name)
         }
 
     private var prevDownloadFolder: FileX? = null
@@ -120,7 +130,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      */
     fun restoreDownloadOrder() = update { folders ->
         folders.entries
-            .map { it to downloadFolder.getChild(it.value).lastModified() }
+            .map { it to downloadFolderChild(it.value).lastModified() }
             .sortedBy { (_, lastModified) -> lastModified }
             .associate { (entry, _) -> entry.key to entry.value }
     }
@@ -136,7 +146,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun getDownloadFolder(galleryID: Int): FileX? =
         downloadFolderMap[galleryID]
             ?.takeUnless { isArchiveName(it) }
-            ?.let { downloadFolder.getChild(it) }
+            ?.let { downloadFolderChild(it) }
 
     /**
      * The zip [galleryID] is saved into, for a download saved as an archive. It
@@ -146,7 +156,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun getDownloadArchive(galleryID: Int): FileX? =
         downloadFolderMap[galleryID]
             ?.takeIf { isArchiveName(it) }
-            ?.let { downloadFolder.getChild(it) }
+            ?.let { downloadFolderChild(it) }
 
     /**
      * Registers [galleryID] as a download and creates the folder it is saved to.
@@ -175,7 +185,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         // then the download lives in the cache like any other.
         if (isArchiveName(name)) return@withContext
 
-        val folder = downloadFolder.getChild(name)
+        val folder = downloadFolderChild(name)
 
         if (folder.exists()) return@withContext
         folder.mkdir()
@@ -189,7 +199,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      */
     @Synchronized
     fun deleteDownloadFolder(galleryID: Int) {
-        val folder = downloadFolderMap[galleryID]?.let { downloadFolder.getChild(it) } ?: return
+        val folder = downloadFolderMap[galleryID]?.let { downloadFolderChild(it) } ?: return
 
         kotlin.runCatching { folder.deleteRecursively() }
 
