@@ -56,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,11 +69,14 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -85,6 +89,7 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
@@ -114,8 +119,7 @@ internal fun rememberLanguageNames(): Map<String, String> {
  * and a footer holding the gallery ID, page count and favourite toggle.
  *
  * The overflow button beside the title opens [GalleryBlockMenu], which holds
- * everything the card offers to do with the gallery. [onRemoveFromHistory]
- * adds the entry the history list alone can drop.
+ * everything the card offers to do with the gallery.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -124,7 +128,6 @@ fun GalleryBlockCard(
     onClick: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRemoveFromHistory: (() -> Unit)? = null,
 ) {
     val languageNames = rememberLanguageNames()
 
@@ -143,230 +146,343 @@ fun GalleryBlockCard(
         }
     }
 
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onShowDetail),
+    SwipeRevealBox(
+        key = galleryBlock.id,
         shape = RoundedCornerShape(4.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorResource(R.color.gallery_card),
-        ),
-    ) {
-        Row(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
-            // Keeps its own aspect ratio and sits centred beside the details,
-            // the way adjustViewBounds leaves it in the ConstraintLayout.
-            RemoteImage(
-                url = galleryBlock.thumbnails.firstOrNull(),
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .width(150.dp)
-                    .heightIn(min = 200.dp),
-                contentScale = ContentScale.Fit,
+        actions = { close ->
+            GallerySwipeActions(
+                galleryBlock = galleryBlock,
+                download = download,
+                onActionClick = close,
             )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        text = galleryBlock.title,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.galleryblock_menu),
-                            )
-                        }
-
-                        GalleryBlockMenu(
-                            galleryBlock = galleryBlock,
-                            download = download,
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            onShowDetail = onShowDetail,
-                            onTagClick = onTagClick,
-                            onRemoveFromHistory = onRemoveFromHistory,
-                        )
-                    }
-                }
-
-                if (galleryBlock.artists.isNotEmpty()) {
-                    val artists = galleryBlock.artists.joinToString { it.wordCapitalize() }
-
-                    Text(
-                        text = if (galleryBlock.groups.isEmpty())
-                            artists
-                        else
-                            stringResource(
-                                R.string.galleryblock_artist_with_group,
-                                artists,
-                                galleryBlock.groups.joinToString { it.wordCapitalize() },
-                            ),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                if (galleryBlock.series.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            R.string.galleryblock_series,
-                            galleryBlock.series.joinToString { it.wordCapitalize() },
-                        )
-                    )
-                }
-
-                Text(
-                    stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
-                )
-
-                if (galleryBlock.language.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            R.string.galleryblock_language,
-                            languageNames[galleryBlock.language] ?: galleryBlock.language,
-                        )
-                    )
-                }
-
-                if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                } else {
-                    // Favourites first, then female / male / everything else.
-                    val tags = remember(galleryBlock.id) {
-                        galleryBlock.relatedTags
-                            .map { Tag.parseNamespaced(it) }
-                            .sortedBy { tag ->
-                                when {
-                                    favoriteTags.contains(tag) -> -1
-                                    tag.area == "female" -> 0
-                                    tag.area == "male" -> 1
-                                    else -> 2
-                                }
-                            }
-                    }
-
-                    var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
-
-                    FlowRow(
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val shown = if (expanded) tags else tags.take(MAX_CHIPS)
-
-                        shown.forEach { tag ->
-                            FavoritableTagChip(
-                                tag = tag.toString(),
-                                onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
-                                content = { _, label ->
-                                    Text((translations[label] ?: label).wordCapitalize())
-                                },
-                            )
-                        }
-
-                        if (shown.size != tags.size)
-                            TagChip(tag = "\u2026", onClick = { expanded = true })
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(Modifier.padding(8.dp))
-
-        Box(
+        },
+    ) {
+        ElevatedCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+                .combinedClickable(onClick = onClick, onLongClick = onShowDetail),
+            shape = RoundedCornerShape(4.dp),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = colorResource(R.color.gallery_card),
+            ),
         ) {
-            Box(Modifier.align(Alignment.CenterStart)) {
-                var idMenuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
-
-                Text(
-                    text = galleryBlock.id.toString(),
-                    modifier = Modifier.combinedClickable(
-                        onClick = onClick,
-                        onLongClick = { idMenuExpanded = true },
-                    ),
+            Row(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
+                // Keeps its own aspect ratio and sits centred beside the details,
+                // the way adjustViewBounds leaves it in the ConstraintLayout.
+                RemoteImage(
+                    url = galleryBlock.thumbnails.firstOrNull(),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .width(150.dp)
+                        .heightIn(min = 200.dp),
+                    contentScale = ContentScale.Fit,
                 )
 
-                GalleryIdMenu(
-                    galleryID = galleryBlock.id,
-                    expanded = idMenuExpanded,
-                    onDismissRequest = { idMenuExpanded = false },
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                when (download) {
-                    GalleryDownload.Saved -> Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.gallery_saved),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-
-                    // The text beside it spells the state out, so the icon adds
-                    // nothing for a screen reader.
-                    GalleryDownload.Missing -> Icon(
-                        imageVector = Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp),
-                    )
-
-                    else -> Unit
-                }
-
-                Text(
-                    text = when (download) {
-                        is GalleryDownload.Running -> stringResource(
-                            R.string.galleryblock_pagecount_progress,
-                            download.completed,
-                            download.total,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = galleryBlock.title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineSmall,
                         )
 
-                        GalleryDownload.Missing ->
-                            stringResource(R.string.gallery_download_missing)
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.galleryblock_menu),
+                                )
+                            }
 
-                        else -> pageCount
-                            ?.let { stringResource(R.string.galleryblock_pagecount, it) }
-                            ?: "-"
-                    },
-                    color = when (download) {
-                        is GalleryDownload.Running -> MaterialTheme.colorScheme.primary
-                        GalleryDownload.Missing -> MaterialTheme.colorScheme.error
-                        else -> Color.Unspecified
-                    },
+                            GalleryBlockMenu(
+                                galleryBlock = galleryBlock,
+                                download = download,
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                onShowDetail = onShowDetail,
+                                onTagClick = onTagClick,
+                            )
+                        }
+                    }
+
+                    if (galleryBlock.artists.isNotEmpty()) {
+                        val artists = galleryBlock.artists.joinToString { it.wordCapitalize() }
+
+                        Text(
+                            text = if (galleryBlock.groups.isEmpty())
+                                artists
+                            else
+                                stringResource(
+                                    R.string.galleryblock_artist_with_group,
+                                    artists,
+                                    galleryBlock.groups.joinToString { it.wordCapitalize() },
+                                ),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+
+                    if (galleryBlock.series.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.galleryblock_series,
+                                galleryBlock.series.joinToString { it.wordCapitalize() },
+                            )
+                        )
+                    }
+
+                    Text(
+                        stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
+                    )
+
+                    if (galleryBlock.language.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.galleryblock_language,
+                                languageNames[galleryBlock.language] ?: galleryBlock.language,
+                            )
+                        )
+                    }
+
+                    if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                    } else {
+                        // Favourites first, then female / male / everything else.
+                        val tags = remember(galleryBlock.id) {
+                            galleryBlock.relatedTags
+                                .map { Tag.parseNamespaced(it) }
+                                .sortedBy { tag ->
+                                    when {
+                                        favoriteTags.contains(tag) -> -1
+                                        tag.area == "female" -> 0
+                                        tag.area == "male" -> 1
+                                        else -> 2
+                                    }
+                                }
+                        }
+
+                        var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
+                        FlowRow(
+                            modifier = Modifier.padding(vertical = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val shown = if (expanded) tags else tags.take(MAX_CHIPS)
+
+                            shown.forEach { tag ->
+                                FavoritableTagChip(
+                                    tag = tag.toString(),
+                                    onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
+                                    content = { _, label ->
+                                        Text((translations[label] ?: label).wordCapitalize())
+                                    },
+                                )
+                            }
+
+                            if (shown.size != tags.size)
+                                TagChip(tag = "\u2026", onClick = { expanded = true })
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(Modifier.padding(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    var idMenuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
+                    Text(
+                        text = galleryBlock.id.toString(),
+                        modifier = Modifier.combinedClickable(
+                            onClick = onClick,
+                            onLongClick = { idMenuExpanded = true },
+                        ),
+                    )
+
+                    GalleryIdMenu(
+                        galleryID = galleryBlock.id,
+                        expanded = idMenuExpanded,
+                        onDismissRequest = { idMenuExpanded = false },
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (download) {
+                        GalleryDownload.Saved -> Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = stringResource(R.string.gallery_saved),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+
+                        // The text beside it spells the state out, so the icon adds
+                        // nothing for a screen reader.
+                        GalleryDownload.Missing -> Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+
+                        else -> Unit
+                    }
+
+                    Text(
+                        text = when (download) {
+                            is GalleryDownload.Running -> stringResource(
+                                R.string.galleryblock_pagecount_progress,
+                                download.completed,
+                                download.total,
+                            )
+
+                            GalleryDownload.Missing ->
+                                stringResource(R.string.gallery_download_missing)
+
+                            else -> pageCount
+                                ?.let { stringResource(R.string.galleryblock_pagecount, it) }
+                                ?: "-"
+                        },
+                        color = when (download) {
+                            is GalleryDownload.Running -> MaterialTheme.colorScheme.primary
+                            GalleryDownload.Missing -> MaterialTheme.colorScheme.error
+                            else -> Color.Unspecified
+                        },
+                    )
+                }
+
+                // The star drawables carry the colour themselves, which Icon's tint
+                // would flatten to the content colour.
+                Icon(
+                    painter = painterResource(
+                        if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
+                    ),
+                    contentDescription = null,
+                    tint = TagColors.Favorite,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(32.dp)
+                        .clickable { favorites.toggle(galleryBlock.id) },
                 )
             }
 
-            // The star drawables carry the colour themselves, which Icon's tint
-            // would flatten to the content colour.
-            Icon(
-                painter = painterResource(
-                    if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
-                ),
-                contentDescription = null,
-                tint = TagColors.Favorite,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(32.dp)
-                    .clickable { favorites.toggle(galleryBlock.id) },
-            )
+            DownloadProgressBar(download)
         }
+    }
+}
 
-        DownloadProgressBar(download)
+/**
+ * What a swipe pulls out from behind the card: the download's next step, and
+ * dropping the gallery from the history once it has been read.
+ */
+@Composable
+private fun GallerySwipeActions(
+    galleryBlock: GalleryBlock,
+    download: GalleryDownload,
+    onActionClick: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    val save = rememberSaveAction(galleryBlock.id)
+
+    var confirmRemove by remember(galleryBlock.id) { mutableStateOf(false) }
+
+    when (download) {
+        GalleryDownload.None -> SwipeAction(
+            text = stringResource(R.string.gallery_download),
+            icon = painterResource(R.drawable.ic_download),
+            color = MaterialTheme.colorScheme.primary,
+            onClick = {
+                onActionClick()
+                save()
+            },
+        )
+
+        is GalleryDownload.Running -> SwipeAction(
+            text = stringResource(R.string.gallery_cancel_download),
+            icon = painterResource(R.drawable.cancel),
+            color = MaterialTheme.colorScheme.primary,
+            onClick = {
+                onActionClick()
+                DownloadService.unsave(context, galleryBlock.id)
+            },
+        )
+
+        GalleryDownload.Saved -> SwipeAction(
+            text = stringResource(R.string.gallery_remove_download),
+            icon = painterResource(R.drawable.delete),
+            color = MaterialTheme.colorScheme.primary,
+            onClick = {
+                onActionClick()
+                confirmRemove = true
+            },
+        )
+
+        GalleryDownload.Missing -> SwipeAction(
+            text = stringResource(R.string.gallery_download_again),
+            icon = painterResource(R.drawable.ic_download),
+            color = MaterialTheme.colorScheme.primary,
+            onClick = {
+                onActionClick()
+                save()
+            },
+        )
+    }
+
+    if (histories.contains(galleryBlock.id))
+        SwipeAction(
+            text = stringResource(R.string.gallery_remove_history),
+            icon = rememberVectorPainter(Icons.Default.HistoryToggleOff),
+            color = MaterialTheme.colorScheme.error,
+            onClick = {
+                onActionClick()
+                removeFromHistory(galleryBlock.id)
+            },
+        )
+
+    if (confirmRemove)
+        RemoveDownloadDialog(
+            galleryID = galleryBlock.id,
+            title = galleryBlock.title,
+            onDismiss = { confirmRemove = false },
+        )
+}
+
+@Composable
+private fun SwipeAction(text: String, icon: Painter, color: Color, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(88.dp)
+            .background(color)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        val contentColor = contentColorFor(color)
+
+        Icon(painter = icon, contentDescription = null, tint = contentColor)
+
+        Text(
+            text = text,
+            color = contentColor,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -439,8 +555,8 @@ internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color
 
 /**
  * What the card offers to do with its gallery: open its detail page, put it
- * aside to read later, save it or give it back, drop it from the history when
- * that is where the card sits, and search for whoever it is credited to.
+ * aside to read later, save it or give it back, drop it from the history once
+ * it has been read, and search for whoever it is credited to.
  */
 @Composable
 internal fun GalleryBlockMenu(
@@ -450,7 +566,6 @@ internal fun GalleryBlockMenu(
     onDismissRequest: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRemoveFromHistory: (() -> Unit)?,
 ) {
     val context = LocalContext.current
 
@@ -542,7 +657,7 @@ internal fun GalleryBlockMenu(
             }
         }
 
-        if (onRemoveFromHistory != null)
+        if (histories.contains(galleryBlock.id))
             MenuItem(
                 text = stringResource(R.string.gallery_remove_history),
                 icon = {
@@ -550,7 +665,7 @@ internal fun GalleryBlockMenu(
                 },
                 onClick = {
                     onDismissRequest()
-                    onRemoveFromHistory()
+                    removeFromHistory(galleryBlock.id)
                 },
             )
 

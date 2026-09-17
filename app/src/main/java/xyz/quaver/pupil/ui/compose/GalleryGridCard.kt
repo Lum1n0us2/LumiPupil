@@ -93,7 +93,6 @@ fun GalleryGridCard(
     onClick: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRemoveFromHistory: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val download = rememberGalleryDownload(galleryBlock.id)
@@ -140,7 +139,6 @@ fun GalleryGridCard(
                     onDismissRequest = { menuExpanded = false },
                     onShowDetail = onShowDetail,
                     onTagClick = onTagClick,
-                    onRemoveFromHistory = onRemoveFromHistory,
                 )
             }
         }
