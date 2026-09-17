@@ -92,8 +92,7 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
  *
  * [onMenuClick] is the collapsed search bar's leading button. [actions] lead its
  * trailing row, ahead of the settings button and the overflow menu every list
- * has, and [menuActions] lead that menu. [onRemoveFromHistory]
- * is only for the history list, the one list a card can be dropped from.
+ * has, and [menuActions] lead that menu.
  *
  * A list the app keeps itself says [emptyMessage] when nothing is in it at all
  * and [noMatchMessage] when a query narrowed everything away; the search, whose
@@ -108,7 +107,6 @@ fun GalleryList(
     onShowDetail: (Int) -> Unit = {},
     onMenuClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    onRemoveFromHistory: ((Int) -> Unit)? = null,
     emptyMessage: String? = null,
     noMatchMessage: String? = null,
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
@@ -344,9 +342,6 @@ fun GalleryList(
                                     onClick = { onGalleryClick(galleryBlock.id) },
                                     onShowDetail = { onShowDetail(galleryBlock.id) },
                                     onTagClick = viewModel::onQueryChange,
-                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                        { remove(galleryBlock.id) }
-                                    },
                                 )
                             }
                         }
@@ -385,9 +380,6 @@ fun GalleryList(
                                         onClick = { onGalleryClick(galleryBlock.id) },
                                         onShowDetail = { onShowDetail(galleryBlock.id) },
                                         onTagClick = viewModel::onQueryChange,
-                                        onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                            { remove(galleryBlock.id) }
-                                        },
                                     )
                                 }
                             }

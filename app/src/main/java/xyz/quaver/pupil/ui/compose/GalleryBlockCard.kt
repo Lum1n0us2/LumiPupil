@@ -89,6 +89,7 @@ import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
@@ -118,8 +119,7 @@ internal fun rememberLanguageNames(): Map<String, String> {
  * and a footer holding the gallery ID, page count and favourite toggle.
  *
  * The overflow button beside the title opens [GalleryBlockMenu], which holds
- * everything the card offers to do with the gallery. [onRemoveFromHistory]
- * adds the entry the history list alone can drop.
+ * everything the card offers to do with the gallery.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -128,7 +128,6 @@ fun GalleryBlockCard(
     onClick: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRemoveFromHistory: (() -> Unit)? = null,
 ) {
     val languageNames = rememberLanguageNames()
 
@@ -155,7 +154,6 @@ fun GalleryBlockCard(
                 galleryBlock = galleryBlock,
                 download = download,
                 onActionClick = close,
-                onRemoveFromHistory = onRemoveFromHistory,
             )
         },
     ) {
@@ -208,7 +206,6 @@ fun GalleryBlockCard(
                                 onDismissRequest = { menuExpanded = false },
                                 onShowDetail = onShowDetail,
                                 onTagClick = onTagClick,
-                                onRemoveFromHistory = onRemoveFromHistory,
                             )
                         }
                     }
@@ -389,14 +386,13 @@ fun GalleryBlockCard(
 
 /**
  * What a swipe pulls out from behind the card: the download's next step, and
- * dropping the entry when the card sits in the history.
+ * dropping the gallery from the history once it has been read.
  */
 @Composable
 private fun GallerySwipeActions(
     galleryBlock: GalleryBlock,
     download: GalleryDownload,
     onActionClick: () -> Unit,
-    onRemoveFromHistory: (() -> Unit)?,
 ) {
     val context = LocalContext.current
 
@@ -446,14 +442,14 @@ private fun GallerySwipeActions(
         )
     }
 
-    if (onRemoveFromHistory != null)
+    if (histories.contains(galleryBlock.id))
         SwipeAction(
             text = stringResource(R.string.gallery_remove_history),
             icon = rememberVectorPainter(Icons.Default.HistoryToggleOff),
             color = MaterialTheme.colorScheme.error,
             onClick = {
                 onActionClick()
-                onRemoveFromHistory()
+                removeFromHistory(galleryBlock.id)
             },
         )
 
@@ -559,8 +555,8 @@ internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color
 
 /**
  * What the card offers to do with its gallery: open its detail page, put it
- * aside to read later, save it or give it back, drop it from the history when
- * that is where the card sits, and search for whoever it is credited to.
+ * aside to read later, save it or give it back, drop it from the history once
+ * it has been read, and search for whoever it is credited to.
  */
 @Composable
 internal fun GalleryBlockMenu(
@@ -570,7 +566,6 @@ internal fun GalleryBlockMenu(
     onDismissRequest: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
-    onRemoveFromHistory: (() -> Unit)?,
 ) {
     val context = LocalContext.current
 
@@ -662,7 +657,7 @@ internal fun GalleryBlockMenu(
             }
         }
 
-        if (onRemoveFromHistory != null)
+        if (histories.contains(galleryBlock.id))
             MenuItem(
                 text = stringResource(R.string.gallery_remove_history),
                 icon = {
@@ -670,7 +665,7 @@ internal fun GalleryBlockMenu(
                 },
                 onClick = {
                     onDismissRequest()
-                    onRemoveFromHistory()
+                    removeFromHistory(galleryBlock.id)
                 },
             )
 
