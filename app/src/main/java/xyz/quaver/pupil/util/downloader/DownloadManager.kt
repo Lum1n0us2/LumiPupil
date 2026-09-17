@@ -65,7 +65,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     // documentfilex appends a child to a file URI as if it were already encoded, so
     // a gallery title with a `%` in it decodes into a different path, or into one
     // with a NUL in it that no file can be created at.
-    private fun downloadFolderChild(name: String): FileX =
+    fun downloadFolderChild(name: String): FileX =
         downloadFolder.let { folder ->
             if (folder is RawFileX) FileX(this, File(folder, name)) else folder.getChild(name)
         }

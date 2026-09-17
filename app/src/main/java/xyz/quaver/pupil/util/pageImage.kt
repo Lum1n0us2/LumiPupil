@@ -18,18 +18,14 @@
 
 package xyz.quaver.pupil.util
 
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import android.webkit.MimeTypeMap
-import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import xyz.quaver.pupil.util.downloader.DownloadManager
 import java.io.File
 import java.io.IOException
 
@@ -42,31 +38,18 @@ class PageImage(val source: Uri, val displayName: String) {
         }
 }
 
-@RequiresApi(Build.VERSION_CODES.Q)
-suspend fun Context.saveToPictures(image: PageImage) = withContext(Dispatchers.IO) {
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, image.displayName)
-        put(MediaStore.Images.Media.MIME_TYPE, image.mimeType)
-        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Pupil")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
-    }
+suspend fun Context.saveToDownloadFolder(image: PageImage) = withContext(Dispatchers.IO) {
+    val target = DownloadManager.getInstance(this@saveToDownloadFolder).downloadFolderChild(image.displayName)
 
-    val target = contentResolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-        ?: throw IOException("MediaStore refused ${image.displayName}")
+    if (!target.exists())
+        target.createNewFile()
 
-    try {
-        copyImage(image.source, target)
-
-        contentResolver.update(target, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-    } catch (e: Exception) {
-        contentResolver.delete(target, null, null)
-        throw e
-    }
+    copyImage(image.source, target.uri)
 }
 
 suspend fun Context.copyImage(source: Uri, target: Uri) = withContext(Dispatchers.IO) {
     val input = contentResolver.openInputStream(source) ?: throw IOException("Could not read $source")
-    val output = contentResolver.openOutputStream(target) ?: throw IOException("Could not write $target")
+    val output = contentResolver.openOutputStream(target, "wt") ?: throw IOException("Could not write $target")
 
     input.use { output.use { input.copyTo(output) } }
 }
