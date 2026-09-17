@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui.compose
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -121,6 +122,7 @@ fun GalleryDetailPage(
     galleryID: Int,
     onDismiss: () -> Unit,
     onOpen: (Int) -> Unit,
+    onOpenPage: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
     onShowRelatedDetail: (Int) -> Unit,
 ) {
@@ -172,6 +174,7 @@ fun GalleryDetailPage(
                             galleryID = galleryID,
                             gallery = galleryDetail,
                             onOpen = onOpen,
+                            onOpenPage = onOpenPage,
                             onTagClick = onTagClick,
                             onShowRelatedDetail = onShowRelatedDetail,
                         )
@@ -193,6 +196,7 @@ private fun GalleryDetail(
     galleryID: Int,
     gallery: Gallery,
     onOpen: (Int) -> Unit,
+    onOpenPage: (Int) -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
     onShowRelatedDetail: (Int) -> Unit,
 ) {
@@ -247,7 +251,7 @@ private fun GalleryDetail(
 
         if (gallery.thumbnails.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.gallery_thumbnails)) }
-            item { ThumbnailPager(gallery.thumbnails) }
+            item { ThumbnailPager(gallery.thumbnails, onOpenPage) }
         }
 
         if (gallery.related.isNotEmpty()) {
@@ -563,7 +567,7 @@ private const val THUMBNAIL_ASPECT_RATIO = 0.7f
 private val thumbnailSpacing = 8.dp
 
 @Composable
-private fun ThumbnailPager(thumbnails: List<String>) {
+private fun ThumbnailPager(thumbnails: List<String>, onThumbnailClick: (page: Int) -> Unit) {
     val pages = remember(thumbnails) { thumbnails.chunked(THUMBNAILS_PER_PAGE) }
     val pagerState = rememberPagerState { pages.size }
 
@@ -581,7 +585,9 @@ private fun ThumbnailPager(thumbnails: List<String>) {
                 modifier = Modifier.height(rowHeight * 3 + thumbnailSpacing * 2),
                 pageSpacing = thumbnailSpacing,
             ) { page ->
-                ThumbnailGrid(pages[page], rowHeight)
+                ThumbnailGrid(pages[page], rowHeight) { index ->
+                    onThumbnailClick(page * THUMBNAILS_PER_PAGE + index + 1)
+                }
             }
         }
 
@@ -604,20 +610,25 @@ private fun ThumbnailPager(thumbnails: List<String>) {
 }
 
 @Composable
-private fun ThumbnailGrid(thumbnails: List<String>, rowHeight: Dp) {
+private fun ThumbnailGrid(
+    thumbnails: List<String>,
+    rowHeight: Dp,
+    onThumbnailClick: (index: Int) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(thumbnailSpacing)) {
-        thumbnails.chunked(THUMBNAIL_COLUMNS).forEach { row ->
+        thumbnails.chunked(THUMBNAIL_COLUMNS).forEachIndexed { rowIndex, row ->
             Row(
                 modifier = Modifier.height(rowHeight),
                 horizontalArrangement = Arrangement.spacedBy(thumbnailSpacing),
             ) {
-                row.forEach { thumbnail ->
+                row.forEachIndexed { columnIndex, thumbnail ->
                     RemoteImage(
                         url = thumbnail,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(4.dp)),
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { onThumbnailClick(rowIndex * THUMBNAIL_COLUMNS + columnIndex) },
                         contentScale = ContentScale.Fit,
                     )
                 }
