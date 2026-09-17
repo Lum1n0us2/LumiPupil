@@ -388,7 +388,8 @@ fun GalleryBlockCard(
 
 /**
  * What a swipe pulls out from behind the card: the download's next step, and
- * dropping the gallery from the history once it has been read.
+ * dropping the gallery from the history once it has been read. A saved gallery
+ * that is also in the history gets a third action beneath the two, dropping both.
  */
 @Composable
 private fun GallerySwipeActions(
@@ -400,7 +401,22 @@ private fun GallerySwipeActions(
 
     val save = rememberSaveAction(galleryBlock.id)
 
+    val inHistory = histories.contains(galleryBlock.id)
+
     var confirmRemove by remember(galleryBlock.id) { mutableStateOf(false) }
+    var confirmRemoveBoth by remember(galleryBlock.id) { mutableStateOf(false) }
+
+    val removeHistoryAction = @Composable {
+        SwipeAction(
+            text = stringResource(R.string.gallery_remove_history),
+            icon = rememberVectorPainter(Icons.Default.HistoryToggleOff),
+            color = MaterialTheme.colorScheme.error,
+            onClick = {
+                onActionClick()
+                removeFromHistory(galleryBlock.id)
+            },
+        )
+    }
 
     when (download) {
         GalleryDownload.None -> SwipeAction(
@@ -423,15 +439,35 @@ private fun GallerySwipeActions(
             },
         )
 
-        GalleryDownload.Saved -> SwipeAction(
-            text = stringResource(R.string.gallery_remove_download),
-            icon = painterResource(R.drawable.delete),
-            color = MaterialTheme.colorScheme.primary,
-            onClick = {
-                onActionClick()
-                confirmRemove = true
-            },
-        )
+        GalleryDownload.Saved -> Column(Modifier.fillMaxHeight()) {
+            Row(Modifier.weight(1f)) {
+                SwipeAction(
+                    text = stringResource(R.string.gallery_remove_download),
+                    icon = painterResource(R.drawable.delete),
+                    color = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        onActionClick()
+                        confirmRemove = true
+                    },
+                )
+
+                if (inHistory) removeHistoryAction()
+            }
+
+            if (inHistory)
+                SwipeAction(
+                    text = stringResource(R.string.gallery_remove_both),
+                    icon = painterResource(R.drawable.delete),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .width(176.dp),
+                    onClick = {
+                        onActionClick()
+                        confirmRemoveBoth = true
+                    },
+                )
+        }
 
         GalleryDownload.Missing -> SwipeAction(
             text = stringResource(R.string.gallery_download_again),
@@ -444,16 +480,7 @@ private fun GallerySwipeActions(
         )
     }
 
-    if (histories.contains(galleryBlock.id))
-        SwipeAction(
-            text = stringResource(R.string.gallery_remove_history),
-            icon = rememberVectorPainter(Icons.Default.HistoryToggleOff),
-            color = MaterialTheme.colorScheme.error,
-            onClick = {
-                onActionClick()
-                removeFromHistory(galleryBlock.id)
-            },
-        )
+    if (inHistory && download != GalleryDownload.Saved) removeHistoryAction()
 
     if (confirmRemove)
         RemoveDownloadDialog(
@@ -461,12 +488,26 @@ private fun GallerySwipeActions(
             title = galleryBlock.title,
             onDismiss = { confirmRemove = false },
         )
+
+    if (confirmRemoveBoth)
+        RemoveDownloadDialog(
+            galleryID = galleryBlock.id,
+            title = galleryBlock.title,
+            onDismiss = { confirmRemoveBoth = false },
+            removeHistory = true,
+        )
 }
 
 @Composable
-private fun SwipeAction(text: String, icon: Painter, color: Color, onClick: () -> Unit) {
+private fun SwipeAction(
+    text: String,
+    icon: Painter,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxHeight()
             .width(88.dp)
             .background(color)

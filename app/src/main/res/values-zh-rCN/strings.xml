@@ -316,6 +316,9 @@
     <string name="gallery_remove_download_message">%1$s 将从此设备删除。它仍会保留在历史记录中，你可以再次下载。</string>
     <string name="gallery_remove_download_confirm">删除</string>
     <string name="gallery_remove_history">从历史记录中移除</string>
+    <string name="gallery_remove_both">全部删除</string>
+    <string name="gallery_remove_both_title">要删除下载和历史记录吗？</string>
+    <string name="gallery_remove_both_message">%1$s 将从此设备删除，并从历史记录中移除。</string>
     <string name="gallery_copy_id">复制画廊 ID</string>
     <string name="gallery_copy_link">复制链接</string>
     <string name="close">关闭</string>

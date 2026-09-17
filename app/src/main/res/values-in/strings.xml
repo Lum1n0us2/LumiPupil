@@ -319,6 +319,9 @@
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_remove_history">Hapus dari riwayat</string>
+    <string name="gallery_remove_both">Hapus keduanya</string>
+    <string name="gallery_remove_both_title">Hapus unduhan dan riwayat?</string>
+    <string name="gallery_remove_both_message">%1$s akan dihapus dari perangkat ini dan dari riwayat Anda.</string>
     <string name="gallery_copy_id">Salin ID galeri</string>
     <string name="gallery_copy_link">Salin tautan</string>
     <string name="close">Tutup</string>

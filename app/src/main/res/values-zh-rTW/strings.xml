@@ -323,6 +323,9 @@
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_remove_history">從歷史記錄移除</string>
+    <string name="gallery_remove_both">全部移除</string>
+    <string name="gallery_remove_both_title">要移除下載和歷史紀錄嗎？</string>
+    <string name="gallery_remove_both_message">%1$s 將從此裝置刪除，並從歷史紀錄中移除。</string>
     <string name="gallery_copy_id">複製作品 ID</string>
     <string name="gallery_copy_link">複製連結</string>
     <string name="close">關閉</string>
