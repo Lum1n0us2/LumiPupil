@@ -229,7 +229,11 @@ fun GalleryList(
         // Composed under the search bar, so it is offered back before the bar's
         // own handler and has to leave the expanded bar the first thing back
         // closes.
-        BackHandler(canTurnPrev && searchBarState == HitomiSearchBarState.NORMAL) {
+        BackHandler(
+            canTurnPrev &&
+                searchBarState == HitomiSearchBarState.NORMAL &&
+                !LocalScreenCovered.current,
+        ) {
             viewModel.goToPage(1)
         }
 

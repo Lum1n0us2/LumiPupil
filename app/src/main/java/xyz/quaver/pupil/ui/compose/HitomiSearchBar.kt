@@ -746,7 +746,7 @@ fun HitomiSearchBar(
         }
     }
 
-    BackHandler(isFocused || query != null) {
+    BackHandler((isFocused || query != null) && !LocalScreenCovered.current) {
         when (state) {
             HitomiSearchBarState.FILTERS,
             HitomiSearchBarState.HISTORY,
