@@ -57,6 +57,9 @@ class SetStore<T : Any>(
     elementSerializer: KSerializer<T>,
     // Null for a set that never had a [SavedSet] file to import.
     private val legacyFileName: String? = null,
+    // How to read that file when what it holds is not already [T]: 5.x kept the
+    // search history as the query lines the reader typed, not as queries.
+    private val readLegacy: ((String) -> List<T>)? = null,
 ) {
     private val serializer = ListSerializer(elementSerializer)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,7 +82,7 @@ class SetStore<T : Any>(
                 listOf(
                     SavedSetMigration(
                         File(ContextCompat.getDataDir(context), it),
-                        serializer,
+                        readLegacy ?: { text -> Json.decodeFromString(serializer, text) },
                     )
                 )
             } ?: emptyList(),
@@ -134,14 +137,13 @@ internal class JsonListSerializer<T>(
 /** One-shot import of the [SavedSet] JSON file the store replaces. */
 internal class SavedSetMigration<T>(
     private val file: File,
-    private val serializer: KSerializer<List<T>>,
+    private val read: (String) -> List<T>,
 ) : DataMigration<List<T>> {
 
     override suspend fun shouldMigrate(currentData: List<T>) = file.exists()
 
     override suspend fun migrate(currentData: List<T>): List<T> {
-        val legacy = runCatching { Json.decodeFromString(serializer, file.readText()) }
-            .getOrDefault(emptyList())
+        val legacy = runCatching { read(file.readText()) }.getOrDefault(emptyList())
 
         return currentData + legacy.filterNot(currentData::contains)
     }

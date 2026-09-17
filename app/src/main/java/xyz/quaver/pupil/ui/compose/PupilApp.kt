@@ -18,32 +18,39 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.union
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
@@ -52,6 +59,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -61,6 +69,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
@@ -85,12 +94,18 @@ fun PupilApp(
     val currentRoute = backStackEntry?.destination?.route
 
     // Held here, and not in SearchScreen, so the detail page covers the
-    // navigation bar the way the dialog it replaced did.
+    // navigation drawer the way the dialog it replaced did.
     val searchViewModel: SearchViewModel = viewModel()
     val detailStack = rememberSaveable(saver = detailStackSaver) { mutableStateListOf<Int>() }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val searchAll = { query: SearchQuery ->
+        // The detail is drawn over the whole app rather than inside the screen it
+        // was opened from, so it outlives a move to another one. It covers the
+        // search this is navigating to, and the screen it leaves behind registers
+        // its back and volume keys after the detail did -- taking them from it.
+        detailStack.clear()
+
         searchViewModel.onQueryChange(query)
         navController.navigateToTopLevel(Destination.Home)
     }
@@ -103,32 +118,32 @@ fun PupilApp(
         onInitialQueryConsumed()
     }
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+
     Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            // Screens draw behind the transparent status bar and keep the top inset
-            // off themselves; the bottom bar gets its own from innerPadding. Only
-            // the sides, where landscape puts the navigation bar and the cutout,
-            // are applied here.
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
-                NavigationBar(
-                    windowInsets = NavigationBarDefaults.windowInsets
-                        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-                ) {
+        // Registered as the drawer opens, so it is offered back ahead of the
+        // handlers the screen underneath registered before it.
+        if (drawerState.targetValue == DrawerValue.Open)
+            BackHandler { scope.launch { drawerState.close() } }
+
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = drawerState.isOpen,
+            drawerContent = {
+                ModalDrawerSheet {
+                    Spacer(Modifier.height(12.dp))
+
                     Destination.entries.forEach { destination ->
-                        NavigationBarItem(
+                        NavigationDrawerItem(
                             selected = currentRoute == destination.route,
                             onClick = {
-                                if (destination == Destination.Settings) {
-                                    onSettingsClick()
-                                    return@NavigationBarItem
-                                }
+                                scope.launch { drawerState.close() }
 
                                 if (currentRoute == destination.route) {
                                     if (destination == Destination.Home) searchViewModel.reset()
-                                    return@NavigationBarItem
+                                    return@NavigationDrawerItem
                                 }
 
                                 navController.navigateToTopLevel(destination)
@@ -140,60 +155,85 @@ fun PupilApp(
                                 )
                             },
                             label = { Text(stringResource(destination.labelRes)) },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
                     }
                 }
             },
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Destination.Home.route,
-                // Consume as well as apply: otherwise imePadding() further in would
-                // add insets Scaffold has already accounted for, stacking the bottom
-                // bar's height on top of the keyboard inset.
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
-            ) {
-                composable(Destination.Home.route) {
-                    SearchScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = searchViewModel,
-                    )
-                }
+        ) {
+            Scaffold(
+                modifier = modifier.fillMaxSize(),
+                // Screens draw behind the transparent system bars and keep the top
+                // and bottom insets off themselves. Only the sides, where landscape
+                // puts the navigation bar and the cutout, are applied here.
+                contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                snackbarHost = { SnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) },
+            ) { innerPadding ->
+                // The detail page and the open drawer cover these, and a screen that
+                // is covered owns neither key: see LocalScreenCovered for why being
+                // composed first is not enough to settle that.
+                CompositionLocalProvider(
+                    LocalScreenCovered provides
+                        (detailStack.isNotEmpty() || drawerState.targetValue == DrawerValue.Open),
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = Destination.Home.route,
+                        // Consume as well as apply: otherwise imePadding() further in would
+                        // add insets Scaffold has already accounted for.
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
+                    ) {
+                        composable(Destination.Home.route) {
+                            SearchScreen(
+                                onGalleryClick = onGalleryClick,
+                                onShowDetail = { detailStack.add(it) },
+                                onMenuClick = openDrawer,
+                                onSettingsClick = onSettingsClick,
+                                viewModel = searchViewModel,
+                            )
+                        }
 
-                composable(Destination.History.route) {
-                    val viewModel: HistoryViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                        composable(Destination.History.route) {
+                            val viewModel: HistoryViewModel = viewModel()
+                            OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    HistoryScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
-                }
+                            HistoryScreen(
+                                onGalleryClick = onGalleryClick,
+                                onShowDetail = { detailStack.add(it) },
+                                onMenuClick = openDrawer,
+                                onSettingsClick = onSettingsClick,
+                                viewModel = viewModel,
+                            )
+                        }
 
-                composable(Destination.Favorites.route) {
-                    val viewModel: FavoritesViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                        composable(Destination.Favorites.route) {
+                            val viewModel: FavoritesViewModel = viewModel()
+                            OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    FavoritesScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
-                }
+                            FavoritesScreen(
+                                onGalleryClick = onGalleryClick,
+                                onShowDetail = { detailStack.add(it) },
+                                onMenuClick = openDrawer,
+                                onSettingsClick = onSettingsClick,
+                                viewModel = viewModel,
+                            )
+                        }
 
-                composable(Destination.Downloads.route) {
-                    val viewModel: DownloadsViewModel = viewModel()
-                    OfferSearchAll(viewModel, snackbarHostState, searchAll)
+                        composable(Destination.Downloads.route) {
+                            val viewModel: DownloadsViewModel = viewModel()
+                            OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
-                    DownloadsScreen(
-                        onGalleryClick = onGalleryClick,
-                        onShowDetail = { detailStack.add(it) },
-                        viewModel = viewModel,
-                    )
+                            DownloadsScreen(
+                                onGalleryClick = onGalleryClick,
+                                onShowDetail = { detailStack.add(it) },
+                                onMenuClick = openDrawer,
+                                onSettingsClick = onSettingsClick,
+                                viewModel = viewModel,
+                            )
+                        }
+                    }
                 }
             }
         }

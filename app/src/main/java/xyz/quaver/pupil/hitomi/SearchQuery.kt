@@ -25,6 +25,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.readLater
+import xyz.quaver.pupil.types.Tag
 
 val validNamespace = listOf(
     "female",
@@ -100,6 +101,32 @@ sealed interface SearchQuery {
     @Serializable
     @SerialName("readLater")
     data object ReadLater : SearchQuery
+}
+
+/**
+ * The query line 5.x kept its search history as: tags separated by spaces, each
+ * optionally negated with a leading `-`, namespaced with `namespace:`, and
+ * written with its own spaces as underscores.
+ *
+ * Null for a line no tag survives, which is not a search worth offering back.
+ */
+fun parseQueryLine(line: String): SearchQuery? {
+    val queries = line.split(' ').mapNotNull { token ->
+        if (token.isBlank()) return@mapNotNull null
+
+        val parsed = Tag.parse(token)
+        val tag = parsed.tag.replace('_', ' ').trim()
+
+        if (tag.isEmpty()) return@mapNotNull null
+
+        SearchQuery.Tag(parsed.area, tag).let { if (parsed.isNegative) SearchQuery.Not(it) else it }
+    }
+
+    return when (queries.size) {
+        0 -> null
+        1 -> queries.single()
+        else -> SearchQuery.And(queries)
+    }
 }
 
 private val favoriteArtistNamespaces = setOf("artist", "group")

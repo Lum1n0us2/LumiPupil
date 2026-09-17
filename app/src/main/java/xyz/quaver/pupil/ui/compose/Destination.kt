@@ -37,5 +37,4 @@ enum class Destination(
     History("history", R.string.main_drawer_history, R.drawable.history),
     Downloads("downloads", R.string.main_drawer_downloads, R.drawable.ic_download),
     Favorites("favorites", R.string.main_drawer_favorite, R.drawable.ic_star_filled),
-    Settings("settings", R.string.settings_title, R.drawable.ic_settings),
 }

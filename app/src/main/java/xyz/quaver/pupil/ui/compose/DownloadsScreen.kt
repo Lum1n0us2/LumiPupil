@@ -31,6 +31,8 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onMenuClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     viewModel: DownloadsViewModel = viewModel(),
 ) {
     GalleryList(
@@ -38,6 +40,8 @@ fun DownloadsScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onMenuClick = onMenuClick,
+        onSettingsClick = onSettingsClick,
         emptyMessage = stringResource(R.string.downloads_empty),
         noMatchMessage = stringResource(R.string.downloads_no_match),
     )

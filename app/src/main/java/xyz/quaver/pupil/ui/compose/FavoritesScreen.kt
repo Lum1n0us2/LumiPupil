@@ -32,6 +32,8 @@ fun FavoritesScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
+    onMenuClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     viewModel: FavoritesViewModel = viewModel(),
 ) {
     GalleryList(
@@ -39,6 +41,8 @@ fun FavoritesScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onMenuClick = onMenuClick,
+        onSettingsClick = onSettingsClick,
         emptyMessage = stringResource(R.string.favorites_empty),
         noMatchMessage = stringResource(R.string.favorites_no_match),
     )

@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.Female
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Male
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
@@ -99,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
@@ -591,12 +593,20 @@ private fun TagGroup(modifier: Modifier = Modifier, content: @Composable () -> U
 private fun Normal(
     query: SearchQuery?,
     simplified: Boolean,
+    onMenuClick: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = Modifier.height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onMenuClick) {
+            Icon(
+                imageVector = Icons.Default.Menu,
+                contentDescription = stringResource(R.string.main_open_drawer),
+            )
+        }
+
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -604,8 +614,6 @@ private fun Normal(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.width(8.dp))
-
             when (val text = query?.toQueryText().takeIf { simplified }) {
                 null -> QueryView(query)
                 else -> Text(text, style = MaterialTheme.typography.titleMedium)
@@ -703,6 +711,7 @@ fun HitomiSearchBar(
     state: HitomiSearchBarState,
     onStateChange: (HitomiSearchBarState) -> Unit,
     onOpenGallery: (Int) -> Unit,
+    onMenuClick: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -746,7 +755,7 @@ fun HitomiSearchBar(
         }
     }
 
-    BackHandler(isFocused || query != null) {
+    BackHandler((isFocused || query != null) && !LocalScreenCovered.current) {
         when (state) {
             HitomiSearchBarState.FILTERS,
             HitomiSearchBarState.HISTORY,
@@ -804,11 +813,11 @@ fun HitomiSearchBar(
             shape = RoundedCornerShape(4.dp),
             elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
             colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = colorResource(R.color.gallery_card),
             ),
         ) {
             when (state) {
-                HitomiSearchBarState.NORMAL -> Normal(query, simplified, actions)
+                HitomiSearchBarState.NORMAL -> Normal(query, simplified, onMenuClick, actions)
 
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
                     val editorModifier = Modifier
