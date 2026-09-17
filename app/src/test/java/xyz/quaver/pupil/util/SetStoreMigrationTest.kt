@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -24,7 +25,7 @@ class SetStoreMigrationTest {
 
     private fun TemporaryFolder.store(legacy: File) = DataStoreFactory.create(
         serializer = JsonListSerializer(serializer),
-        migrations = listOf(SavedSetMigration(legacy, serializer)),
+        migrations = listOf(SavedSetMigration(legacy) { Json.decodeFromString(serializer, it) }),
         produceFile = { File(root, "datastore/favorites.json") },
     )
 
@@ -42,6 +43,25 @@ class SetStoreMigrationTest {
         store.updateData { listOf(2, 9) }
 
         assertEquals(listOf(2, 9), store.data.first())
+    }
+
+    @Test
+    fun `reads a saved set whose elements are not the store's`() = runTest {
+        val legacy = folder.savedSet("[\"1\",\"2\"]")
+
+        val store = DataStoreFactory.create(
+            serializer = JsonListSerializer(serializer),
+            migrations = listOf(
+                SavedSetMigration(legacy) { text ->
+                    Json.decodeFromString(ListSerializer(String.serializer()), text)
+                        .mapNotNull(String::toIntOrNull)
+                },
+            ),
+            produceFile = { File(folder.root, "datastore/converted.json") },
+        )
+
+        assertEquals(listOf(1, 2), store.data.first())
+        assertFalse(legacy.exists())
     }
 
     @Test
