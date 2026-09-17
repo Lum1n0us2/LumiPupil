@@ -80,6 +80,7 @@ fun PupilApp(
     initialQuery: SearchQuery? = null,
     onInitialQueryConsumed: () -> Unit = {},
     onGalleryClick: (Int) -> Unit = {},
+    onGalleryPageClick: (galleryID: Int, page: Int) -> Unit = { galleryID, _ -> onGalleryClick(galleryID) },
     onSettingsClick: () -> Unit = {},
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -222,6 +223,7 @@ fun PupilApp(
                     galleryID = galleryID,
                     onDismiss = { detailStack.removeAt(detailStack.lastIndex) },
                     onOpen = onGalleryClick,
+                    onOpenPage = { page -> onGalleryPageClick(galleryID, page) },
                     onTagClick = { tag ->
                         listViewModel.onQueryChange(tag)
                         detailStack.clear()

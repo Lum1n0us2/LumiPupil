@@ -77,6 +77,13 @@ class MainComposeActivity : BaseActivity() {
                                     .putExtra("galleryID", galleryID)
                             )
                         },
+                        onGalleryPageClick = { galleryID, page ->
+                            startActivity(
+                                Intent(this, ReaderActivity::class.java)
+                                    .putExtra("galleryID", galleryID)
+                                    .putExtra("page", page)
+                            )
+                        },
                         onSettingsClick = {
                             startActivity(Intent(this, SettingsActivity::class.java))
                         },
