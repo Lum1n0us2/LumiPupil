@@ -298,6 +298,9 @@
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
     <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_remove_history">履歴から削除</string>
+    <string name="gallery_remove_both">両方削除</string>
+    <string name="gallery_remove_both_title">ダウンロードと履歴を削除しますか？</string>
+    <string name="gallery_remove_both_message">%1$s をこの端末から削除し、履歴からも削除します。</string>
     <string name="gallery_copy_id">ギャラリーIDをコピー</string>
     <string name="gallery_copy_link">リンクをコピー</string>
     <string name="close">閉じる</string>
