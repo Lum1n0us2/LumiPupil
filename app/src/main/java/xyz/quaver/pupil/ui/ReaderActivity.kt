@@ -31,6 +31,7 @@ import android.view.animation.Animation
 import android.view.animation.AnticipateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.TranslateAnimation
+import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,10 +68,12 @@ import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.Crashlytics
+import xyz.quaver.pupil.util.PageImage
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.camera
 import xyz.quaver.pupil.util.checkNotificationEnabled
 import xyz.quaver.pupil.util.closeCamera
+import xyz.quaver.pupil.util.copyImage
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
@@ -78,6 +81,8 @@ import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.resumePage
+import xyz.quaver.pupil.util.saveToPictures
+import xyz.quaver.pupil.util.shareImage
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
 import xyz.quaver.pupil.util.startCamera
 
@@ -165,6 +170,16 @@ class ReaderActivity : BaseActivity() {
     private lateinit var binding: ReaderActivityBinding
 
     private var systemBars = Insets.NONE
+
+    private var pendingSave: PageImage? = null
+
+    private val createDocumentLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { uri ->
+        val image = pendingSave ?: return@registerForActivityResult
+        pendingSave = null
+
+        if (uri != null)
+            savePage { copyImage(image.source, uri) }
+    }
 
     private val requestNotificationPermssionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         if (!isGranted) {
@@ -534,6 +549,8 @@ class ReaderActivity : BaseActivity() {
                         (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread+turn, 0)
                     }
                 }
+
+                onItemLongClickListener = { pages -> showPageImageMenu(pages) }
             }
 
             addOnItemTouchListener(object: RecyclerView.SimpleOnItemTouchListener() {
@@ -636,6 +653,55 @@ class ReaderActivity : BaseActivity() {
 
                 binding.fab.close(true)
             }
+        }
+    }
+
+    private fun showPageImageMenu(pages: List<Int>) {
+        val images = pages.mapNotNull { page ->
+            cache.getImage(page)?.let { file ->
+                page to PageImage(file.uri, "Pupil-$galleryID-${page+1}.${file.name.substringAfterLast('.', "webp")}")
+            }
+        }
+
+        if (images.isEmpty())
+            return
+
+        val actions = images.flatMap { (page, image) ->
+            listOf(
+                getString(R.string.reader_save_page, page+1) to { savePage(image) },
+                getString(R.string.reader_share_page, page+1) to {
+                    lifecycleScope.launch {
+                        runCatching { shareImage(image) }.onFailure {
+                            Toast.makeText(this@ReaderActivity, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    Unit
+                }
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .show()
+    }
+
+    private fun savePage(image: PageImage) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            savePage { saveToPictures(image) }
+        else {
+            pendingSave = image
+            createDocumentLauncher.launch(image.displayName)
+        }
+    }
+
+    private fun savePage(save: suspend () -> Unit) {
+        lifecycleScope.launch {
+            val message = runCatching { save() }.fold(
+                onSuccess = { R.string.reader_image_saved },
+                onFailure = { R.string.reader_image_save_failed }
+            )
+
+            Toast.makeText(this@ReaderActivity, message, Toast.LENGTH_SHORT).show()
         }
     }
 

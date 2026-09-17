@@ -102,6 +102,11 @@
     <string name="reader_fab_timer">タイマーでページめくり</string>
     <string name="reader_fab_timer_cancel">タイマーでのページめくりを中止</string>
     <string name="reader_timer_interval">1ページあたりの秒数</string>
+    <string name="reader_save_page">%1$dページを保存</string>
+    <string name="reader_share_page">%1$dページを共有</string>
+    <string name="reader_image_saved">画像を保存しました</string>
+    <string name="reader_image_save_failed">画像を保存できませんでした</string>
+    <string name="reader_image_share_failed">画像を共有できませんでした</string>
     <string name="reader_fab_download">バックグラウンドでダウンロード</string>
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>
     <string name="reader_notification_text">ダウンロード中…</string>

@@ -108,6 +108,11 @@
     <string name="reader_fab_timer">計時翻頁</string>
     <string name="reader_fab_timer_cancel">停止計時翻頁</string>
     <string name="reader_timer_interval">每頁秒數</string>
+    <string name="reader_save_page">儲存第 %1$d 頁</string>
+    <string name="reader_share_page">分享第 %1$d 頁</string>
+    <string name="reader_image_saved">圖片已儲存</string>
+    <string name="reader_image_save_failed">無法儲存圖片</string>
+    <string name="reader_image_share_failed">無法分享圖片</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
