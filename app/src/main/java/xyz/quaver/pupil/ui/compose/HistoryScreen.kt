@@ -35,8 +35,6 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
-    onMenuClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     viewModel: HistoryViewModel = viewModel(),
 ) {
     GalleryList(
@@ -44,8 +42,6 @@ fun HistoryScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onMenuClick = onMenuClick,
-        onSettingsClick = onSettingsClick,
         emptyMessage = stringResource(R.string.history_empty),
         noMatchMessage = stringResource(R.string.history_no_match),
     )

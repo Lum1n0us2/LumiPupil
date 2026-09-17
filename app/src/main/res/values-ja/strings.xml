@@ -47,7 +47,6 @@
     <string name="main_menu_sort_random">ランダム</string>
 
     <string name="main_menu_more">その他の操作</string>
-    <string name="main_open_drawer">ナビゲーションメニューを開く</string>
     <string name="main_jump_title">ページ移動</string>
     <string name="main_jump_message">現ページ番号: %1$d\nページ数: %2$d</string>
     <string name="main_open_gallery_by_id">IDで作品を開く</string>

@@ -75,8 +75,7 @@ private const val PageTurnAnimDuration = 500
  *
  * [topInset] is how much of the box the content is inset by at the top -- the
  * status bar and the floating search bar -- so the prev label lands under them
- * rather than behind them. [bottomInset] does the same for the next label and
- * the navigation bar.
+ * rather than behind them.
  */
 @Composable
 fun PageTurnBox(
@@ -86,7 +85,6 @@ fun PageTurnBox(
     onPageTurn: (Int) -> Unit,
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
-    bottomInset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -199,7 +197,7 @@ fun PageTurnBox(
                 val centerY = if (pullingPrev)
                     topInset.toPx() + PageTurnThreshold.toPx() + give
                 else
-                    size.height - bottomInset.toPx() - PageTurnThreshold.toPx() - give
+                    size.height - PageTurnThreshold.toPx() - give
 
                 drawCircle(
                     color = rippleColor,
@@ -222,9 +220,7 @@ fun PageTurnBox(
             PageTurnLabel(
                 page = currentPage + 1,
                 prev = false,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomInset),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
 
         Box(
