@@ -47,12 +47,15 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.*
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
+import xyz.quaver.pupil.hitomi.parseQueryLine
 import xyz.quaver.pupil.services.WatchlistWorker
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
@@ -94,6 +97,11 @@ val readLater = SetStore(
 val searchHistory = SetStore(
     fileName = "search_history.json",
     elementSerializer = SearchQuery.serializer(),
+    legacyFileName = "search_histories.json",
+    readLegacy = { text ->
+        Json.decodeFromString(ListSerializer(String.serializer()), text)
+            .mapNotNull(::parseQueryLine)
+    },
 )
 val watchlist = WatchlistStore(
     fileName = "watchlist.json",
