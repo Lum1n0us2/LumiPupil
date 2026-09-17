@@ -54,6 +54,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -72,12 +73,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -184,13 +189,10 @@ fun GalleryBlockCard(
                         .weight(1f)
                         .padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(
-                            text = galleryBlock.title,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-
+                    TextWrappingTrailing(
+                        text = galleryBlock.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                    ) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
@@ -716,3 +718,52 @@ private fun MenuItem(text: String, icon: @Composable () -> Unit, onClick: () -> 
     )
 }
 
+/**
+ * [text] beside [trailing] for as many lines as sit level with it, then the rest
+ * across the full width underneath, the way text floats around an inline box.
+ */
+@Composable
+private fun TextWrappingTrailing(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val mergedStyle = LocalTextStyle.current.merge(style)
+
+    SubcomposeLayout(modifier) { constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val trailingPlaceable = subcompose("trailing", trailing).single().measure(looseConstraints)
+
+        val besideWidth = (constraints.maxWidth - trailingPlaceable.width).coerceAtLeast(0)
+        val besideLayout = textMeasurer.measure(
+            text = text,
+            style = mergedStyle,
+            constraints = Constraints(maxWidth = besideWidth),
+        )
+        val besideLineCount = (0 until besideLayout.lineCount)
+            .count { besideLayout.getLineTop(it) < trailingPlaceable.height }
+            .coerceAtLeast(1)
+        val splitAt = besideLayout.getLineEnd(besideLineCount - 1)
+
+        val besidePlaceable = subcompose("beside") {
+            Text(text.substring(0, splitAt).trimEnd(), style = style)
+        }.single().measure(Constraints(maxWidth = besideWidth))
+
+        val below = text.substring(splitAt).trimStart()
+        val belowPlaceable = if (below.isEmpty()) null else subcompose("below") {
+            Text(below, style = style)
+        }.single().measure(looseConstraints)
+
+        val height = maxOf(besidePlaceable.height, trailingPlaceable.height) +
+            (belowPlaceable?.height ?: 0)
+
+        layout(constraints.maxWidth, height) {
+            besidePlaceable.placeRelative(0, 0)
+            trailingPlaceable.placeRelative(constraints.maxWidth - trailingPlaceable.width, 0)
+            belowPlaceable?.placeRelative(0, besidePlaceable.height)
+        }
+    }
+}
