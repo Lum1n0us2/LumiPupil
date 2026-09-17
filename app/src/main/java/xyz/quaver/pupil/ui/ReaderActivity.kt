@@ -101,6 +101,7 @@ class ReaderActivity : BaseActivity() {
             Downloads.focus(galleryID, value - 1)
         }
     private var furthestPage = 0
+    private var startPage = 0
 
     //Index of the spread currentPage sits in
     private val currentSpread: Int
@@ -191,6 +192,7 @@ class ReaderActivity : BaseActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(false)
 
         handleIntent(intent)
+        if (savedInstanceState == null) startPage = intent.getIntExtra("page", 0)
         cache = Cache.getInstance(this, galleryID)
         Downloads.reading = galleryID
         Crashlytics.setCustomKey("GalleryID", galleryID)
@@ -362,7 +364,9 @@ class ReaderActivity : BaseActivity() {
         // gallery info lands a second later, and the fetch does not wait for it.
         // The page count recorded with the progress stands in for the one the
         // gallery info will give.
-        readProgress[galleryID]?.let {
+        if (startPage > 0)
+            Downloads.focus(galleryID, startPage - 1)
+        else readProgress[galleryID]?.let {
             Downloads.focus(galleryID, it.resumePage(it.pageCount) - 1)
         }
 
@@ -513,7 +517,10 @@ class ReaderActivity : BaseActivity() {
     // indicator is written from it as soon as this returns.
     private fun resumeReading(pageCount: Int) {
         val adapter = binding.recyclerview.adapter as ReaderAdapter
-        val spread = adapter.spreadOf(readProgress[galleryID].resumePage(pageCount) - 1)
+        val page = startPage.takeIf { it in 1..pageCount } ?: readProgress[galleryID].resumePage(pageCount)
+        startPage = 0
+
+        val spread = adapter.spreadOf(page - 1)
 
         if (spread <= 0)
             return
