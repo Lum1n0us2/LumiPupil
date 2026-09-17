@@ -109,6 +109,11 @@
     <string name="reader_fab_timer">定时翻页</string>
     <string name="reader_fab_timer_cancel">停止定时翻页</string>
     <string name="reader_timer_interval">每页秒数</string>
+    <string name="reader_save_page">保存第 %1$d 页</string>
+    <string name="reader_share_page">分享第 %1$d 页</string>
+    <string name="reader_image_saved">图片已保存</string>
+    <string name="reader_image_save_failed">无法保存图片</string>
+    <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_fab_download">后台下载</string>
     <string name="reader_fab_download_cancel">取消后台下载</string>
     <string name="reader_notification_text">正在下载&#8230;</string>

@@ -88,6 +88,8 @@ class ReaderAdapter(
 
     var onItemClickListener : (() -> (Unit))? = null
 
+    var onItemLongClickListener: ((pages: List<Int>) -> Unit)? = null
+
     val isRtl = when (Preferences["multipage_order", "auto"]) {
         "ltr" -> false
         "rtl" -> true
@@ -242,6 +244,8 @@ class ReaderAdapter(
     }
 
     inner class ViewHolder(private val binding: ReaderItemBinding) : RecyclerView.ViewHolder(binding.root) {
+        private var pages = emptyList<Int>()
+
         init {
             with (binding.image) {
                 setImageViewFactory(FrescoImageViewFactory().apply {
@@ -282,6 +286,10 @@ class ReaderAdapter(
                 setOnClickListener {
                     onItemClickListener?.invoke()
                 }
+                setOnLongClickListener {
+                    onItemLongClickListener?.invoke(pages)
+                    onItemLongClickListener != null
+                }
             }
 
             binding.root.setOnClickListener {
@@ -294,7 +302,7 @@ class ReaderAdapter(
                 cache = Cache.getInstance(itemView.context, galleryID)
 
             val files = galleryInfo!!.files
-            val pages = spreads[position]
+            pages = spreads[position]
 
             //RTL flips the spread
             val order = if (isRtl) pages.asReversed() else pages
