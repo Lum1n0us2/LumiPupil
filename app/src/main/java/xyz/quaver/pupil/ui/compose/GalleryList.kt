@@ -53,6 +53,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -157,6 +158,8 @@ fun GalleryList(
     val gridState = rememberLazyGridState()
 
     val grid = listStyle.style == ListStyle.GRID
+
+    val swipeRevealGroup = remember { SwipeRevealGroup() }
 
     val pullToRefreshState = rememberPullToRefreshState()
 
@@ -361,30 +364,32 @@ fun GalleryList(
                     }
 
                     else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(nestedScroll),
-                            // Leave room for the status bar and the floating search bar.
-                            contentPadding = PaddingValues(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = statusBarHeight + searchBarSpace + 8.dp,
-                                bottom = navigationBarHeight + 8.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                                GalleryBlockCard(
-                                    galleryBlock = galleryBlock,
-                                    onClick = { onGalleryClick(galleryBlock.id) },
-                                    onShowDetail = { onShowDetail(galleryBlock.id) },
-                                    onTagClick = viewModel::onQueryChange,
-                                    onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
-                                        { remove(galleryBlock.id) }
-                                    },
-                                )
+                        CompositionLocalProvider(LocalSwipeRevealGroup provides swipeRevealGroup) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(nestedScroll),
+                                // Leave room for the status bar and the floating search bar.
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = statusBarHeight + searchBarSpace + 8.dp,
+                                    bottom = navigationBarHeight + 8.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(viewModel.galleries, key = { it.id }) { galleryBlock ->
+                                    GalleryBlockCard(
+                                        galleryBlock = galleryBlock,
+                                        onClick = { onGalleryClick(galleryBlock.id) },
+                                        onShowDetail = { onShowDetail(galleryBlock.id) },
+                                        onTagClick = viewModel::onQueryChange,
+                                        onRemoveFromHistory = onRemoveFromHistory?.let { remove ->
+                                            { remove(galleryBlock.id) }
+                                        },
+                                    )
+                                }
                             }
                         }
 
