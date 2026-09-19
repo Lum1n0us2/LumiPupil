@@ -45,6 +45,7 @@ import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
 import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.Cache
@@ -418,7 +419,7 @@ class DownloadService : Service() {
      * page.
      */
     private fun concurrentImages(): Int =
-        Preferences.get<String>("max_concurrent_download").toIntOrNull()?.takeIf { it > 0 }
+        settings.value.maxConcurrentDownload.takeIf { it > 0 }
             ?: DEFAULT_CONCURRENT_IMAGES
     //endregion
 

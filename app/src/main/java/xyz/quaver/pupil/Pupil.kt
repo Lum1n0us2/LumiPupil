@@ -31,7 +31,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
-import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -114,6 +113,7 @@ val historyState = GalleryListStateStore(fileName = "history_state.json")
 val favoritesState = GalleryListStateStore(fileName = "favorites_state.json")
 val downloadsState = GalleryListStateStore(fileName = "downloads_state.json")
 val listStyle = ListStyleStore(fileName = "list_style")
+val settings = SettingsStore(fileName = "settings.json")
 
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
@@ -300,7 +300,9 @@ class Pupil : Application(), SingletonImageLoader.Factory {
 
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
 
-        preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        preferences = getSharedPreferences("${packageName}_preferences", MODE_PRIVATE)
+
+        settings.init(this)
 
         DefaultQuery.init()
 
@@ -322,12 +324,12 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         }
 
         okHttp = buildEngine(this)
-        setProxy(getProxyInfo())
-        setMaxConcurrentRequests(Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0)
+        setProxy(settings.value.proxy)
+        setMaxConcurrentRequests(settings.value.maxConcurrentDownload)
         client = buildClient(okHttp)
 
         try {
-            Preferences.get<String>("download_folder").also {
+            settings.value.downloadFolder.also {
                 if (it.startsWith("content://"))
                     contentResolver.takePersistableUriPermission(
                         Uri.parse(it),
@@ -338,11 +340,11 @@ class Pupil : Application(), SingletonImageLoader.Factory {
                     throw Exception()
             }
         } catch (e: Exception) {
-            Preferences.remove("download_folder")
+            settings.update { it.copy(downloadFolder = "") }
         }
 
         if (!Preferences["reset_secure", false]) {
-            Preferences["security_mode"] = false
+            settings.update { it.copy(securityMode = false) }
             Preferences["reset_secure"] = true
         }
 

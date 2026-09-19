@@ -123,7 +123,6 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.activity.ktx)
     implementation(libs.fragment.ktx)
-    implementation(libs.preference.ktx)
     implementation(libs.recyclerview)
     implementation(libs.constraintlayout)
     implementation(libs.gridlayout)

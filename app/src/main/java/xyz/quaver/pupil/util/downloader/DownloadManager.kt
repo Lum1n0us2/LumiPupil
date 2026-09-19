@@ -37,7 +37,7 @@ import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readText
 import xyz.quaver.io.util.writeText
 import xyz.quaver.pupil.services.DownloadService
-import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.formatDownloadFolder
 import java.io.File
 
@@ -55,12 +55,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     val defaultDownloadFolder = FileX(this, getExternalFilesDir(null)!!)
 
     val downloadFolder: FileX
-        get() = kotlin.runCatching {
-            FileX(this, Preferences.get<String>("download_folder"))
-        }.getOrElse {
-            Preferences["download_folder"] = defaultDownloadFolder.uri.toString()
-            defaultDownloadFolder
-        }
+        get() = settings.value.downloadFolder
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { FileX(this, it) }.getOrNull() }
+            ?: defaultDownloadFolder
 
     // documentfilex appends a child to a file URI as if it were already encoded, so
     // a gallery title with a `%` in it decodes into a different path, or into one
@@ -174,7 +172,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
             val galleryBlock = Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()
                 ?: return@withContext
 
-            val extension = if (Preferences["download_archive", false]) ARCHIVE_EXTENSION else ""
+            val extension = if (settings.value.downloadArchive) ARCHIVE_EXTENSION else ""
 
             (galleryBlock.formatDownloadFolder() + extension).also { registered ->
                 update { it + (galleryID to registered) }

@@ -18,11 +18,7 @@
 
 package xyz.quaver.pupil.util
 
-import android.content.Context
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.net.InetSocketAddress
 import java.net.Proxy
 
@@ -45,6 +41,3 @@ data class ProxyInfo(
         get() = if (username.isNullOrBlank() || password.isNullOrBlank()) null
                 else username to password
 }
-
-fun getProxyInfo(): ProxyInfo =
-    Json.decodeFromString(Preferences["proxy", Json.encodeToString(ProxyInfo(Proxy.Type.DIRECT))])

@@ -29,7 +29,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import xyz.quaver.io.util.readBytes
-import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.settings
 import java.io.File
 
 private const val GALLERY_ID = 999999998
@@ -44,14 +44,14 @@ class DownloadManagerTest {
 
     @Before
     fun setUp() {
-        previousDownloadFolder = Preferences["download_folder", ""]
+        previousDownloadFolder = settings.value.downloadFolder
 
         workingFolder = File(context.cacheDir, "downloadManagerTest").apply {
             deleteRecursively()
             mkdirs()
         }
 
-        Preferences["download_folder"] = workingFolder.toUri().toString()
+        settings.update { it.copy(downloadFolder = workingFolder.toUri().toString()) }
 
         Cache.delete(context, GALLERY_ID)
     }
@@ -61,8 +61,7 @@ class DownloadManagerTest {
         Cache.delete(context, GALLERY_ID)
         DownloadManager.getInstance(context).replaceDownloadFolders(emptyMap())
 
-        if (previousDownloadFolder.isEmpty()) Preferences.remove("download_folder")
-        else Preferences["download_folder"] = previousDownloadFolder
+        settings.update { it.copy(downloadFolder = previousDownloadFolder) }
 
         workingFolder.deleteRecursively()
     }

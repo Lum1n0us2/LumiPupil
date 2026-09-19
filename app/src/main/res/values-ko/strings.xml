@@ -16,6 +16,7 @@
     <string name="settings_simplified_search_summary">예전 검색창처럼 검색어 전체를 한 줄 텍스트로 입력합니다</string>
     <string name="settings_search_title">검색 설정</string>
     <string name="settings_title">설정</string>
+    <string name="settings_back">뒤로</string>
     <string name="update_notification_description">업데이트 다운로드중&#8230;</string>
     <string name="update_title">업데이트가 있습니다!</string>
     <string name="warning">경고</string>
@@ -126,12 +127,10 @@
     <string name="settings_download_folder_not_writable">이 폴더에 접근할 수 없습니다. 다른 폴더를 선택해주세요.</string>
     <string name="settings_proxy_title">프록시</string>
     <string name="proxy_dialog_username_hint">ID</string>
-    <string name="proxy_dialog_type">프록시 타입</string>
     <string name="proxy_dialog_port_hint">포트</string>
     <string name="proxy_dialog_password_hint">비밀번호</string>
     <string name="proxy_dialog_error">잘못된 값</string>
     <string name="proxy_dialog_addr_hint">서버 주소</string>
-    <string name="proxy_dialog_server">서버</string>
     <string name="main_menu_detailed">자세히 보기</string>
     <string name="main_menu_thin">간단히 보기</string>
     <string name="main_menu_grid">그리드 보기</string>

@@ -32,7 +32,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
-import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +40,7 @@ import kotlinx.serialization.json.*
 import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.network.pupilClient
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.types.Tag
 import java.io.File
 import java.util.*
@@ -63,7 +63,7 @@ suspend fun checkUpdate(url: String) : JsonObject? {
         return null
 
     return releases.firstOrNull {
-        Preferences["beta"] || it.jsonObject["prerelease"]?.jsonPrimitive?.booleanOrNull == false
+        settings.value.beta || it.jsonObject["prerelease"]?.jsonPrimitive?.booleanOrNull == false
     }?.let {
         if (it.jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull == BuildConfig.VERSION_NAME)
             null
@@ -82,8 +82,7 @@ fun getApkUrl(releases: JsonObject) : String? {
 
 fun checkUpdate(context: Context, force: Boolean = false) {
 
-    val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-    val ignoreUpdateUntil = preferences.getLong("ignore_update_until", 0)
+    val ignoreUpdateUntil = Preferences["ignore_update_until", 0L]
 
     if (!force && ignoreUpdateUntil > System.currentTimeMillis())
         return
@@ -180,9 +179,7 @@ fun checkUpdate(context: Context, force: Boolean = false) {
             }
             setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
                 if (!force)
-                    preferences.edit()
-                        .putLong("ignore_update_until", System.currentTimeMillis() + 86400000)
-                        .apply()
+                    Preferences["ignore_update_until"] = System.currentTimeMillis() + 86400000
             }
         }
 

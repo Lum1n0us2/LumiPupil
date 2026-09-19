@@ -67,6 +67,7 @@ import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.PageImage
 import xyz.quaver.pupil.util.Preferences
@@ -109,23 +110,23 @@ class ReaderActivity : BaseActivity() {
 
     //Needs the width for two pages
     private val isMultipage: Boolean
-        get() = Preferences["multipage", false] && when {
+        get() = settings.value.multipage && when {
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> true
-            Preferences["multipage_portrait", false] -> resources.configuration.screenWidthDp >= 600
+            settings.value.multipagePortrait -> resources.configuration.screenWidthDp >= 600
             else -> false
         }
 
     //Page order decides which way the pages slide
     private val isRtl: Boolean
         get() = (binding.recyclerview.adapter as? ReaderAdapter)
-            ?.let { if (it.isMultipage) it.isRtl else null } ?: Preferences["rtl", false]
+            ?.let { if (it.isMultipage) it.isRtl else null } ?: settings.value.rtl
 
     private var touchX = 0F
 
     //-1 when the tap lands on the side the reading starts from
     private val turn: Int
         get() {
-            if (!Preferences["tap_sides", true])
+            if (!settings.value.tapSides)
                 return 1
 
             val layoutManager = binding.recyclerview.layoutManager as? LinearLayoutManager ?: return 1

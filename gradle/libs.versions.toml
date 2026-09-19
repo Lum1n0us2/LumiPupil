@@ -44,7 +44,6 @@ patternlockview = "a90b0d4bf0"
 perfPlugin = "2.0.2"
 playServicesMlkitFaceDetection = "17.1.0"
 playServicesOssLicenses = "17.1.0"
-preferenceKtx = "1.2.1"
 recyclerview = "1.4.0"
 rules = "1.6.1"
 runner = "1.6.2"
@@ -99,7 +98,6 @@ patternlockview = { module = "com.github.aritraroy:PatternLockView", version.ref
 perf-plugin = { module = "com.google.firebase:perf-plugin", version.ref = "perfPlugin" }
 play-services-mlkit-face-detection = { module = "com.google.android.gms:play-services-mlkit-face-detection", version.ref = "playServicesMlkitFaceDetection" }
 play-services-oss-licenses = { module = "com.google.android.gms:play-services-oss-licenses", version.ref = "playServicesOssLicenses" }
-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
 recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 ripplebackground-library = { module = "com.skyfishjy.ripplebackground:library", version.ref = "skyfishjyLibrary" }
 rules = { module = "androidx.test:rules", version.ref = "rules" }

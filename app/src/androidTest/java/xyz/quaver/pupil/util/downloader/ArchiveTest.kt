@@ -35,6 +35,7 @@ import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readBytes
 import xyz.quaver.io.util.writeBytes
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Preferences
 import java.io.File
 
@@ -50,14 +51,14 @@ class ArchiveTest {
 
     @Before
     fun setUp() {
-        previousDownloadFolder = Preferences["download_folder", ""]
+        previousDownloadFolder = settings.value.downloadFolder
 
         workingFolder = File(context.cacheDir, "archiveTest").apply {
             deleteRecursively()
             mkdirs()
         }
 
-        Preferences["download_folder"] = workingFolder.toUri().toString()
+        settings.update { it.copy(downloadFolder = workingFolder.toUri().toString()) }
 
         Cache.delete(context, GALLERY_ID)
     }
@@ -67,8 +68,7 @@ class ArchiveTest {
         Cache.delete(context, GALLERY_ID)
         DownloadManager.getInstance(context).replaceDownloadFolders(emptyMap())
 
-        if (previousDownloadFolder.isEmpty()) Preferences.remove("download_folder")
-        else Preferences["download_folder"] = previousDownloadFolder
+        settings.update { it.copy(downloadFolder = previousDownloadFolder) }
 
         workingFolder.deleteRecursively()
     }

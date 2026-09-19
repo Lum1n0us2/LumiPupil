@@ -24,9 +24,6 @@ import xyz.quaver.pupil.R
 
 /**
  * Top level destinations, mirroring the View-based navigation drawer.
- *
- * [Settings] hands off to the View-based settings screen; the rest are Compose
- * screens in the nav graph.
  */
 enum class Destination(
     val route: String,
