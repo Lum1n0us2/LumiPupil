@@ -424,13 +424,6 @@ fun ReaderScreen(model: ReaderViewModel) {
             if (model.pageTurnInterval != null) model.pageTurnInterval = null
             else timerDialogShown = true
         },
-        ReaderFabAction(
-            label = stringResource(R.string.reader_fab_fullscreen),
-            icon = { painterResource(R.drawable.ic_fullscreen) },
-            closesMenu = true,
-        ) {
-            chromeVisible = false
-        },
     )
 
     val background = MaterialTheme.colorScheme.background

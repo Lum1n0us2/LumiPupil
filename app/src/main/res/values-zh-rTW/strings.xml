@@ -100,7 +100,6 @@
     <!-- READER -->
 
     <string name="reader_loading">加載中</string>
-    <string name="reader_fab_fullscreen">全螢幕</string>>
     <string name="reader_fab_retry">重試</string>
     <string name="reader_fab_auto">眨眼捲動</string>
     <string name="reader_fab_auto_cancel">眨眼停止捲動</string>

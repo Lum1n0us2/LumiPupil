@@ -130,7 +130,6 @@
     <!-- READER -->
 
     <string name="reader_loading">Loading</string>
-    <string name="reader_fab_fullscreen">Fullscreen</string>>
     <string name="reader_fab_retry">Retry</string>
     <string name="reader_fab_auto">Scroll with eye blink</string>
     <string name="reader_fab_auto_cancel">Stop scroll with eye blink</string>
