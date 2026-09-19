@@ -22,12 +22,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
@@ -47,9 +45,10 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,10 +83,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -95,6 +96,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -106,6 +108,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
@@ -142,6 +145,8 @@ private const val MAX_PAGE_TURN_INTERVAL = 60
 private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 
 private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
+
+private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
 private val SpreadSpacing = 8.dp
 
@@ -187,6 +192,27 @@ fun ReaderScreen(model: ReaderViewModel) {
     val listState = rememberLazyListState()
     val reversed = !vertical && reverse
 
+    val insetsController = remember(activity, view) {
+        activity?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
+    }
+
+    // Bars swiped in over a fullscreen window are never reported to it, so the
+    // reader shows the system bars itself and the toolbar goes with them.
+    var chromeVisible by rememberSaveable { mutableStateOf(false) }
+
+    LifecycleResumeEffect(insetsController, chromeVisible) {
+        insetsController?.run {
+            if (chromeVisible) show(WindowInsetsCompat.Type.systemBars())
+            else hide(WindowInsetsCompat.Type.systemBars())
+        }
+
+        onPauseOrDispose { }
+    }
+
     fun spreadOf(page: Int) = spreads.indexOfFirst { page - 1 in it }
 
     fun turn(delta: Int) {
@@ -198,8 +224,11 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     fun onTap(x: Float) {
-        if (!model.fullscreen) model.fullscreen = true
-        else turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
+        when {
+            chromeVisible -> chromeVisible = false
+            x in CHROME_TAP_REGION -> chromeVisible = true
+            else -> turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
+        }
     }
 
     LaunchedEffect(spreads, vertical) {
@@ -218,19 +247,6 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     VolumePageTurnHandler { turn(it) }
-
-    BackHandler(model.fullscreen) { model.fullscreen = false }
-
-    LaunchedEffect(model.fullscreen) {
-        val window = activity?.window ?: return@LaunchedEffect
-
-        with(WindowCompat.getInsetsController(window, view)) {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
-            if (model.fullscreen) hide(WindowInsetsCompat.Type.systemBars())
-            else show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
 
     model.pageTurnInterval?.let { interval ->
         DisposableEffect(view) {
@@ -412,50 +428,16 @@ fun ReaderScreen(model: ReaderViewModel) {
             icon = { painterResource(R.drawable.ic_fullscreen) },
             closesMenu = true,
         ) {
-            model.fullscreen = true
+            chromeVisible = false
         },
     )
 
     val background = MaterialTheme.colorScheme.background
 
     Scaffold(
-        topBar = {
-            if (!model.fullscreen)
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = background,
-                        scrolledContainerColor = background,
-                    ),
-                    title = {
-                        Text(
-                            galleryInfo?.title ?: stringResource(R.string.reader_loading),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    actions = {
-                        IconButton(onClick = { favorites.toggle(galleryID) }) {
-                            Image(
-                                rememberAnimatedVectorPainter(
-                                    AnimatedImageVector.animatedVectorResource(R.drawable.avd_star),
-                                    atEnd = favorites.contains(galleryID),
-                                ),
-                                contentDescription = null,
-                            )
-                        }
-
-                        TextButton(onClick = { goToPageShown = true }, enabled = galleryInfo != null) {
-                            Text(
-                                if (galleryInfo == null) stringResource(R.string.page_indicator_placeholder)
-                                else "${model.currentPage}/${model.pageCount}"
-                            )
-                        }
-                    },
-                )
-        },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = !model.fullscreen && !scrolledForward,
+                visible = chromeVisible && !scrolledForward,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut(),
             ) {
@@ -478,17 +460,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                     val height = spread.maxOf { files[it].height }
                     val ratio = if (width > 0 && height > 0) width.toFloat() / height else 1f
 
-                    val size = when {
-                        settings.readerPadding -> Modifier.fillParentMaxSize()
-                        vertical -> Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(ratio)
-                        else -> Modifier
-                            .widthIn(max = maxWidth)
-                            .fillParentMaxHeight()
-                            .aspectRatio(ratio, matchHeightConstraintsFirst = true)
-                    }
-
                     ReaderSpread(
                         galleryID = galleryID,
                         cache = model.cache,
@@ -497,7 +468,16 @@ fun ReaderScreen(model: ReaderViewModel) {
                         contentScale = contentScale,
                         onTap = ::onTap,
                         onLongPress = { showPageActions(spread) },
-                        modifier = size,
+                        modifier = when {
+                            settings.readerPadding -> Modifier.fillParentMaxSize()
+                            vertical -> Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(ratio)
+                            else -> Modifier
+                                .widthIn(max = maxWidth)
+                                .fillParentMaxHeight()
+                                .aspectRatio(ratio, matchHeightConstraintsFirst = true)
+                        },
                     )
                 }
             }
@@ -506,85 +486,117 @@ fun ReaderScreen(model: ReaderViewModel) {
                 if (settings.readerSnap) rememberPageFlingBehavior(listState)
                 else ScrollableDefaults.flingBehavior()
 
-            val spacing = if (model.fullscreen) 0.dp else SpreadSpacing
-
-            if (vertical) {
+            if (vertical)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollDirectionConnection),
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding(),
-                    ),
                     reverseLayout = reverse,
-                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    verticalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,
                     content = content,
                 )
-
-                FastScroller(
-                    listState,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .fillMaxHeight()
-                        .padding(padding),
-                    reversed = reverse,
-                    snapToItems = settings.readerSnap,
-                )
-            } else {
+            else
                 LazyRow(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding(),
-                        )
                         .nestedScroll(scrollDirectionConnection),
                     reverseLayout = reverse,
-                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    horizontalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,
                     content = content,
                 )
 
-                FastScroller(
-                    listState,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
+            Column(Modifier.fillMaxSize()) {
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    enter = slideInVertically { -it } + fadeIn(),
+                    exit = slideOutVertically { -it } + fadeOut(),
+                ) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = background,
+                            scrolledContainerColor = background,
+                        ),
+                        title = {
+                            Text(
+                                galleryInfo?.title ?: stringResource(R.string.reader_loading),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        actions = {
+                            IconButton(onClick = { favorites.toggle(galleryID) }) {
+                                Image(
+                                    rememberAnimatedVectorPainter(
+                                        AnimatedImageVector.animatedVectorResource(R.drawable.avd_star),
+                                        atEnd = favorites.contains(galleryID),
+                                    ),
+                                    contentDescription = null,
+                                )
+                            }
+
+                            TextButton(onClick = { goToPageShown = true }, enabled = galleryInfo != null) {
+                                Text(
+                                    if (galleryInfo == null) stringResource(R.string.page_indicator_placeholder)
+                                    else "${model.currentPage}/${model.pageCount}"
+                                )
+                            }
+                        },
+                    )
+                }
+
+                Box(
+                    Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(bottom = padding.calculateBottomPadding()),
-                    orientation = Orientation.Horizontal,
-                    reversed = reverse,
-                    snapToItems = settings.readerSnap,
-                )
-            }
+                        .clipToBounds()
+                ) {
+                    if (vertical)
+                        FastScroller(
+                            listState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(
+                                    bottom = padding.calculateBottomPadding(),
+                                    end = padding.calculateEndPadding(LocalLayoutDirection.current),
+                                ),
+                            reversed = reverse,
+                            snapToItems = settings.readerSnap,
+                        )
+                    else
+                        FastScroller(
+                            listState,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(bottom = padding.calculateBottomPadding()),
+                            orientation = Orientation.Horizontal,
+                            reversed = reverse,
+                            snapToItems = settings.readerSnap,
+                        )
 
-            downloadProgress(downloadState, model.pageCount)?.let { progress ->
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .padding(top = padding.calculateTopPadding())
-                        .fillMaxWidth(),
-                )
-            }
+                    downloadProgress(downloadState, model.pageCount)?.let { progress ->
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
-            AnimatedVisibility(
-                visible = model.cameraEnabled,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = padding.calculateTopPadding() + 8.dp),
-                enter = slideInVertically(tween()) { -it * 2 } + fadeIn(),
-                exit = slideOutVertically(tween()) { -it * 2 } + fadeOut(),
-            ) {
-                EyeBlinkCard(eyeBlink)
-            }
+                    EyeBlinkCard(
+                        state = eyeBlink,
+                        visible = model.cameraEnabled,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp),
+                    )
 
-            ReaderOptionsSheet(
-                handleVisible = !model.fullscreen && !scrolledForward,
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-            )
+                    ReaderOptionsSheet(handleVisible = chromeVisible && !scrolledForward)
+                }
+            }
         }
     }
 

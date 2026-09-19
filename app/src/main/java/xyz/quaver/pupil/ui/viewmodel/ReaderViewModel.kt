@@ -64,8 +64,6 @@ class ReaderViewModel(
 
     private var furthestPage = 0
 
-    var fullscreen by mutableStateOf(false)
-
     var cameraEnabled by mutableStateOf(false)
 
     /** Seconds per page, while the pages turn on a timer. */
