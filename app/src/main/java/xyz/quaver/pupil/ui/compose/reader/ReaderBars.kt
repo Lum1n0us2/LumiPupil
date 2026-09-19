@@ -95,7 +95,7 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
 /**
  * The current page on a slider across the gallery, laid out right to left when
  * the pages are, so it moves the way they do. The page turns when the slider is
- * let go.
+ * let go. The reader options open from the end of the bar.
  */
 @Composable
 fun ReaderBottomBar(
@@ -108,35 +108,42 @@ fun ReaderBottomBar(
     val shownPage = dragged?.roundToInt() ?: currentPage
 
     ReaderBar {
-        CompositionLocalProvider(LocalLayoutDirection provides if (reversed) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .heightIn(min = 64.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PageLabel(if (pageCount > 0) shownPage.toString() else "")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .heightIn(min = 64.dp)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (reversed) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PageLabel(if (pageCount > 0) shownPage.toString() else "")
 
-                if (pageCount > 1)
-                    Slider(
-                        value = dragged ?: currentPage.toFloat(),
-                        onValueChange = { dragged = it },
-                        onValueChangeFinished = {
-                            dragged?.let { onPageSelected(it.roundToInt()) }
-                            dragged = null
-                        },
-                        valueRange = 1f..pageCount.toFloat(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
-                    )
-                else
-                    Spacer(Modifier.weight(1f))
+                    if (pageCount > 1)
+                        Slider(
+                            value = dragged ?: currentPage.toFloat(),
+                            onValueChange = { dragged = it },
+                            onValueChangeFinished = {
+                                dragged?.let { onPageSelected(it.roundToInt()) }
+                                dragged = null
+                            },
+                            valueRange = 1f..pageCount.toFloat(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp),
+                        )
+                    else
+                        Spacer(Modifier.weight(1f))
 
-                PageLabel(if (pageCount > 0) pageCount.toString() else "")
+                    PageLabel(if (pageCount > 0) pageCount.toString() else "")
+                }
             }
+
+            ReaderOptionsButton()
         }
     }
 }

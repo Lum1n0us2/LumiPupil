@@ -75,7 +75,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -536,7 +535,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clipToBounds()
                 ) {
                     EyeBlinkCard(
                         state = eyeBlink,
@@ -545,8 +543,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                             .align(Alignment.TopCenter)
                             .padding(top = 8.dp),
                     )
-
-                    ReaderOptionsSheet(handleVisible = chromeVisible && !scrolledForward)
                 }
             }
         }
