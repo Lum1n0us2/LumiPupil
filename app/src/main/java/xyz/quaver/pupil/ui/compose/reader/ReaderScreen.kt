@@ -370,6 +370,9 @@ fun ReaderScreen(model: ReaderViewModel) {
                 if (saved && downloadState !is DownloadState.Complete) downloadingPainter()
                 else painterResource(R.drawable.ic_download)
             },
+            progress = (downloadState as? DownloadState.Downloading)
+                ?.takeIf { saved && it.total > 0 }
+                ?.let { it.completed.toFloat() / it.total },
         ) {
             if (saved) DownloadService.unsave(context, galleryID)
             else save()
