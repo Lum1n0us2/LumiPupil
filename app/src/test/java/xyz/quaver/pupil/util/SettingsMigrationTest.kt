@@ -51,6 +51,7 @@ class SettingsMigrationTest {
                 "beta" to true,
                 "tap_sides" to false,
                 "multipage" to true,
+                "rtl" to true,
                 "multipage_fit" to "fill",
                 "multipage_order" to "rtl",
                 "download_folder_name" to "-title-",
@@ -61,7 +62,8 @@ class SettingsMigrationTest {
 
         assertEquals(true, settings.beta)
         assertEquals(false, settings.tapSides)
-        assertEquals(true, settings.multipage)
+        assertEquals(ReaderLayout.AUTO, settings.readerLayout)
+        assertEquals(true, settings.readerReverse)
         assertEquals(MultipageFit.FILL, settings.multipageFit)
         assertEquals(MultipageOrder.RTL, settings.multipageOrder)
         assertEquals("-title-", settings.downloadFolderName)
@@ -111,6 +113,26 @@ class SettingsMigrationTest {
         val written = ByteArrayOutputStream().also { SettingsSerializer.writeTo(settings, it) }
 
         assertEquals(settings, SettingsSerializer.readFrom(ByteArrayInputStream(written.toByteArray())))
+    }
+
+    @Test
+    fun `stored multipage and rtl become reader options`() = runTest {
+        val read = SettingsSerializer.readFrom(
+            ByteArrayInputStream("""{"multipage":true,"rtl":true,"beta":true}""".encodeToByteArray())
+        )
+
+        assertEquals(Settings(beta = true, readerLayout = ReaderLayout.AUTO, readerReverse = true), read)
+    }
+
+    @Test
+    fun `reader options already stored win over the old keys`() = runTest {
+        val read = SettingsSerializer.readFrom(
+            ByteArrayInputStream(
+                """{"multipage":true,"rtl":true,"readerLayout":"double","readerReverse":false}""".encodeToByteArray()
+            )
+        )
+
+        assertEquals(Settings(readerLayout = ReaderLayout.DOUBLE, readerReverse = false), read)
     }
 
     @Test

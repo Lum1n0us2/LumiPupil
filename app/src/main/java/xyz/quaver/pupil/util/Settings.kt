@@ -39,6 +39,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Proxy
@@ -56,6 +62,20 @@ enum class MultipageOrder {
     @SerialName("rtl") RTL,
 }
 
+@Serializable
+enum class ReaderLayout {
+    @SerialName("single") SINGLE,
+    @SerialName("double") DOUBLE,
+    /** Two pages where there is room for them: landscape, or a wide portrait screen when allowed. */
+    @SerialName("auto") AUTO,
+}
+
+@Serializable
+enum class ReaderOrientation {
+    @SerialName("vertical") VERTICAL,
+    @SerialName("horizontal") HORIZONTAL,
+}
+
 const val DEFAULT_DOWNLOAD_FOLDER_NAME = "[-id-] -title-"
 
 @Serializable
@@ -66,13 +86,16 @@ data class Settings(
     val simplifiedSearch: Boolean = false,
 
     val tapSides: Boolean = true,
-    val multipage: Boolean = false,
+    val readerLayout: ReaderLayout = ReaderLayout.SINGLE,
+    val readerOrientation: ReaderOrientation = ReaderOrientation.VERTICAL,
+    val readerReverse: Boolean = false,
+    val readerSnap: Boolean = false,
+    val readerPadding: Boolean = false,
     val multipagePortrait: Boolean = false,
     val multipageFit: MultipageFit = MultipageFit.SCREEN,
     val multipageOrder: MultipageOrder = MultipageOrder.AUTO,
     val multipageCover: Boolean = true,
     val volumePageTurn: Boolean = true,
-    val rtl: Boolean = false,
 
     val downloadFolder: String = "",
     val downloadFolderName: String = DEFAULT_DOWNLOAD_FOLDER_NAME,
@@ -127,11 +150,35 @@ internal object SettingsSerializer : Serializer<Settings> {
     override val defaultValue = Settings()
 
     override suspend fun readFrom(input: InputStream): Settings =
-        runCatching { json.decodeFromString(Settings.serializer(), input.readBytes().decodeToString()) }
-            .getOrElse { throw CorruptionException("Unreadable settings", it) }
+        runCatching {
+            val stored = json.parseToJsonElement(input.readBytes().decodeToString()).jsonObject
+
+            json.decodeFromJsonElement(Settings.serializer(), withReaderOptions(stored))
+        }.getOrElse { throw CorruptionException("Unreadable settings", it) }
 
     override suspend fun writeTo(t: Settings, output: OutputStream) =
         output.write(json.encodeToString(Settings.serializer(), t).encodeToByteArray())
+}
+
+/**
+ * Settings written before the reader options sheet kept two pages as `multipage`
+ * and the page order as `rtl`.
+ */
+private fun withReaderOptions(stored: JsonObject): JsonObject {
+    val multipage = stored["multipage"]?.jsonPrimitive?.booleanOrNull
+    val rtl = stored["rtl"]?.jsonPrimitive?.booleanOrNull
+
+    if (multipage == null && rtl == null) return stored
+
+    return buildJsonObject {
+        stored.forEach { (key, value) -> put(key, value) }
+
+        if (multipage == true && "readerLayout" !in stored)
+            put("readerLayout", json.encodeToJsonElement(ReaderLayout.serializer(), ReaderLayout.AUTO))
+
+        if (rtl != null && "readerReverse" !in stored)
+            put("readerReverse", JsonPrimitive(rtl))
+    }
 }
 
 internal val LEGACY_SETTINGS_KEYS = setOf(
@@ -175,7 +222,7 @@ internal fun settingsFromLegacy(legacy: Map<String, Any?>): Settings {
         perPage = int("per_page")?.coerceAtLeast(1) ?: defaults.perPage,
         simplifiedSearch = boolean("simplified_search", defaults.simplifiedSearch),
         tapSides = boolean("tap_sides", defaults.tapSides),
-        multipage = boolean("multipage", defaults.multipage),
+        readerLayout = if (boolean("multipage", false)) ReaderLayout.AUTO else defaults.readerLayout,
         multipagePortrait = boolean("multipage_portrait", defaults.multipagePortrait),
         multipageFit = when (string("multipage_fit")) {
             "fill" -> MultipageFit.FILL
@@ -188,7 +235,7 @@ internal fun settingsFromLegacy(legacy: Map<String, Any?>): Settings {
         },
         multipageCover = boolean("multipage_cover", defaults.multipageCover),
         volumePageTurn = boolean("volume_page_turn", defaults.volumePageTurn),
-        rtl = boolean("rtl", defaults.rtl),
+        readerReverse = boolean("rtl", defaults.readerReverse),
         downloadFolder = string("download_folder") ?: defaults.downloadFolder,
         downloadFolderName = string("download_folder_name") ?: defaults.downloadFolderName,
         downloadArchive = boolean("download_archive", defaults.downloadArchive),

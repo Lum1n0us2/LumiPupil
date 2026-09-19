@@ -41,11 +41,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -55,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListScope
@@ -126,6 +129,8 @@ import xyz.quaver.pupil.util.MultipageFit
 import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.PageImage
 import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.ReaderLayout
+import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
@@ -157,16 +162,21 @@ fun ReaderScreen(model: ReaderViewModel) {
     val galleryID = model.galleryID
     val galleryInfo = model.galleryInfo
 
-    val multipage = settings.multipage && when {
-        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> true
-        settings.multipagePortrait -> configuration.screenWidthDp >= MULTIPAGE_PORTRAIT_MIN_WIDTH_DP
-        else -> false
+    val multipage = when (settings.readerLayout) {
+        ReaderLayout.SINGLE -> false
+        ReaderLayout.DOUBLE -> true
+        ReaderLayout.AUTO ->
+            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+                settings.multipagePortrait && configuration.screenWidthDp >= MULTIPAGE_PORTRAIT_MIN_WIDTH_DP
     }
 
-    val rtl = if (!multipage) settings.rtl else when (settings.multipageOrder) {
+    val vertical = settings.readerOrientation == ReaderOrientation.VERTICAL
+    val reverse = settings.readerReverse
+
+    val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
         MultipageOrder.RTL -> true
-        MultipageOrder.AUTO -> settings.rtl
+        MultipageOrder.AUTO -> reverse
     }
 
     val contentScale =
@@ -178,7 +188,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val listState = rememberLazyListState()
-    val reversed = model.paged && rtl
+    val reversed = !vertical && reverse
 
     fun spreadOf(page: Int) = spreads.indexOfFirst { page - 1 in it }
 
@@ -191,14 +201,11 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     fun onTap(x: Float) {
-        if (!model.paged) {
-            model.paged = true
-            model.fullscreen = true
-        } else
-            turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
+        if (!model.fullscreen) model.fullscreen = true
+        else turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
     }
 
-    LaunchedEffect(spreads, model.paged) {
+    LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
 
         val spread = spreadOf(model.pageToShow())
@@ -215,10 +222,7 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     VolumePageTurnHandler { turn(it) }
 
-    BackHandler(model.fullscreen || model.paged) {
-        model.fullscreen = false
-        model.paged = false
-    }
+    BackHandler(model.fullscreen) { model.fullscreen = false }
 
     LaunchedEffect(model.fullscreen) {
         val window = activity?.window ?: return@LaunchedEffect
@@ -356,13 +360,16 @@ fun ReaderScreen(model: ReaderViewModel) {
     var timerDialogShown by remember { mutableStateOf(false) }
 
     var fabExpanded by remember { mutableStateOf(false) }
-    var fabScrolledAway by remember { mutableStateOf(false) }
+    var scrolledForward by remember { mutableStateOf(false) }
 
-    val fabScrollConnection = remember {
+    val scrollDirectionConnection = remember(vertical, reverse) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < 0f) fabScrolledAway = true
-                else if (available.y > 0f) fabScrolledAway = false
+                val delta = if (vertical) available.y else available.x
+                val forward = if (reverse) delta else -delta
+
+                if (forward > 0f) scrolledForward = true
+                else if (forward < 0f) scrolledForward = false
 
                 return Offset.Zero
             }
@@ -455,7 +462,7 @@ fun ReaderScreen(model: ReaderViewModel) {
         },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = !model.fullscreen && !fabScrolledAway,
+                visible = !model.fullscreen && !scrolledForward,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut(),
             ) {
@@ -469,39 +476,84 @@ fun ReaderScreen(model: ReaderViewModel) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.systemBars,
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val content: LazyListScope.() -> Unit = {
                 items(spreads, key = { it.first() }) { spread ->
                     val files = galleryInfo!!.files
                     val width = spread.sumOf { files[it].width }
                     val height = spread.maxOf { files[it].height }
+                    val ratio = if (width > 0 && height > 0) width.toFloat() / height else 1f
+
+                    val size = when {
+                        settings.readerPadding -> Modifier.fillParentMaxSize()
+                        vertical -> Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(ratio)
+                        else -> Modifier
+                            .widthIn(max = maxWidth)
+                            .fillParentMaxHeight()
+                            .aspectRatio(ratio, matchHeightConstraintsFirst = true)
+                    }
 
                     ReaderSpread(
                         galleryID = galleryID,
                         cache = model.cache,
-                        pages = if (rtl) spread.asReversed() else spread,
+                        pages = if (spreadRtl) spread.asReversed() else spread,
                         label = spread.joinToString("-") { (it + 1).toString() },
                         contentScale = contentScale,
                         onTap = ::onTap,
                         onLongPress = { showPageActions(spread) },
                         modifier =
-                            if (model.fullscreen || model.paged)
-                                Modifier.fillParentMaxSize()
-                            else
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(if (width > 0 && height > 0) width.toFloat() / height else 1f)
-                                    .border(1.dp, SpreadBorderColor),
+                            if (model.fullscreen) size
+                            else size.border(1.dp, SpreadBorderColor),
                     )
                 }
             }
 
-            if (model.paged) {
+            val flingBehavior =
+                if (settings.readerSnap) rememberPageFlingBehavior(listState)
+                else ScrollableDefaults.flingBehavior()
+
+            val spacing = if (model.fullscreen) 0.dp else SpreadSpacing
+
+            if (vertical) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollDirectionConnection),
+                    contentPadding = PaddingValues(
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding(),
+                    ),
+                    reverseLayout = reverse,
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    flingBehavior = flingBehavior,
+                    content = content,
+                )
+
+                FastScroller(
+                    listState,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .fillMaxHeight()
+                        .padding(padding),
+                    reversed = reverse,
+                    snapToItems = settings.readerSnap,
+                )
+            } else {
                 LazyRow(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    reverseLayout = rtl,
-                    flingBehavior = rememberPageFlingBehavior(listState),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = padding.calculateTopPadding(),
+                            bottom = padding.calculateBottomPadding(),
+                        )
+                        .nestedScroll(scrollDirectionConnection),
+                    reverseLayout = reverse,
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    flingBehavior = flingBehavior,
                     content = content,
                 )
 
@@ -512,31 +564,8 @@ fun ReaderScreen(model: ReaderViewModel) {
                         .fillMaxWidth()
                         .padding(bottom = padding.calculateBottomPadding()),
                     orientation = Orientation.Horizontal,
-                    reversed = rtl,
-                    snapToItems = true,
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(fabScrollConnection),
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding(),
-                    ),
-                    verticalArrangement =
-                        if (model.fullscreen) Arrangement.Top
-                        else Arrangement.spacedBy(SpreadSpacing),
-                    content = content,
-                )
-
-                FastScroller(
-                    listState,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .fillMaxHeight()
-                        .padding(padding),
+                    reversed = reverse,
+                    snapToItems = settings.readerSnap,
                 )
             }
 
@@ -559,6 +588,11 @@ fun ReaderScreen(model: ReaderViewModel) {
             ) {
                 EyeBlinkCard(eyeBlink)
             }
+
+            ReaderOptionsSheet(
+                handleVisible = !model.fullscreen && !scrolledForward,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+            )
         }
     }
 

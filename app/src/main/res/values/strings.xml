@@ -144,6 +144,17 @@
     <string name="reader_image_saved">Image saved</string>
     <string name="reader_image_save_failed">Could not save the image</string>
     <string name="reader_image_share_failed">Could not share the image</string>
+    <string name="reader_options">Reader options</string>
+    <string name="reader_option_layout">Layout</string>
+    <string name="reader_option_layout_single">Single page</string>
+    <string name="reader_option_layout_double">Two pages</string>
+    <string name="reader_option_layout_auto">Automatic</string>
+    <string name="reader_option_orientation">Orientation</string>
+    <string name="reader_option_horizontal">Horizontal</string>
+    <string name="reader_option_vertical">Vertical</string>
+    <string name="reader_option_reverse">Reverse</string>
+    <string name="reader_option_snap">Snap to pages</string>
+    <string name="reader_option_padding">Fit each page to the screen</string>
     <string name="reader_fab_download">Background download</string>
     <string name="reader_fab_download_cancel">Cancel background download</string>
     <string name="reader_notification_text">Downloading&#8230;</string>
@@ -178,8 +189,6 @@
     <string name="settings_reader_title">Reader Settings</string>
     <string name="settings_tap_sides_title">Tap sides to turn pages</string>
     <string name="settings_tap_sides_summary">A tap on the side the reading starts from goes back; otherwise every tap goes forward</string>
-    <string name="settings_multipage_title">Multipage view</string>
-    <string name="settings_multipage_summary">Show two pages at once</string>
     <string name="settings_multipage_portrait_title">Allow in portrait</string>
     <string name="settings_multipage_portrait_summary">Only on a screen wide enough for two pages, such as an unfolded foldable</string>
     <string name="settings_multipage_fit">Page scaling</string>
@@ -245,7 +254,6 @@
     <string name="settings_miscellaneous_title">Miscellaneous</string>
     <string name="settings_tag_translation">Tag Language</string>
     <string name="settings_tag_translation_message">Participate in translation on Github</string>
-    <string name="settings_rtl">Turn pages Right-to-Left</string>
     <string name="settings_security_mode_title">Enable security mode</string>
     <string name="settings_security_mode_summary">Enable security mode to make the screen invisible on recent app window</string>
     <string name="settings_dark_mode_title">Dark mode</string>
