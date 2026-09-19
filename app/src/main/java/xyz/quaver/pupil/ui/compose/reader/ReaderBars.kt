@@ -71,8 +71,8 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets)
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
