@@ -59,6 +59,7 @@ import xyz.quaver.pupil.services.WatchlistWorker
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import java.io.File
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -73,6 +74,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
 
 val histories = SetStore(
     fileName = "histories.json",
@@ -121,6 +123,8 @@ private const val BROWSER_USER_AGENT =
 /** okhttp's own default, restored whenever the preference is cleared. */
 private const val DEFAULT_MAX_REQUESTS = 64
 
+private const val HTTP_CACHE_SIZE = 50L * 1024 * 1024
+
 /**
  * Backs both [client] and Fresco's image pipeline, so the two share a connection
  * pool, a proxy and a request cap. Private on purpose: the clients make the
@@ -130,6 +134,8 @@ private const val DEFAULT_MAX_REQUESTS = 64
 private lateinit var okHttp: OkHttpClient
 
 lateinit var client: HttpClient
+
+lateinit var cachedClient: HttpClient
 
 /**
  * okhttp bakes the proxy into the client, but the proxy preference changes at
@@ -327,6 +333,12 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         setProxy(settings.value.proxy)
         setMaxConcurrentRequests(settings.value.maxConcurrentDownload)
         client = buildClient(okHttp)
+        cachedClient = buildClient(
+            okHttp.newBuilder()
+                .cache(okhttp3.Cache(File(cacheDir, "http"), HTTP_CACHE_SIZE))
+                .build()
+        )
+        thread { File(cacheDir, "hitomi-http").deleteRecursively() }
 
         try {
             settings.value.downloadFolder.also {
