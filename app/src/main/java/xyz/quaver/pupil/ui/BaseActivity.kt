@@ -24,9 +24,9 @@ import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.CallSuper
 import androidx.appcompat.app.AppCompatActivity
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.AppLock
 import xyz.quaver.pupil.util.LockManager
-import xyz.quaver.pupil.util.Preferences
 
 open class BaseActivity : AppCompatActivity() {
 
@@ -41,7 +41,7 @@ open class BaseActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
 
-        if (Preferences["security_mode"])
+        if (settings.value.securityMode)
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE)

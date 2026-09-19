@@ -127,6 +127,7 @@
     <!-- SETTINGS -->
 
     <string name="settings_title">Pengaturan</string>
+    <string name="settings_back">Kembali</string>
 
     <string name="settings_app_version_title">Versi aplikasi (Tap untuk memeriksa pembaruan)</string>
     <string name="settings_app_version_description">v%s</string>
@@ -248,13 +249,11 @@
     <string name="settings_mirror_title">Mirror</string>
 
     <!-- PROXY DIALOG -->
-    <string name="proxy_dialog_type">Jenis</string>
     <string name="proxy_dialog_addr_hint">Alamat</string>
     <string name="proxy_dialog_port_hint">Port</string>
     <string name="proxy_dialog_username_hint">Nama Pengguna</string>
     <string name="proxy_dialog_password_hint">Kata Sandi</string>
     <string name="proxy_dialog_error">Nilai salah</string>
-    <string name="proxy_dialog_server">Server</string>
 
     <!-- IMPORT OLD GALLERIES -->
     <string name="import_old_galleries_folder_not_readable">Folder ini tidak bisa dibaca</string>

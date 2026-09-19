@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.Pupil
 import java.util.Locale
+import xyz.quaver.pupil.settings
 
 private const val TRANSLATIONS_DIR = "tags"
 
@@ -39,7 +40,7 @@ var translations: Map<String, String> by mutableStateOf(run {
 fun updateTranslations() = CoroutineScope(Dispatchers.IO).launch {
     translations = kotlin.runCatching {
         loadTranslations(
-            Preferences["tag_translation", ""]
+            settings.value.tagTranslation
                 .ifEmpty { Locale.getDefault().toLanguageTag().substringBefore('-') }
         )
     }.getOrElse { emptyMap() }

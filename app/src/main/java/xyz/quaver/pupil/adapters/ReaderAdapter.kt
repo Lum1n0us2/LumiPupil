@@ -49,8 +49,10 @@ import xyz.quaver.io.util.*
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.databinding.ReaderItemBinding
 import xyz.quaver.pupil.hitomi.GalleryInfo
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.ReaderActivity
-import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.MultipageFit
+import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
@@ -88,17 +90,17 @@ class ReaderAdapter(
 
     var onItemClickListener : (() -> (Unit))? = null
 
-    val isRtl = when (Preferences["multipage_order", "auto"]) {
-        "ltr" -> false
-        "rtl" -> true
-        else -> Preferences["rtl", false]
+    val isRtl = when (settings.value.multipageOrder) {
+        MultipageOrder.LTR -> false
+        MultipageOrder.RTL -> true
+        MultipageOrder.AUTO -> settings.value.rtl
     }
 
-    private val isCoverAlone = Preferences["multipage_cover", true]
+    private val isCoverAlone = settings.value.multipageCover
 
-    private val fitMode = when (Preferences["multipage_fit", "screen"]) {
-        "fill" -> FitMode.FILL
-        else -> FitMode.SCREEN
+    private val fitMode = when (settings.value.multipageFit) {
+        MultipageFit.FILL -> FitMode.FILL
+        MultipageFit.SCREEN -> FitMode.SCREEN
     }
 
     //Pages shown at once

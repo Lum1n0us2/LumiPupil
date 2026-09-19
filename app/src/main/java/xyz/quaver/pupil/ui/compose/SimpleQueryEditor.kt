@@ -64,8 +64,6 @@ import xyz.quaver.pupil.hitomi.parseQueryText
 import xyz.quaver.pupil.hitomi.termAt
 import xyz.quaver.pupil.hitomi.toQueryText
 
-const val SIMPLIFIED_SEARCH_KEY = "simplified_search"
-
 @Stable
 class SimpleQueryController(query: SearchQuery?) : SearchEditorController {
 

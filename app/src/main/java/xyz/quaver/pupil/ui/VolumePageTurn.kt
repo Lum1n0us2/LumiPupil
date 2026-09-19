@@ -30,6 +30,7 @@ import android.widget.TextView
 import androidx.core.view.updatePaddingRelative
 import com.google.android.material.snackbar.Snackbar
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Preferences
 import kotlin.math.roundToInt
 
@@ -38,7 +39,7 @@ const val VOLUME_PAGE_TURN = "volume_page_turn"
 private const val VOLUME_PAGE_TURN_NOTICE = "volume_page_turn_notice"
 
 val volumePageTurnEnabled: Boolean
-    get() = Preferences[VOLUME_PAGE_TURN, true]
+    get() = settings.value.volumePageTurn
 
 /**
  * Says what the volume keys just did, the first time they do it — in the reader

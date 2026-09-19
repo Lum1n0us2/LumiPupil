@@ -61,6 +61,7 @@ import org.junit.runner.RunWith
 import xyz.quaver.pupil.BuildConfig
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.receiver.UpdateBroadcastReceiver
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.MainComposeActivity
 import java.io.File
 import java.net.HttpURLConnection
@@ -104,7 +105,7 @@ class UpdateEndToEndTest {
                 Manifest.permission.POST_NOTIFICATIONS
             )
 
-        beta = Preferences["beta"]
+        beta = settings.value.beta
         ignoreUpdateUntil = Preferences["ignore_update_until"]
 
         server = MockWebServer().apply {
@@ -129,7 +130,7 @@ class UpdateEndToEndTest {
 
     @After
     fun tearDown() {
-        Preferences["beta"] = beta
+        settings.update { it.copy(beta = beta) }
         Preferences["ignore_update_until"] = ignoreUpdateUntil
 
         val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
@@ -181,14 +182,14 @@ class UpdateEndToEndTest {
             release("99.99.98", prerelease = false)
         )
 
-        Preferences["beta"] = false
+        settings.update { it.copy(beta = false) }
         assertEquals(
             "a stable user was offered a prerelease",
             "99.99.98",
             checkUpdate(releasesUrl)?.get("tag_name")?.jsonPrimitive?.contentOrNull
         )
 
-        Preferences["beta"] = true
+        settings.update { it.copy(beta = true) }
         assertEquals(
             "a beta user was not offered the prerelease",
             "99.99.99",

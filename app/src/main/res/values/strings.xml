@@ -156,6 +156,7 @@
     <!-- SETTINGS -->
 
     <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
 
     <string name="settings_app_version_title">App version(Click to check update)</string>
     <string name="settings_app_version_description">v%s</string>
@@ -296,13 +297,11 @@
     <string name="settings_mirror_title">Mirrors</string>
 
     <!-- PROXY DIALOG -->
-    <string name="proxy_dialog_type">type</string>
     <string name="proxy_dialog_addr_hint">address</string>
     <string name="proxy_dialog_port_hint">port</string>
     <string name="proxy_dialog_username_hint">username</string>
     <string name="proxy_dialog_password_hint">password</string>
     <string name="proxy_dialog_error">Wrong value</string>
-    <string name="proxy_dialog_server">server</string>
 
     <!-- IMPORT OLD GALLERIES -->
     <string name="import_old_galleries_folder_not_readable">This folder is not readable</string>

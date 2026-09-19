@@ -30,6 +30,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
+import xyz.quaver.pupil.settings
 
 fun hash(password: String): String {
     val bytes = password.toByteArray()
@@ -81,13 +82,10 @@ data class Lock(val type: Type, val hash: String, val salt: String) {
  */
 object AppLock {
 
-    private const val DEFAULT_TIMEOUT_MINUTES = 5L
-
     // Read per dispatch rather than held, so a change in the settings applies to
     // the next time the app is left instead of the next time it is started.
     private val timeout: Long
-        get() = (Preferences.get<String>("lock_timeout").toLongOrNull()
-            ?: DEFAULT_TIMEOUT_MINUTES) * 60 * 1000
+        get() = settings.value.lockTimeoutMinutes * 60 * 1000L
 
     private var leftAt: Long? = null
 

@@ -125,6 +125,7 @@
     <!-- SETTINGS -->
 
     <string name="settings_title">设置</string>
+    <string name="settings_back">返回</string>
 
     <string name="settings_app_version_title">应用版本（点击检查更新）</string>
     <string name="settings_app_version_description">v%s</string>
@@ -262,13 +263,11 @@
     <string name="settings_mirror_title">镜像站</string>
 
     <!-- PROXY DIALOG -->
-    <string name="proxy_dialog_type">类型</string>
     <string name="proxy_dialog_addr_hint">地址</string>
     <string name="proxy_dialog_port_hint">端口</string>
     <string name="proxy_dialog_username_hint">用户名</string>
     <string name="proxy_dialog_password_hint">密码</string>
     <string name="proxy_dialog_error">值有误</string>
-    <string name="proxy_dialog_server">服务器</string>
 
     <!-- IMPORT OLD GALLERIES -->
     <string name="import_old_galleries_folder_not_readable">此文件夹不可读取</string>

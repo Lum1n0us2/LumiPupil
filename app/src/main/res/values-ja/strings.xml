@@ -115,6 +115,7 @@
     <string name="downloader_running">ダウンローダー起動中</string>
 
     <string name="settings_title">設定</string>
+    <string name="settings_back">戻る</string>
 
     <string name="settings_app_version_title">バージョン(クリックで更新確認)</string>
     <string name="settings_app_version_description">v%s</string>
@@ -232,13 +233,11 @@
     <string name="default_query_dialog_language_selector_none">非選択</string>
     <string name="settings_mirror_title">ミラーサーバー</string>
 
-    <string name="proxy_dialog_type">プロクシの種類</string>
     <string name="proxy_dialog_addr_hint">サーバーアドレス</string>
     <string name="proxy_dialog_port_hint">ポート番号</string>
     <string name="proxy_dialog_username_hint">ID</string>
     <string name="proxy_dialog_password_hint">パスワード</string>
     <string name="proxy_dialog_error">エラー</string>
-    <string name="proxy_dialog_server">サーバー</string>
 
     <string name="import_old_galleries_folder_not_readable">フォルダを読めません</string>
     <string name="import_old_galleries_notification">旧ギャラリーインポート中…</string>

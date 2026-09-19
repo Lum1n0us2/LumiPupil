@@ -36,12 +36,12 @@ import com.andrognito.patternlockview.PatternLockView
 import com.google.android.material.snackbar.Snackbar
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.databinding.LockActivityBinding
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.fragment.PINLockFragment
 import xyz.quaver.pupil.ui.fragment.PatternLockFragment
 import xyz.quaver.pupil.util.AppLock
 import xyz.quaver.pupil.util.Lock
 import xyz.quaver.pupil.util.LockManager
-import xyz.quaver.pupil.util.Preferences
 
 class LockActivity : AppCompatActivity() {
 
@@ -243,7 +243,7 @@ class LockActivity : AppCompatActivity() {
                 }
 
                 if (
-                    Preferences["lock_fingerprint"]
+                    settings.value.lockFingerprint
                     && BiometricManager.from(this).canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
                 ) {
                     binding.fingerprintBtn.apply {
