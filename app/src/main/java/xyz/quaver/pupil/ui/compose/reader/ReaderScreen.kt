@@ -39,7 +39,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -146,7 +145,6 @@ private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
 
 private val SpreadSpacing = 8.dp
-private val SpreadBorderColor = Color(0xFF555555)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationGraphicsApi::class)
 @Composable
@@ -503,9 +501,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         contentScale = contentScale,
                         onTap = ::onTap,
                         onLongPress = { showPageActions(spread) },
-                        modifier =
-                            if (model.fullscreen) size
-                            else size.border(1.dp, SpreadBorderColor),
+                        modifier = size,
                     )
                 }
             }
