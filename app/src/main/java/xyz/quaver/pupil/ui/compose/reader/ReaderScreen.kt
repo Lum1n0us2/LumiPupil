@@ -28,8 +28,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -75,10 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -366,28 +360,11 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     var timerDialogShown by remember { mutableStateOf(false) }
 
-    var fabExpanded by remember { mutableStateOf(false) }
-    var scrolledForward by remember { mutableStateOf(false) }
-
-    val scrollDirectionConnection = remember(vertical, reverse) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = if (vertical) available.y else available.x
-                val forward = if (reverse) delta else -delta
-
-                if (forward > 0f) scrolledForward = true
-                else if (forward < 0f) scrolledForward = false
-
-                return Offset.Zero
-            }
-        }
-    }
-
     val saved = DownloadManager.getInstance(context).isSaved(galleryID)
     val save = rememberSaveAction(galleryID, priority = true)
 
-    val fabActions = listOf(
-        ReaderFabAction(
+    val actions = listOf(
+        ReaderAction(
             label = stringResource(if (saved) R.string.reader_fab_download_cancel else R.string.reader_fab_download),
             icon = {
                 if (saved && downloadState !is DownloadState.Complete) downloadingPainter()
@@ -397,22 +374,15 @@ fun ReaderScreen(model: ReaderViewModel) {
             if (saved) DownloadService.unsave(context, galleryID)
             else save()
         },
-        ReaderFabAction(
-            label = stringResource(R.string.reader_fab_retry),
-            icon = { painterResource(R.drawable.refresh) },
-        ) {
-            DownloadService.download(context, galleryID)
-        },
-        ReaderFabAction(
+        ReaderAction(
             label = stringResource(if (model.cameraEnabled) R.string.reader_fab_auto_cancel else R.string.reader_fab_auto),
             icon = { painterResource(if (model.cameraEnabled) R.drawable.eye_off_white else R.drawable.eye_white) },
         ) {
             toggleCamera()
         },
-        ReaderFabAction(
+        ReaderAction(
             label = stringResource(if (model.pageTurnInterval != null) R.string.reader_fab_timer_cancel else R.string.reader_fab_timer),
             icon = { painterResource(if (model.pageTurnInterval != null) R.drawable.timer_off_white else R.drawable.timer_white) },
-            closesMenu = true,
         ) {
             if (model.pageTurnInterval != null) model.pageTurnInterval = null
             else timerDialogShown = true
@@ -422,19 +392,6 @@ fun ReaderScreen(model: ReaderViewModel) {
     val background = MaterialTheme.colorScheme.background
 
     Scaffold(
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = chromeVisible && !scrolledForward,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
-            ) {
-                ReaderFabMenu(
-                    expanded = fabExpanded,
-                    onExpandedChange = { fabExpanded = it },
-                    actions = fabActions,
-                )
-            }
-        },
         bottomBar = {
             AnimatedVisibility(
                 visible = chromeVisible,
@@ -445,6 +402,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     currentPage = model.currentPage,
                     pageCount = model.pageCount,
                     reversed = reversed,
+                    actions = actions,
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 
@@ -496,8 +454,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollDirectionConnection),
+                        .fillMaxSize(),
                     reverseLayout = reverse,
                     verticalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,
@@ -507,8 +464,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                 LazyRow(
                     state = listState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollDirectionConnection),
+                        .fillMaxSize(),
                     reverseLayout = reverse,
                     horizontalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,

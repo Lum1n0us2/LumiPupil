@@ -95,7 +95,7 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
 /**
  * The current page on a slider across the gallery, laid out right to left when
  * the pages are, so it moves the way they do. The page turns when the slider is
- * let go. The reader options open from the end of the bar.
+ * let go. The reader's actions and options open from the end of the bar.
  */
 @Composable
 fun ReaderBottomBar(
@@ -103,6 +103,7 @@ fun ReaderBottomBar(
     pageCount: Int,
     reversed: Boolean,
     onPageSelected: (Int) -> Unit,
+    actions: List<ReaderAction>,
 ) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val shownPage = dragged?.roundToInt() ?: currentPage
@@ -143,7 +144,7 @@ fun ReaderBottomBar(
                 }
             }
 
-            ReaderOptionsButton()
+            ReaderOptionsButton(actions)
         }
     }
 }

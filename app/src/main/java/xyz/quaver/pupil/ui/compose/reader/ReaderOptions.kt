@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -68,10 +69,10 @@ import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.Settings
 
-/** The reader options, in a bottom sheet opened from a three-dot button. */
+/** The reader's [actions] and options, in a bottom sheet opened from a three-dot button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderOptionsButton() {
+fun ReaderOptionsButton(actions: List<ReaderAction>) {
     var expanded by remember { mutableStateOf(false) }
 
     IconButton(onClick = { expanded = true }) {
@@ -83,6 +84,15 @@ fun ReaderOptionsButton() {
             onDismissRequest = { expanded = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
+            actions.forEach { action ->
+                ReaderActionItem(action) {
+                    expanded = false
+                    action.onClick()
+                }
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
             ReaderOptions(settings.value) { transform -> settings.update(transform) }
         }
 }
