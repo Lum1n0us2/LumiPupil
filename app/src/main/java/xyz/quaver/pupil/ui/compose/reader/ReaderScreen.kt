@@ -67,6 +67,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -75,6 +76,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -414,10 +416,16 @@ fun ReaderScreen(model: ReaderViewModel) {
         },
     )
 
+    val background = MaterialTheme.colorScheme.background
+
     Scaffold(
         topBar = {
             if (!model.fullscreen)
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = background,
+                        scrolledContainerColor = background,
+                    ),
                     title = {
                         Text(
                             galleryInfo?.title ?: stringResource(R.string.reader_loading),
@@ -459,6 +467,7 @@ fun ReaderScreen(model: ReaderViewModel) {
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = background,
         contentWindowInsets = WindowInsets.systemBars,
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
