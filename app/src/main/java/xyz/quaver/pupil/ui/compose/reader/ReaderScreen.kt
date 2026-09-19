@@ -31,6 +31,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -70,12 +71,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -224,6 +227,8 @@ fun ReaderScreen(model: ReaderViewModel) {
             else -> turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
         }
     }
+
+    val currentOnTap by rememberUpdatedState(::onTap)
 
     LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
@@ -438,7 +443,11 @@ fun ReaderScreen(model: ReaderViewModel) {
         containerColor = background,
         contentWindowInsets = WindowInsets.systemBars,
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) } }
+        ) {
             val content: LazyListScope.() -> Unit = {
                 items(spreads, key = { it.first() }) { spread ->
                     val files = galleryInfo!!.files
