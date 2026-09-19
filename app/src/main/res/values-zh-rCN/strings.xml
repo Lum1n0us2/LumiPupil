@@ -56,7 +56,6 @@
     <string name="main_menu_sort_random">随机</string>
 
     <string name="main_menu_more">更多操作</string>
-    <string name="main_open_drawer">打开导航菜单</string>
     <string name="main_jump_title">跳转到页面</string>
     <string name="main_jump_message">当前页：%1$d\n最大页：%2$d</string>
     <string name="main_open_gallery_by_id">按 ID 打开画廊</string>
@@ -110,6 +109,11 @@
     <string name="reader_fab_timer">定时翻页</string>
     <string name="reader_fab_timer_cancel">停止定时翻页</string>
     <string name="reader_timer_interval">每页秒数</string>
+    <string name="reader_save_page">保存第 %1$d 页</string>
+    <string name="reader_share_page">分享第 %1$d 页</string>
+    <string name="reader_image_saved">图片已保存</string>
+    <string name="reader_image_save_failed">无法保存图片</string>
+    <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_fab_download">后台下载</string>
     <string name="reader_fab_download_cancel">取消后台下载</string>
     <string name="reader_notification_text">正在下载&#8230;</string>
@@ -311,6 +315,9 @@
     <string name="gallery_remove_download_message">%1$s 将从此设备删除。它仍会保留在历史记录中，你可以再次下载。</string>
     <string name="gallery_remove_download_confirm">删除</string>
     <string name="gallery_remove_history">从历史记录中移除</string>
+    <string name="gallery_remove_both">全部删除</string>
+    <string name="gallery_remove_both_title">要删除下载和历史记录吗？</string>
+    <string name="gallery_remove_both_message">%1$s 将从此设备删除，并从历史记录中移除。</string>
     <string name="gallery_copy_id">复制画廊 ID</string>
     <string name="gallery_copy_link">复制链接</string>
     <string name="close">关闭</string>

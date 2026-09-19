@@ -31,6 +31,7 @@ import android.view.animation.Animation
 import android.view.animation.AnticipateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.TranslateAnimation
+import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +69,7 @@ import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Crashlytics
+import xyz.quaver.pupil.util.PageImage
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.camera
 import xyz.quaver.pupil.util.checkNotificationEnabled
@@ -79,6 +81,8 @@ import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.requestNotificationPermission
 import xyz.quaver.pupil.util.resumePage
+import xyz.quaver.pupil.util.saveToDownloadFolder
+import xyz.quaver.pupil.util.shareImage
 import xyz.quaver.pupil.util.showNotificationPermissionExplanationDialog
 import xyz.quaver.pupil.util.startCamera
 
@@ -98,6 +102,7 @@ class ReaderActivity : BaseActivity() {
             Downloads.focus(galleryID, value - 1)
         }
     private var furthestPage = 0
+    private var startPage = 0
 
     //Index of the spread currentPage sits in
     private val currentSpread: Int
@@ -188,6 +193,7 @@ class ReaderActivity : BaseActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(false)
 
         handleIntent(intent)
+        if (savedInstanceState == null) startPage = intent.getIntExtra("page", 0)
         cache = Cache.getInstance(this, galleryID)
         Downloads.reading = galleryID
         Crashlytics.setCustomKey("GalleryID", galleryID)
@@ -359,7 +365,9 @@ class ReaderActivity : BaseActivity() {
         // gallery info lands a second later, and the fetch does not wait for it.
         // The page count recorded with the progress stands in for the one the
         // gallery info will give.
-        readProgress[galleryID]?.let {
+        if (startPage > 0)
+            Downloads.focus(galleryID, startPage - 1)
+        else readProgress[galleryID]?.let {
             Downloads.focus(galleryID, it.resumePage(it.pageCount) - 1)
         }
 
@@ -510,7 +518,10 @@ class ReaderActivity : BaseActivity() {
     // indicator is written from it as soon as this returns.
     private fun resumeReading(pageCount: Int) {
         val adapter = binding.recyclerview.adapter as ReaderAdapter
-        val spread = adapter.spreadOf(readProgress[galleryID].resumePage(pageCount) - 1)
+        val page = startPage.takeIf { it in 1..pageCount } ?: readProgress[galleryID].resumePage(pageCount)
+        startPage = 0
+
+        val spread = adapter.spreadOf(page - 1)
 
         if (spread <= 0)
             return
@@ -535,6 +546,8 @@ class ReaderActivity : BaseActivity() {
                         (binding.recyclerview.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(currentSpread+turn, 0)
                     }
                 }
+
+                onItemLongClickListener = { pages -> showPageImageMenu(pages) }
             }
 
             addOnItemTouchListener(object: RecyclerView.SimpleOnItemTouchListener() {
@@ -637,6 +650,46 @@ class ReaderActivity : BaseActivity() {
 
                 binding.fab.close(true)
             }
+        }
+    }
+
+    private fun showPageImageMenu(pages: List<Int>) {
+        val images = pages.mapNotNull { page ->
+            cache.getImage(page)?.let { file ->
+                page to PageImage(file.uri, "Pupil-$galleryID-${page+1}.${file.name.substringAfterLast('.', "webp")}")
+            }
+        }
+
+        if (images.isEmpty())
+            return
+
+        val actions = images.flatMap { (page, image) ->
+            listOf(
+                getString(R.string.reader_save_page, page+1) to { savePage(image) },
+                getString(R.string.reader_share_page, page+1) to {
+                    lifecycleScope.launch {
+                        runCatching { shareImage(image) }.onFailure {
+                            Toast.makeText(this@ReaderActivity, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    Unit
+                }
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .show()
+    }
+
+    private fun savePage(image: PageImage) {
+        lifecycleScope.launch {
+            val message = runCatching { saveToDownloadFolder(image) }.fold(
+                onSuccess = { R.string.reader_image_saved },
+                onFailure = { R.string.reader_image_save_failed }
+            )
+
+            Toast.makeText(this@ReaderActivity, message, Toast.LENGTH_SHORT).show()
         }
     }
 

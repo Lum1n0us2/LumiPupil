@@ -47,7 +47,6 @@
     <string name="main_menu_sort_random">ランダム</string>
 
     <string name="main_menu_more">その他の操作</string>
-    <string name="main_open_drawer">ナビゲーションメニューを開く</string>
     <string name="main_jump_title">ページ移動</string>
     <string name="main_jump_message">現ページ番号: %1$d\nページ数: %2$d</string>
     <string name="main_open_gallery_by_id">IDで作品を開く</string>
@@ -103,6 +102,11 @@
     <string name="reader_fab_timer">タイマーでページめくり</string>
     <string name="reader_fab_timer_cancel">タイマーでのページめくりを中止</string>
     <string name="reader_timer_interval">1ページあたりの秒数</string>
+    <string name="reader_save_page">%1$dページを保存</string>
+    <string name="reader_share_page">%1$dページを共有</string>
+    <string name="reader_image_saved">画像を保存しました</string>
+    <string name="reader_image_save_failed">画像を保存できませんでした</string>
+    <string name="reader_image_share_failed">画像を共有できませんでした</string>
     <string name="reader_fab_download">バックグラウンドでダウンロード</string>
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>
     <string name="reader_notification_text">ダウンロード中…</string>
@@ -298,6 +302,9 @@
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
     <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_remove_history">履歴から削除</string>
+    <string name="gallery_remove_both">両方削除</string>
+    <string name="gallery_remove_both_title">ダウンロードと履歴を削除しますか？</string>
+    <string name="gallery_remove_both_message">%1$s をこの端末から削除し、履歴からも削除します。</string>
     <string name="gallery_copy_id">ギャラリーIDをコピー</string>
     <string name="gallery_copy_link">リンクをコピー</string>
     <string name="close">閉じる</string>

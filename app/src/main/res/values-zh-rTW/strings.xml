@@ -51,7 +51,6 @@
     <string name="main_menu_sort">排序</string>
 
     <string name="main_menu_more">更多操作</string>
-    <string name="main_open_drawer">開啟導覽選單</string>
     <string name="main_jump_title">跳到頁面</string>
     <string name="main_jump_message">現在頁面: %1$d\n最大頁面: %2$d</string>
     <string name="main_open_gallery_by_id">以ID開啟相簿</string>
@@ -109,6 +108,11 @@
     <string name="reader_fab_timer">計時翻頁</string>
     <string name="reader_fab_timer_cancel">停止計時翻頁</string>
     <string name="reader_timer_interval">每頁秒數</string>
+    <string name="reader_save_page">儲存第 %1$d 頁</string>
+    <string name="reader_share_page">分享第 %1$d 頁</string>
+    <string name="reader_image_saved">圖片已儲存</string>
+    <string name="reader_image_save_failed">無法儲存圖片</string>
+    <string name="reader_image_share_failed">無法分享圖片</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
@@ -318,6 +322,9 @@
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
     <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_remove_history">從歷史記錄移除</string>
+    <string name="gallery_remove_both">全部移除</string>
+    <string name="gallery_remove_both_title">要移除下載和歷史紀錄嗎？</string>
+    <string name="gallery_remove_both_message">%1$s 將從此裝置刪除，並從歷史紀錄中移除。</string>
     <string name="gallery_copy_id">複製作品 ID</string>
     <string name="gallery_copy_link">複製連結</string>
     <string name="close">關閉</string>

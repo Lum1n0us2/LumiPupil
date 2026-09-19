@@ -21,4 +21,5 @@
     <external-path name="external" path="."/>
     <external-files-path name="files" path="."/>
     <files-path name="files" path="." />
+    <cache-path name="shared" path="shared/" />
 </paths>
