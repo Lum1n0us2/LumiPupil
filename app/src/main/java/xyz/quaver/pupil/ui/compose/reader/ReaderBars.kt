@@ -18,6 +18,8 @@
 
 package xyz.quaver.pupil.ui.compose.reader
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,18 +49,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import xyz.quaver.pupil.R
 import kotlin.math.roundToInt
+import xyz.quaver.pupil.R
 
 private const val BAR_ALPHA = 0.85f
 
 private val PageLabelWidth = 40.dp
+
+private const val DOWNLOADED_PAGE_ALPHA = 0.4f
+
+// The default track's thumb, the gap it keeps around itself and the corners
+// facing it, which the page track has to match.
+private val SliderThumbWidth = 4.dp
+private val SliderThumbGap = 6.dp
+private val SliderInsideCorner = 2.dp
 
 @Composable
 private fun ReaderBar(content: @Composable () -> Unit) {
@@ -95,13 +115,16 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
 /**
  * The current page on a slider across the gallery, laid out right to left when
  * the pages are, so it moves the way they do. The page turns when the slider is
- * let go. The reader's actions and options open from the end of the bar.
+ * let go. The track ahead of the thumb is tinted where [downloadedPages] have
+ * arrived, the way a video's buffered part is. The reader's actions and options open from the end of the bar.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderBottomBar(
     currentPage: Int,
     pageCount: Int,
     reversed: Boolean,
+    downloadedPages: List<Boolean>,
     onPageSelected: (Int) -> Unit,
     actions: List<ReaderAction>,
 ) {
@@ -133,6 +156,7 @@ fun ReaderBottomBar(
                                 dragged = null
                             },
                             valueRange = 1f..pageCount.toFloat(),
+                            track = { state -> PageTrack(state, downloadedPages) },
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 8.dp),
@@ -146,6 +170,80 @@ fun ReaderBottomBar(
 
             ReaderOptionsButton(actions)
         }
+    }
+}
+
+/**
+ * The slider's own track, over the pages ahead of the thumb drawn by whether
+ * they have downloaded. The default track keeps the thumb, its gap and the part
+ * already read; its unread part is left clear to show these pages through.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PageTrack(state: SliderState, downloadedPages: List<Boolean>) {
+    val downloadedColor = MaterialTheme.colorScheme.primary.copy(alpha = DOWNLOADED_PAGE_ALPHA)
+    val missingColor = MaterialTheme.colorScheme.secondaryContainer
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    Box {
+        Canvas(
+            Modifier
+                .matchParentSize()
+                .rotate(if (rtl) 180f else 0f)
+        ) {
+            val range = state.valueRange
+            val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+            val unreadStart = fraction * size.width + (SliderThumbWidth / 2 + SliderThumbGap).toPx()
+            if (unreadStart >= size.width) return@Canvas
+
+            val outerCorner = CornerRadius(size.height / 2)
+            val innerCorner = CornerRadius(SliderInsideCorner.toPx())
+
+            clipPath(
+                Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = unreadStart,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            topLeftCornerRadius = innerCorner,
+                            topRightCornerRadius = outerCorner,
+                            bottomRightCornerRadius = outerCorner,
+                            bottomLeftCornerRadius = innerCorner,
+                        )
+                    )
+                }
+            ) {
+                drawRect(missingColor)
+
+                if (downloadedPages.size < 2) return@clipPath
+
+                val step = size.width / (downloadedPages.size - 1)
+                var page = 0
+
+                while (page < downloadedPages.size) {
+                    if (!downloadedPages[page]) {
+                        page++
+                        continue
+                    }
+
+                    var last = page
+                    while (last + 1 < downloadedPages.size && downloadedPages[last + 1]) last++
+
+                    val left = (page - 0.5f) * step
+                    val right = (last + 0.5f) * step
+                    drawRect(downloadedColor, topLeft = Offset(left, 0f), size = Size(right - left, size.height))
+
+                    page = last + 1
+                }
+            }
+        }
+
+        SliderDefaults.Track(
+            sliderState = state,
+            colors = SliderDefaults.colors(inactiveTrackColor = Color.Transparent),
+        )
     }
 }
 

@@ -69,6 +69,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -120,6 +121,7 @@ import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.saveToDownloadFolder
 import xyz.quaver.pupil.util.shareImage
@@ -429,6 +431,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     currentPage = model.currentPage,
                     pageCount = model.pageCount,
                     reversed = reversed,
+                    downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
                     actions = actions,
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
@@ -571,6 +574,27 @@ fun ReaderScreen(model: ReaderViewModel) {
             },
         )
     }
+}
+
+private const val DOWNLOADED_PAGES_POLL_INTERVAL = 1000L
+
+/**
+ * Which of the gallery's pages have downloaded. Image progress is not snapshot
+ * state, so it is asked after while composed, until every page is in.
+ */
+@Composable
+private fun rememberDownloadedPages(galleryID: Int, pageCount: Int): List<Boolean> {
+    val pages by produceState(emptyList<Boolean>(), galleryID, pageCount) {
+        while (true) {
+            value = List(pageCount) { Downloads.imageProgress(galleryID, it) is ImageProgress.Complete }
+
+            if (value.isNotEmpty() && value.all { it }) break
+
+            delay(DOWNLOADED_PAGES_POLL_INTERVAL)
+        }
+    }
+
+    return pages
 }
 
 /** Turns at most one page per fling, the way a pager does. */
