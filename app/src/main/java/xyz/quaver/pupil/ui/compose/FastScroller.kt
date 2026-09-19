@@ -25,8 +25,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +45,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,19 +72,9 @@ private const val ThumbVisibilityDuration = 1000L
  * A draggable thumb along the end edge of a [LazyListState]'s list, shown while
  * the list scrolls and for [ThumbVisibilityDuration] after. [modifier] sizes the
  * track the thumb travels.
- *
- * A [Orientation.Horizontal] thumb runs along the bottom edge instead, from the
- * right when the list is [reversed]. With [snapToItems], dragging it lands on
- * whole items, for a list that shows one at a time.
  */
 @Composable
-fun FastScroller(
-    state: LazyListState,
-    modifier: Modifier = Modifier,
-    orientation: Orientation = Orientation.Vertical,
-    reversed: Boolean = false,
-    snapToItems: Boolean = false,
-) {
+fun FastScroller(state: LazyListState, modifier: Modifier = Modifier) {
     val scrollable by remember(state) {
         derivedStateOf { state.canScrollBackward || state.canScrollForward }
     }
@@ -96,10 +84,8 @@ fun FastScroller(
         scrollable = scrollable,
         scrollFraction = scrollFraction,
         scrolling = state.isScrollInProgress,
-        onScrollToFraction = { state.scrollToFraction(it, snapToItems) },
+        onScrollToFraction = state::scrollToFraction,
         modifier = modifier,
-        orientation = orientation,
-        reversed = reversed,
     )
 }
 
@@ -127,17 +113,13 @@ private fun FastScroller(
     scrolling: Boolean,
     onScrollToFraction: suspend (Float) -> Unit,
     modifier: Modifier,
-    orientation: Orientation = Orientation.Vertical,
-    reversed: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val thumbLength = with(density) { ThumbLength.toPx() }
     val touchLength = with(density) { TouchLength.toPx() }
 
-    val vertical = orientation == Orientation.Vertical
-
-    var trackLength by remember { mutableIntStateOf(0) }
+    var trackHeight by remember { mutableIntStateOf(0) }
 
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -163,46 +145,33 @@ private fun FastScroller(
     )
 
     val draggableState = rememberDraggableState { delta ->
-        val travel = trackLength - thumbLength
+        val travel = trackHeight - thumbLength
         if (travel <= 0f) return@rememberDraggableState
 
-        val step = delta / travel
-        dragFraction = (dragFraction + if (reversed) -step else step).coerceIn(0f, 1f)
+        dragFraction = (dragFraction + delta / travel).coerceIn(0f, 1f)
         scope.launch { onScrollToFraction(dragFraction) }
     }
 
-    fun thumbStart(): Float {
+    fun thumbTop(): Float {
         val fraction = if (dragging) dragFraction else scrollFraction
 
-        return (if (reversed) 1f - fraction else fraction) * (trackLength - thumbLength)
+        return fraction * (trackHeight - thumbLength)
     }
 
-    fun touchStart(): Float =
-        (thumbStart() - (touchLength - thumbLength) / 2f)
-            .coerceIn(0f, (trackLength - touchLength).coerceAtLeast(0f))
+    fun touchTop(): Float =
+        (thumbTop() - (touchLength - thumbLength) / 2f)
+            .coerceIn(0f, (trackHeight - touchLength).coerceAtLeast(0f))
 
-    fun along(offset: Float) =
-        if (vertical) IntOffset(0, offset.roundToInt()) else IntOffset(offset.roundToInt(), 0)
-
-    val edge = if (vertical) Alignment.TopEnd else AbsoluteAlignment.BottomLeft
-
-    Box(
-        modifier
-            .then(if (vertical) Modifier.width(TouchWidth) else Modifier.height(TouchWidth))
-            .onSizeChanged { trackLength = if (vertical) it.height else it.width }
-    ) {
+    Box(modifier.width(TouchWidth).onSizeChanged { trackHeight = it.height }) {
         if (thumbAlpha > 0f)
             Box(
                 Modifier
-                    .align(edge)
-                    .absoluteOffset { along(touchStart()) }
-                    .then(
-                        if (vertical) Modifier.size(width = TouchWidth, height = TouchLength)
-                        else Modifier.size(width = TouchLength, height = TouchWidth)
-                    )
+                    .align(Alignment.TopEnd)
+                    .offset { IntOffset(0, touchTop().roundToInt()) }
+                    .size(width = TouchWidth, height = TouchLength)
                     .draggable(
                         state = draggableState,
-                        orientation = orientation,
+                        orientation = Orientation.Vertical,
                         startDragImmediately = true,
                         onDragStarted = {
                             dragFraction = scrollFraction
@@ -213,18 +182,10 @@ private fun FastScroller(
             ) {
                 Box(
                     Modifier
-                        .align(edge)
-                        .absoluteOffset { along(thumbStart() - touchStart()) }
-                        .then(
-                            if (vertical)
-                                Modifier
-                                    .padding(end = EndInset)
-                                    .size(width = thickness, height = ThumbLength)
-                            else
-                                Modifier
-                                    .padding(bottom = EndInset)
-                                    .size(width = ThumbLength, height = thickness)
-                        )
+                        .align(Alignment.TopEnd)
+                        .offset { IntOffset(0, (thumbTop() - touchTop()).roundToInt()) }
+                        .padding(end = EndInset)
+                        .size(width = thickness, height = ThumbLength)
                         .graphicsLayer { alpha = thumbAlpha }
                         .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
                 )
@@ -261,18 +222,12 @@ private fun LazyListState.scrollFraction(): Float {
     }
 }
 
-private suspend fun LazyListState.scrollToFraction(fraction: Float, snapToItems: Boolean) {
+private suspend fun LazyListState.scrollToFraction(fraction: Float) {
     val info = layoutInfo
     if (info.visibleItemsInfo.isEmpty()) return
 
     val itemSpan = info.averageItemSpan
     val target = fraction * info.scrollRange(itemSpan).coerceAtLeast(0f)
-
-    if (snapToItems) {
-        scrollToItem((target / itemSpan).roundToInt().coerceIn(0, info.totalItemsCount - 1))
-        return
-    }
-
     val index = (target / itemSpan).toInt().coerceIn(0, info.totalItemsCount - 1)
 
     scrollToItem(index, (target - index * itemSpan).roundToInt())
