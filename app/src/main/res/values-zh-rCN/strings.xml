@@ -101,7 +101,6 @@
     <!-- READER -->
 
     <string name="reader_loading">加载中</string>
-    <string name="reader_go_to_page">跳转到页面</string>
     <string name="reader_fab_fullscreen">全屏</string>
     <string name="reader_fab_retry">重试</string>
     <string name="reader_fab_auto">眨眼滚动</string>

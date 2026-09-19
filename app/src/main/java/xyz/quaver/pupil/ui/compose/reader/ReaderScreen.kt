@@ -28,15 +28,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -46,15 +41,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListScope
@@ -62,19 +60,21 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -90,6 +90,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -119,7 +120,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.compose.FastScroller
@@ -148,9 +148,11 @@ private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
 
 private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
+private const val TOP_BAR_ALPHA = 0.85f
+
 private val SpreadSpacing = 8.dp
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationGraphicsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(model: ReaderViewModel) {
     val context = LocalContext.current
@@ -369,7 +371,6 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
-    var goToPageShown by remember { mutableStateOf(false) }
     var timerDialogShown by remember { mutableStateOf(false) }
 
     var fabExpanded by remember { mutableStateOf(false) }
@@ -515,36 +516,10 @@ fun ReaderScreen(model: ReaderViewModel) {
                     enter = slideInVertically { -it } + fadeIn(),
                     exit = slideOutVertically { -it } + fadeOut(),
                 ) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = background,
-                            scrolledContainerColor = background,
-                        ),
-                        title = {
-                            Text(
-                                galleryInfo?.title ?: stringResource(R.string.reader_loading),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        actions = {
-                            IconButton(onClick = { favorites.toggle(galleryID) }) {
-                                Image(
-                                    rememberAnimatedVectorPainter(
-                                        AnimatedImageVector.animatedVectorResource(R.drawable.avd_star),
-                                        atEnd = favorites.contains(galleryID),
-                                    ),
-                                    contentDescription = null,
-                                )
-                            }
-
-                            TextButton(onClick = { goToPageShown = true }, enabled = galleryInfo != null) {
-                                Text(
-                                    if (galleryInfo == null) stringResource(R.string.page_indicator_placeholder)
-                                    else "${model.currentPage}/${model.pageCount}"
-                                )
-                            }
-                        },
+                    ReaderTopBar(
+                        title = galleryInfo?.title ?: stringResource(R.string.reader_loading),
+                        onBack = { activity?.finish() },
+                        color = background.copy(alpha = TOP_BAR_ALPHA),
                     )
                 }
 
@@ -579,13 +554,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                             snapToItems = settings.readerSnap,
                         )
 
-                    downloadProgress(downloadState, model.pageCount)?.let { progress ->
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
                     EyeBlinkCard(
                         state = eyeBlink,
                         visible = model.cameraEnabled,
@@ -599,18 +567,6 @@ fun ReaderScreen(model: ReaderViewModel) {
             }
         }
     }
-
-    if (goToPageShown)
-        NumberPickerDialog(
-            title = stringResource(R.string.reader_go_to_page),
-            range = 1..model.pageCount,
-            initial = model.currentPage,
-            onConfirm = { page ->
-                goToPageShown = false
-                spreadOf(page).takeIf { it >= 0 }?.let { scope.launch { listState.scrollToItem(it) } }
-            },
-            onDismiss = { goToPageShown = false },
-        )
 
     if (timerDialogShown)
         NumberPickerDialog(
@@ -668,8 +624,35 @@ private fun LazyListState.shownSpreads(): Pair<Int, Int>? {
     return first to maxOf(first, lastFullyShown)
 }
 
-private fun downloadProgress(state: DownloadState?, pageCount: Int): Float? = when (state) {
-    is DownloadState.Complete, is DownloadState.Failed, DownloadState.NotFound -> null
-    is DownloadState.Downloading -> if (pageCount > 0) state.completed.toFloat() / pageCount else 0f
-    else -> 0f
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderTopBar(
+    title: String,
+    onBack: () -> Unit,
+    color: Color,
+) {
+    Surface(color = color) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_back))
+            }
+
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            )
+        }
+    }
 }

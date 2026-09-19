@@ -103,7 +103,6 @@
     <!-- READER -->
 
     <string name="reader_loading">Memuat</string>
-    <string name="reader_go_to_page">Ke halaman</string>
     <string name="reader_fab_fullscreen">Layar penuh</string>>
     <string name="reader_fab_retry">Coba lagi</string>
     <string name="reader_fab_auto">Gulir dengan kedipan mata</string>

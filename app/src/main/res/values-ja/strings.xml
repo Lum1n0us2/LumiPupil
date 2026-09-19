@@ -94,7 +94,6 @@
 
     <!-- READER -->
     <string name="reader_loading">読込中</string>
-    <string name="reader_go_to_page">移動</string>
     <string name="reader_fab_fullscreen">全画面</string>
     <string name="reader_fab_retry">再試行</string>
     <string name="reader_fab_auto">まばたき検知スクロール</string>
