@@ -197,12 +197,26 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     fun spreadOf(page: Int) = spreads.indexOfFirst { page - 1 in it }
 
+    // Where a turn still animating is headed, so a quick second turn goes on from
+    // there rather than from the page the list has not left yet.
+    var turnTarget by remember { mutableStateOf<Int?>(null) }
+
+    fun showSpread(spread: Int) {
+        turnTarget = spread
+
+        scope.launch {
+            try {
+                listState.animateScrollToItem(spread)
+            } finally {
+                if (turnTarget == spread) turnTarget = null
+            }
+        }
+    }
+
     fun turn(delta: Int) {
         if (spreads.isEmpty()) return
 
-        scope.launch {
-            listState.scrollToItem((listState.firstVisibleItemIndex + delta).coerceIn(0, spreads.lastIndex))
-        }
+        showSpread(((turnTarget ?: listState.firstVisibleItemIndex) + delta).coerceIn(0, spreads.lastIndex))
     }
 
     fun onTap(x: Float) {
@@ -248,7 +262,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         return@repeatOnLifecycle
                     }
 
-                    listState.scrollToItem(listState.firstVisibleItemIndex + 1)
+                    listState.animateScrollToItem(listState.firstVisibleItemIndex + 1)
                 }
             }
         }
@@ -436,7 +450,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         val spread = spreadOf(page)
 
                         if (spread >= 0 && spread != listState.firstVisibleItemIndex)
-                            scope.launch { listState.scrollToItem(spread) }
+                            showSpread(spread)
                     },
                 )
             }
