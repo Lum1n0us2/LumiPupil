@@ -436,8 +436,10 @@ fun ReaderScreen(model: ReaderViewModel) {
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 
-                        if (spread >= 0 && spread != listState.firstVisibleItemIndex)
-                            showSpread(spread)
+                        if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
+                            turnTarget = null
+                            scope.launch { listState.scrollToItem(spread) }
+                        }
                     },
                 )
             }
