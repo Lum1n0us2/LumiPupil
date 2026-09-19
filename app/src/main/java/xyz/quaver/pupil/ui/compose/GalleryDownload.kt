@@ -110,22 +110,22 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
  * user nothing to watch or cancel.
  */
 @Composable
-fun rememberSaveAction(galleryID: Int): () -> Unit {
+fun rememberSaveAction(galleryID: Int, priority: Boolean = false): () -> Unit {
     val context = LocalContext.current
     val activity = context.findActivity()
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) DownloadService.download(context, galleryID, save = true)
+        if (granted) DownloadService.download(context, galleryID, priority, save = true)
     }
 
     return {
         if (activity == null)
-            DownloadService.download(context, galleryID, save = true)
+            DownloadService.download(context, galleryID, priority, save = true)
         else
             requestNotificationPermission(activity, launcher) {
-                DownloadService.download(context, galleryID, save = true)
+                DownloadService.download(context, galleryID, priority, save = true)
             }
     }
 }
