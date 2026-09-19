@@ -52,6 +52,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -73,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -99,7 +102,10 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.ui.compose.GalleryDownload
+import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
+import xyz.quaver.pupil.ui.compose.rememberGalleryDownload
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
 import xyz.quaver.pupil.util.MultipageFit
@@ -109,7 +115,6 @@ import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
-import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.message
@@ -360,22 +365,36 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     var timerDialogShown by remember { mutableStateOf(false) }
 
-    val saved = DownloadManager.getInstance(context).isSaved(galleryID)
+    val download = rememberGalleryDownload(galleryID)
     val save = rememberSaveAction(galleryID, priority = true)
+    var confirmRemove by remember { mutableStateOf(false) }
 
     val actions = listOf(
         ReaderAction(
-            label = stringResource(if (saved) R.string.reader_fab_download_cancel else R.string.reader_fab_download),
+            label = stringResource(
+                when (download) {
+                    is GalleryDownload.Running -> R.string.reader_fab_download_cancel
+                    GalleryDownload.Saved -> R.string.gallery_remove_download
+                    else -> R.string.reader_fab_download
+                }
+            ),
             icon = {
-                if (saved && downloadState !is DownloadState.Complete) downloadingPainter()
-                else painterResource(R.drawable.ic_download)
+                when (download) {
+                    is GalleryDownload.Running -> downloadingPainter()
+                    GalleryDownload.Saved -> rememberVectorPainter(Icons.Default.Close)
+                    else -> painterResource(R.drawable.ic_download)
+                }
             },
-            progress = (downloadState as? DownloadState.Downloading)
-                ?.takeIf { saved && it.total > 0 }
-                ?.let { it.completed.toFloat() / it.total },
+            progress = when (download) {
+                is GalleryDownload.Running -> if (download.total > 0) download.completed.toFloat() / download.total else 0f
+                else -> null
+            },
         ) {
-            if (saved) DownloadService.unsave(context, galleryID)
-            else save()
+            when (download) {
+                is GalleryDownload.Running -> DownloadService.unsave(context, galleryID)
+                GalleryDownload.Saved -> confirmRemove = true
+                else -> save()
+            }
         },
         ReaderAction(
             label = stringResource(if (model.cameraEnabled) R.string.reader_fab_auto_cancel else R.string.reader_fab_auto),
@@ -518,6 +537,13 @@ fun ReaderScreen(model: ReaderViewModel) {
                 model.pageTurnInterval = interval
             },
             onDismiss = { timerDialogShown = false },
+        )
+
+    if (confirmRemove)
+        RemoveDownloadDialog(
+            galleryID = galleryID,
+            title = galleryInfo?.title.orEmpty(),
+            onDismiss = { confirmRemove = false },
         )
 
     pageActions?.let { actions ->
