@@ -72,10 +72,15 @@ import xyz.quaver.pupil.util.Settings
 /** The reader's [actions] and options, in a bottom sheet opened from a three-dot button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderOptionsButton(actions: List<ReaderAction>) {
+fun ReaderOptionsButton(actions: List<ReaderAction>, onOpen: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { expanded = true }) {
+    IconButton(
+        onClick = {
+            onOpen()
+            expanded = true
+        }
+    ) {
         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reader_options))
     }
 

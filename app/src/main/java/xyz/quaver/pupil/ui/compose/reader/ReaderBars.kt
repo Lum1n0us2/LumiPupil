@@ -126,6 +126,7 @@ fun ReaderBottomBar(
     pageCount: Int,
     reversed: Boolean,
     downloadedPages: List<Boolean>,
+    onInteraction: () -> Unit,
     onPageSelected: (Int) -> Unit,
     actions: List<ReaderAction>,
 ) {
@@ -151,7 +152,10 @@ fun ReaderBottomBar(
                     if (pageCount > 1)
                         Slider(
                             value = dragged ?: currentPage.toFloat(),
-                            onValueChange = { dragged = it },
+                            onValueChange = {
+                                onInteraction()
+                                dragged = it
+                            },
                             onValueChangeFinished = {
                                 dragged?.let { onPageSelected(it.roundToInt()) }
                                 dragged = null
@@ -169,7 +173,7 @@ fun ReaderBottomBar(
                 }
             }
 
-            ReaderOptionsButton(actions)
+            ReaderOptionsButton(actions, onInteraction)
         }
     }
 }
