@@ -86,7 +86,7 @@ data class Settings(
     val simplifiedSearch: Boolean = false,
 
     val tapSides: Boolean = true,
-    val readerLayout: ReaderLayout = ReaderLayout.SINGLE,
+    val readerLayout: ReaderLayout = ReaderLayout.AUTO,
     val readerOrientation: ReaderOrientation = ReaderOrientation.VERTICAL,
     val readerReverse: Boolean = false,
     val readerSnap: Boolean = false,
@@ -237,7 +237,7 @@ internal fun settingsFromLegacy(legacy: Map<String, Any?>): Settings {
         perPage = int("per_page")?.coerceAtLeast(1) ?: defaults.perPage,
         simplifiedSearch = boolean("simplified_search", defaults.simplifiedSearch),
         tapSides = boolean("tap_sides", defaults.tapSides),
-        readerLayout = if (boolean("multipage", false)) ReaderLayout.AUTO else defaults.readerLayout,
+        readerLayout = if (boolean("multipage", false)) ReaderLayout.AUTO else ReaderLayout.SINGLE,
         multipagePortrait = boolean("multipage_portrait", defaults.multipagePortrait),
         multipageFit = when (string("multipage_fit")) {
             "fill" -> MultipageFit.FILL

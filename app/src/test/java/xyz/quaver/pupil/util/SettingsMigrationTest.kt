@@ -116,6 +116,16 @@ class SettingsMigrationTest {
     }
 
     @Test
+    fun `multipage turned off stays a single page rather than the new default`() = runTest {
+        val read = SettingsSerializer.readFrom(
+            ByteArrayInputStream("""{"multipage":false}""".encodeToByteArray())
+        )
+
+        assertEquals(ReaderLayout.SINGLE, read.readerLayout)
+        assertEquals(ReaderLayout.SINGLE, settingsFromLegacy(mapOf("beta" to true)).readerLayout)
+    }
+
+    @Test
     fun `stored multipage and rtl become reader options`() = runTest {
         val read = SettingsSerializer.readFrom(
             ByteArrayInputStream("""{"multipage":true,"rtl":true,"beta":true}""".encodeToByteArray())
@@ -161,6 +171,8 @@ class SettingsMigrationTest {
     fun `a field added later reads as its default`() = runTest {
         val read = SettingsSerializer.readFrom(ByteArrayInputStream("""{"beta":true}""".encodeToByteArray()))
 
-        assertEquals(Settings(beta = true), read)
+        // Except the layout, which a file this old is read as never having paired
+        // pages rather than as the default that came after it.
+        assertEquals(Settings(beta = true, readerLayout = ReaderLayout.SINGLE), read)
     }
 }
