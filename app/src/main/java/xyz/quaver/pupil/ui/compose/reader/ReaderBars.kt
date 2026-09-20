@@ -116,7 +116,8 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
  * The current page on a slider across the gallery, laid out right to left when
  * the pages are, so it moves the way they do. The page turns when the slider is
  * let go. The track ahead of the thumb is tinted where [downloadedPages] have
- * arrived, the way a video's buffered part is. The reader's actions and options open from the end of the bar.
+ * arrived, the way a video's buffered part is. The reader's actions and options
+ * open from the end of the bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

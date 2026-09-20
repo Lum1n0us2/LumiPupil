@@ -186,8 +186,9 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     // Bars swiped in over a fullscreen window are never reported to it, so the
-    // reader shows the system bars itself and the toolbar goes with them.
-    var chromeVisible by rememberSaveable { mutableStateOf(false) }
+    // reader shows the system bars itself and the toolbar goes with them. The
+    // gallery opens with both out, and a tap on a page puts them away.
+    var chromeVisible by rememberSaveable { mutableStateOf(true) }
 
     LifecycleResumeEffect(insetsController, chromeVisible) {
         insetsController?.run {
