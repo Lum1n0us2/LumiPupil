@@ -223,6 +223,14 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
             }
         }
 
+        if (options.readerLayout != ReaderLayout.SINGLE)
+            SwitchOption(
+                stringResource(R.string.reader_option_cover),
+                options.multipageCover,
+            ) { cover ->
+                onChange { it.copy(multipageCover = cover) }
+            }
+
         SwitchOption(stringResource(R.string.reader_option_reverse), options.readerReverse) { reverse ->
             onChange { it.copy(readerReverse = reverse) }
         }

@@ -357,8 +357,7 @@
     <string name="settings_multipage_order_auto">依照翻頁方向</string>
     <string name="settings_multipage_order_ltr">由左至右</string>
     <string name="settings_multipage_order_rtl">由右至左</string>
-    <string name="settings_multipage_cover_title">封面單獨顯示</string>
-    <string name="settings_multipage_cover_summary">封面之後的頁面依照印刷順序成對顯示</string>
+    <string name="reader_option_cover">封面單獨顯示</string>
     <string name="settings_volume_page_turn_title">使用音量鍵翻頁</string>
     <string name="settings_volume_page_turn_summary">音量增加為上一頁，音量減少為下一頁</string>
     <string name="search_no_result_empty_term">沒有任何畫廊符合這個條件。</string>

@@ -178,12 +178,6 @@ private fun SettingsScreen(
             onValueChange = { order -> settings.update { it.copy(multipageOrder = order) } },
         )
         SwitchPreference(
-            title = stringResource(R.string.settings_multipage_cover_title),
-            summary = stringResource(R.string.settings_multipage_cover_summary),
-            checked = current.multipageCover,
-            onCheckedChange = { cover -> settings.update { it.copy(multipageCover = cover) } },
-        )
-        SwitchPreference(
             title = stringResource(R.string.settings_volume_page_turn_title),
             summary = stringResource(R.string.settings_volume_page_turn_summary),
             checked = current.volumePageTurn,
