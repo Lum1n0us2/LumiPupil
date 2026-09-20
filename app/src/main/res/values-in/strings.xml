@@ -115,6 +115,10 @@
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
     <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_preset_default">Bawaan</string>
+    <string name="reader_preset_right_to_left">Kanan ke kiri</string>
+    <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_option_advanced">Lanjutan</string>
     <string name="reader_option_layout">Tata letak</string>
     <string name="reader_option_layout_single">Satu halaman</string>
     <string name="reader_option_layout_double">Dua halaman</string>

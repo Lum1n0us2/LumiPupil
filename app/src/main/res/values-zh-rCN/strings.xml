@@ -113,6 +113,10 @@
     <string name="reader_image_save_failed">无法保存图片</string>
     <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_options">阅读器选项</string>
+    <string name="reader_preset_default">默认</string>
+    <string name="reader_preset_right_to_left">从右到左</string>
+    <string name="reader_preset_webtoon">条漫</string>
+    <string name="reader_option_advanced">高级</string>
     <string name="reader_option_layout">布局</string>
     <string name="reader_option_layout_single">单页</string>
     <string name="reader_option_layout_double">双页</string>

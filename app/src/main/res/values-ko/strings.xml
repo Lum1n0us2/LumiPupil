@@ -176,6 +176,10 @@
     <string name="reader_image_save_failed">이미지를 저장하지 못했습니다</string>
     <string name="reader_image_share_failed">이미지를 공유하지 못했습니다</string>
     <string name="reader_options">리더 설정</string>
+    <string name="reader_preset_default">기본</string>
+    <string name="reader_preset_right_to_left">오른쪽에서 왼쪽</string>
+    <string name="reader_preset_webtoon">웹툰</string>
+    <string name="reader_option_advanced">고급</string>
     <string name="reader_option_layout">레이아웃</string>
     <string name="reader_option_layout_single">한 페이지</string>
     <string name="reader_option_layout_double">두 페이지</string>
