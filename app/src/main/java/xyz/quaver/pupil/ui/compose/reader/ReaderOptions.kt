@@ -154,26 +154,6 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { advanced = !advanced }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(stringResource(R.string.reader_option_advanced), style = MaterialTheme.typography.titleMedium)
-            Icon(
-                if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null,
-            )
-        }
-
-        if (!advanced) {
-            Box(Modifier.height(8.dp))
-            return@Column
-        }
-
         OptionRow(stringResource(R.string.reader_option_layout)) {
             Row {
                 listOf(
@@ -192,6 +172,26 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
                     }
                 }
             }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { advanced = !advanced }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(stringResource(R.string.reader_option_advanced), style = MaterialTheme.typography.titleMedium)
+            Icon(
+                if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+            )
+        }
+
+        if (!advanced) {
+            Box(Modifier.height(8.dp))
+            return@Column
         }
 
         OrientationPreview(
