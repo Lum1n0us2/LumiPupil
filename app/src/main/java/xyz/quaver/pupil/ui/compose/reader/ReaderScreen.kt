@@ -28,11 +28,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -41,18 +38,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListScope
@@ -60,22 +52,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,20 +73,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -122,7 +99,6 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
-import xyz.quaver.pupil.ui.compose.FastScroller
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
@@ -148,11 +124,8 @@ private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
 
 private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
-private const val TOP_BAR_ALPHA = 0.85f
-
 private val SpreadSpacing = 8.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(model: ReaderViewModel) {
     val context = LocalContext.current
@@ -217,12 +190,26 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     fun spreadOf(page: Int) = spreads.indexOfFirst { page - 1 in it }
 
+    // Where a turn still animating is headed, so a quick second turn goes on from
+    // there rather than from the page the list has not left yet.
+    var turnTarget by remember { mutableStateOf<Int?>(null) }
+
+    fun showSpread(spread: Int) {
+        turnTarget = spread
+
+        scope.launch {
+            try {
+                listState.animateScrollToItem(spread)
+            } finally {
+                if (turnTarget == spread) turnTarget = null
+            }
+        }
+    }
+
     fun turn(delta: Int) {
         if (spreads.isEmpty()) return
 
-        scope.launch {
-            listState.scrollToItem((listState.firstVisibleItemIndex + delta).coerceIn(0, spreads.lastIndex))
-        }
+        showSpread(((turnTarget ?: listState.firstVisibleItemIndex) + delta).coerceIn(0, spreads.lastIndex))
     }
 
     fun onTap(x: Float) {
@@ -268,7 +255,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         return@repeatOnLifecycle
                     }
 
-                    listState.scrollToItem(listState.firstVisibleItemIndex + 1)
+                    listState.animateScrollToItem(listState.firstVisibleItemIndex + 1)
                 }
             }
         }
@@ -373,53 +360,32 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     var timerDialogShown by remember { mutableStateOf(false) }
 
-    var fabExpanded by remember { mutableStateOf(false) }
-    var scrolledForward by remember { mutableStateOf(false) }
-
-    val scrollDirectionConnection = remember(vertical, reverse) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = if (vertical) available.y else available.x
-                val forward = if (reverse) delta else -delta
-
-                if (forward > 0f) scrolledForward = true
-                else if (forward < 0f) scrolledForward = false
-
-                return Offset.Zero
-            }
-        }
-    }
-
     val saved = DownloadManager.getInstance(context).isSaved(galleryID)
     val save = rememberSaveAction(galleryID, priority = true)
 
-    val fabActions = listOf(
-        ReaderFabAction(
+    val actions = listOf(
+        ReaderAction(
             label = stringResource(if (saved) R.string.reader_fab_download_cancel else R.string.reader_fab_download),
             icon = {
                 if (saved && downloadState !is DownloadState.Complete) downloadingPainter()
                 else painterResource(R.drawable.ic_download)
             },
+            progress = (downloadState as? DownloadState.Downloading)
+                ?.takeIf { saved && it.total > 0 }
+                ?.let { it.completed.toFloat() / it.total },
         ) {
             if (saved) DownloadService.unsave(context, galleryID)
             else save()
         },
-        ReaderFabAction(
-            label = stringResource(R.string.reader_fab_retry),
-            icon = { painterResource(R.drawable.refresh) },
-        ) {
-            DownloadService.download(context, galleryID)
-        },
-        ReaderFabAction(
+        ReaderAction(
             label = stringResource(if (model.cameraEnabled) R.string.reader_fab_auto_cancel else R.string.reader_fab_auto),
             icon = { painterResource(if (model.cameraEnabled) R.drawable.eye_off_white else R.drawable.eye_white) },
         ) {
             toggleCamera()
         },
-        ReaderFabAction(
+        ReaderAction(
             label = stringResource(if (model.pageTurnInterval != null) R.string.reader_fab_timer_cancel else R.string.reader_fab_timer),
             icon = { painterResource(if (model.pageTurnInterval != null) R.drawable.timer_off_white else R.drawable.timer_white) },
-            closesMenu = true,
         ) {
             if (model.pageTurnInterval != null) model.pageTurnInterval = null
             else timerDialogShown = true
@@ -429,16 +395,23 @@ fun ReaderScreen(model: ReaderViewModel) {
     val background = MaterialTheme.colorScheme.background
 
     Scaffold(
-        floatingActionButton = {
+        bottomBar = {
             AnimatedVisibility(
-                visible = chromeVisible && !scrolledForward,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
+                visible = chromeVisible,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
             ) {
-                ReaderFabMenu(
-                    expanded = fabExpanded,
-                    onExpandedChange = { fabExpanded = it },
-                    actions = fabActions,
+                ReaderBottomBar(
+                    currentPage = model.currentPage,
+                    pageCount = model.pageCount,
+                    reversed = reversed,
+                    actions = actions,
+                    onPageSelected = { page ->
+                        val spread = spreadOf(page)
+
+                        if (spread >= 0 && spread != listState.firstVisibleItemIndex)
+                            showSpread(spread)
+                    },
                 )
             }
         },
@@ -484,8 +457,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollDirectionConnection),
+                        .fillMaxSize(),
                     reverseLayout = reverse,
                     verticalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,
@@ -495,15 +467,18 @@ fun ReaderScreen(model: ReaderViewModel) {
                 LazyRow(
                     state = listState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollDirectionConnection),
+                        .fillMaxSize(),
                     reverseLayout = reverse,
                     horizontalArrangement = Arrangement.spacedBy(SpreadSpacing),
                     flingBehavior = flingBehavior,
                     content = content,
                 )
 
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = padding.calculateBottomPadding())
+            ) {
                 AnimatedVisibility(
                     visible = chromeVisible,
                     enter = slideInVertically { -it } + fadeIn(),
@@ -512,7 +487,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                     ReaderTopBar(
                         title = galleryInfo?.title ?: stringResource(R.string.reader_loading),
                         onBack = { activity?.finish() },
-                        color = background.copy(alpha = TOP_BAR_ALPHA),
                     )
                 }
 
@@ -520,33 +494,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clipToBounds()
                 ) {
-                    if (vertical)
-                        FastScroller(
-                            listState,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .fillMaxHeight()
-                                .padding(
-                                    bottom = padding.calculateBottomPadding(),
-                                    end = padding.calculateEndPadding(LocalLayoutDirection.current),
-                                ),
-                            reversed = reverse,
-                            snapToItems = settings.readerSnap,
-                        )
-                    else
-                        FastScroller(
-                            listState,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(bottom = padding.calculateBottomPadding()),
-                            orientation = Orientation.Horizontal,
-                            reversed = reverse,
-                            snapToItems = settings.readerSnap,
-                        )
-
                     EyeBlinkCard(
                         state = eyeBlink,
                         visible = model.cameraEnabled,
@@ -554,8 +502,6 @@ fun ReaderScreen(model: ReaderViewModel) {
                             .align(Alignment.TopCenter)
                             .padding(top = 8.dp),
                     )
-
-                    ReaderOptionsSheet(handleVisible = chromeVisible && !scrolledForward)
                 }
             }
         }
@@ -615,37 +561,4 @@ private fun LazyListState.shownSpreads(): Pair<Int, Int>? {
         ?.index ?: first
 
     return first to maxOf(first, lastFullyShown)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReaderTopBar(
-    title: String,
-    onBack: () -> Unit,
-    color: Color,
-) {
-    Surface(color = color) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(TopAppBarDefaults.windowInsets)
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_back))
-            }
-
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-            )
-        }
-    }
 }
