@@ -87,10 +87,10 @@ data class Settings(
 
     val tapSides: Boolean = true,
     val readerLayout: ReaderLayout = ReaderLayout.AUTO,
-    val readerOrientation: ReaderOrientation = ReaderOrientation.VERTICAL,
+    val readerOrientation: ReaderOrientation = ReaderOrientation.HORIZONTAL,
     val readerReverse: Boolean = false,
-    val readerSnap: Boolean = false,
-    val readerPadding: Boolean = false,
+    val readerSnap: Boolean = true,
+    val readerPadding: Boolean = true,
     val multipagePortrait: Boolean = false,
     val multipageFit: MultipageFit = MultipageFit.SCREEN,
     val multipageOrder: MultipageOrder = MultipageOrder.AUTO,
@@ -191,6 +191,15 @@ private fun withReaderOptions(stored: JsonObject): JsonObject {
             )
         )
 
+        // The reader these settings were written for scrolled down the gallery,
+        // whatever the reader opens on now.
+        put(
+            "readerOrientation",
+            json.encodeToJsonElement(ReaderOrientation.serializer(), ReaderOrientation.VERTICAL),
+        )
+        put("readerSnap", JsonPrimitive(false))
+        put("readerPadding", JsonPrimitive(false))
+
         if (rightToLeft && "multipageOrder" !in stored)
             put("multipageOrder", json.encodeToJsonElement(MultipageOrder.serializer(), MultipageOrder.RTL))
     }
@@ -238,6 +247,9 @@ internal fun settingsFromLegacy(legacy: Map<String, Any?>): Settings {
         simplifiedSearch = boolean("simplified_search", defaults.simplifiedSearch),
         tapSides = boolean("tap_sides", defaults.tapSides),
         readerLayout = if (boolean("multipage", false)) ReaderLayout.AUTO else ReaderLayout.SINGLE,
+        readerOrientation = ReaderOrientation.VERTICAL,
+        readerSnap = false,
+        readerPadding = false,
         multipagePortrait = boolean("multipage_portrait", defaults.multipagePortrait),
         multipageFit = when (string("multipage_fit")) {
             "fill" -> MultipageFit.FILL

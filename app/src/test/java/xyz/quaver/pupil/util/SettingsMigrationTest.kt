@@ -132,9 +132,43 @@ class SettingsMigrationTest {
         )
 
         assertEquals(
-            Settings(beta = true, readerLayout = ReaderLayout.AUTO, multipageOrder = MultipageOrder.RTL),
+            Settings(
+                beta = true,
+                readerLayout = ReaderLayout.AUTO,
+                multipageOrder = MultipageOrder.RTL,
+                readerOrientation = ReaderOrientation.VERTICAL,
+                readerSnap = false,
+                readerPadding = false,
+            ),
             read,
         )
+    }
+
+    @Test
+    fun `settings written before the reader options keep the reader that scrolled`() = runTest {
+        val read = SettingsSerializer.readFrom(
+            ByteArrayInputStream("""{"beta":true}""".encodeToByteArray())
+        )
+
+        assertEquals(ReaderOrientation.VERTICAL, read.readerOrientation)
+        assertEquals(false, read.readerSnap)
+        assertEquals(false, read.readerPadding)
+
+        val legacy = settingsFromLegacy(mapOf("beta" to true))
+
+        assertEquals(ReaderOrientation.VERTICAL, legacy.readerOrientation)
+        assertEquals(false, legacy.readerSnap)
+        assertEquals(false, legacy.readerPadding)
+    }
+
+    @Test
+    fun `a reader opened for the first time turns pages sideways`() {
+        val fresh = Settings()
+
+        assertEquals(ReaderOrientation.HORIZONTAL, fresh.readerOrientation)
+        assertEquals(true, fresh.readerSnap)
+        assertEquals(true, fresh.readerPadding)
+        assertEquals(ReaderLayout.AUTO, fresh.readerLayout)
     }
 
     @Test
@@ -171,8 +205,17 @@ class SettingsMigrationTest {
     fun `a field added later reads as its default`() = runTest {
         val read = SettingsSerializer.readFrom(ByteArrayInputStream("""{"beta":true}""".encodeToByteArray()))
 
-        // Except the layout, which a file this old is read as never having paired
-        // pages rather than as the default that came after it.
-        assertEquals(Settings(beta = true, readerLayout = ReaderLayout.SINGLE), read)
+        // Except the reader's own, which a file this old is read as the reader it
+        // was written for rather than as the defaults that came after it.
+        assertEquals(
+            Settings(
+                beta = true,
+                readerLayout = ReaderLayout.SINGLE,
+                readerOrientation = ReaderOrientation.VERTICAL,
+                readerSnap = false,
+                readerPadding = false,
+            ),
+            read,
+        )
     }
 }
