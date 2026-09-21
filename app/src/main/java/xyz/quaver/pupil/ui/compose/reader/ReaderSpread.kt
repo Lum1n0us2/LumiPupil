@@ -94,6 +94,7 @@ fun ReaderSpread(
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentPages by rememberUpdatedState(pages)
 
     var width by remember { mutableIntStateOf(0) }
 
@@ -102,11 +103,7 @@ fun ReaderSpread(
     // recompose with every page that downloads, so the listeners stay the same.
     val onClick = remember { { offset: Offset -> currentOnTap(offset.x / width.coerceAtLeast(1)) } }
     val onLongClick = remember {
-        { offset: Offset ->
-            val half = if (offset.x / width.coerceAtLeast(1) < 0.5f) 0 else pages.lastIndex
-
-            currentOnLongPress(pages[half])
-        }
+        { offset: Offset -> currentOnLongPress(pressedPage(currentPages, offset.x / width.coerceAtLeast(1))) }
     }
 
     // Image progress is not snapshot state, and a failed page can be put back on
@@ -174,7 +171,11 @@ fun ReaderSpread(
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { currentOnTap(it.x / size.width.coerceAtLeast(1)) },
-                            onLongPress = { currentOnLongPress(pages.first()) },
+                            onLongPress = {
+                                currentOnLongPress(
+                                    pressedPage(currentPages, it.x / size.width.coerceAtLeast(1))
+                                )
+                            },
                         )
                     },
                 verticalArrangement = Arrangement.Center,
@@ -196,3 +197,6 @@ fun ReaderSpread(
         }
     }
 }
+
+/** The page of a spread under a press, from the fraction across it. */
+private fun pressedPage(pages: List<Int>, x: Float) = pages[if (x < 0.5f) 0 else pages.lastIndex]

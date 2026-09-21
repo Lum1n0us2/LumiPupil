@@ -371,33 +371,33 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     // Which page the sheet's buttons act on: the one long pressed, or the first
     // of the spread on screen when the sheet was opened from the bar.
-    var targetPage by remember { mutableIntStateOf(0) }
+    var targetPage by rememberSaveable { mutableIntStateOf(0) }
     val actedPage = targetPage.takeIf { it > 0 } ?: model.currentPage
 
-    suspend fun pageImage(): PageImage? {
-        val page = actedPage - 1
-
-        return withContext(Dispatchers.IO) {
-            model.cache.getImage(page)?.let { file ->
-                PageImage(file.uri, "Pupil-$galleryID-${page + 1}.${file.name.substringAfterLast('.', "webp")}")
-            }
+    suspend fun pageImage(page: Int): PageImage? = withContext(Dispatchers.IO) {
+        model.cache.getImage(page - 1)?.let { file ->
+            PageImage(file.uri, "Pupil-$galleryID-$page.${file.name.substringAfterLast('.', "webp")}")
         }
     }
 
-    // The page is copied once the picker says where it goes, so the image it was
-    // asked for waits here for the answer.
-    var pageToSave by remember { mutableStateOf<PageImage?>(null) }
+    // Which page the picker is being asked about, kept as the page itself: the
+    // answer can outlive this process, and the page is looked up again for it.
+    var pageToSave by rememberSaveable { mutableIntStateOf(0) }
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(SAVED_PAGE_MIME_TYPE)
     ) { target ->
-        val image = pageToSave
-        pageToSave = null
+        val page = pageToSave
+        pageToSave = 0
 
-        if (target == null || image == null) return@rememberLauncherForActivityResult
+        if (target == null || page <= 0) return@rememberLauncherForActivityResult
 
         scope.launch {
-            val message = runCatching { context.copyImage(image.source, target) }.fold(
+            val message = runCatching {
+                val image = pageImage(page) ?: error("Page $page is not on the device")
+
+                context.copyImage(image.source, target)
+            }.fold(
                 onSuccess = { R.string.reader_image_saved },
                 onFailure = { R.string.reader_image_save_failed },
             )
@@ -406,15 +406,27 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
+    // A page still on its way has nothing to hand over, and saying so beats a
+    // button that does nothing.
     fun savePage() = scope.launch {
-        val image = pageImage() ?: return@launch
+        val image = pageImage(actedPage)
 
-        pageToSave = image
+        if (image == null) {
+            Toast.makeText(context, R.string.reader_image_save_failed, Toast.LENGTH_SHORT).show()
+            return@launch
+        }
+
+        pageToSave = actedPage
         saveLauncher.launch(image.displayName)
     }
 
     fun sharePage() = scope.launch {
-        val image = pageImage() ?: return@launch
+        val image = pageImage(actedPage)
+
+        if (image == null) {
+            Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
+            return@launch
+        }
 
         runCatching { context.shareImage(image) }.onFailure {
             Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
