@@ -76,3 +76,14 @@ suspend fun Context.shareImage(image: PageImage) {
         startActivity(Intent.createChooser(it, null))
     }
 }
+
+/** Hands the gallery on as a link anyone can open. */
+fun Context.shareGallery(galleryID: Int, title: String) {
+    Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(Intent.EXTRA_TEXT, "https://hitomi.la/galleries/$galleryID.html")
+    }.let {
+        startActivity(Intent.createChooser(it, null))
+    }
+}

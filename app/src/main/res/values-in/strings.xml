@@ -109,12 +109,14 @@
     <string name="reader_fab_timer">Balik halaman dengan pengatur waktu</string>
     <string name="reader_fab_timer_cancel">Berhenti balik halaman dengan pengatur waktu</string>
     <string name="reader_timer_interval">Detik per halaman</string>
-    <string name="reader_save_page">Simpan halaman %1$d</string>
-    <string name="reader_share_page">Bagikan halaman %1$d</string>
     <string name="reader_image_saved">Gambar tersimpan</string>
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
     <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_action_favorite">Favorit</string>
+    <string name="reader_action_save_page">Simpan halaman</string>
+    <string name="reader_action_share_page">Bagikan halaman</string>
+    <string name="reader_action_share_gallery">Bagikan galeri</string>
     <string name="reader_preset_default">Bawaan</string>
     <string name="reader_preset_right_to_left">Kanan ke kiri</string>
     <string name="reader_preset_webtoon">Webtoon</string>

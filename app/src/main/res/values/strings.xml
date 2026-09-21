@@ -136,12 +136,14 @@
     <string name="reader_fab_timer">Turn pages on a timer</string>
     <string name="reader_fab_timer_cancel">Stop turning pages on a timer</string>
     <string name="reader_timer_interval">Seconds per page</string>
-    <string name="reader_save_page">Save page %1$d</string>
-    <string name="reader_share_page">Share page %1$d</string>
     <string name="reader_image_saved">Image saved</string>
     <string name="reader_image_save_failed">Could not save the image</string>
     <string name="reader_image_share_failed">Could not share the image</string>
     <string name="reader_options">Reader options</string>
+    <string name="reader_action_favorite">Favorite</string>
+    <string name="reader_action_save_page">Save page</string>
+    <string name="reader_action_share_page">Share page</string>
+    <string name="reader_action_share_gallery">Share gallery</string>
     <string name="reader_preset_default">Default</string>
     <string name="reader_preset_right_to_left">Right to left</string>
     <string name="reader_preset_webtoon">Webtoon</string>

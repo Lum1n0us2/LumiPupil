@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,8 +63,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,37 +78,59 @@ import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.Settings
 
-/** The reader's [actions] and options, in a bottom sheet opened from a three-dot button. */
+/** What the sheet offers as a row of buttons above everything else. */
+class ReaderQuickAction(
+    val label: String,
+    val icon: @Composable () -> Painter,
+    val onClick: () -> Unit,
+)
+
+/** The reader's [quickActions], [actions] and options, in a bottom sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderOptionsButton(actions: List<ReaderAction>, onOpen: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-
-    IconButton(
-        onClick = {
-            onOpen()
-            expanded = true
-        }
+fun ReaderOptionsSheet(
+    quickActions: List<ReaderQuickAction>,
+    actions: List<ReaderAction>,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reader_options))
-    }
-
-    if (expanded)
-        ModalBottomSheet(
-            onDismissRequest = { expanded = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            actions.forEach { action ->
-                ReaderActionItem(action) {
-                    expanded = false
-                    action.onClick()
+            quickActions.forEach { action ->
+                Column(
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(onClick = action.onClick)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(action.icon(), contentDescription = null)
+                    Spacer(Modifier.height(4.dp))
+                    Text(action.label, style = MaterialTheme.typography.labelMedium)
                 }
             }
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-            ReaderOptions(settings.value) { transform -> settings.update(transform) }
         }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        actions.forEach { action ->
+            ReaderActionItem(action) {
+                onDismiss()
+                action.onClick()
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        ReaderOptions(settings.value) { transform -> settings.update(transform) }
+    }
 }
 
 /** The ways of reading a gallery that the options mostly come down to. */

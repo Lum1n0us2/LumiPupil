@@ -107,12 +107,14 @@
     <string name="reader_fab_timer">定时翻页</string>
     <string name="reader_fab_timer_cancel">停止定时翻页</string>
     <string name="reader_timer_interval">每页秒数</string>
-    <string name="reader_save_page">保存第 %1$d 页</string>
-    <string name="reader_share_page">分享第 %1$d 页</string>
     <string name="reader_image_saved">图片已保存</string>
     <string name="reader_image_save_failed">无法保存图片</string>
     <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_options">阅读器选项</string>
+    <string name="reader_action_favorite">收藏</string>
+    <string name="reader_action_save_page">保存页面</string>
+    <string name="reader_action_share_page">分享页面</string>
+    <string name="reader_action_share_gallery">分享画廊</string>
     <string name="reader_preset_default">默认</string>
     <string name="reader_preset_right_to_left">从右到左</string>
     <string name="reader_preset_webtoon">条漫</string>
