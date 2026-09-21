@@ -34,9 +34,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ExpandLess
@@ -98,43 +101,51 @@ fun ReaderOptionsSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+        // Taller than the sheet once the options are unfolded, and the
+        // navigation bar takes a bite out of what is left.
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
         ) {
-            quickActions.forEach { action ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = action.onClick)
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(action.icon(), contentDescription = null)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        action.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center,
-                    )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                quickActions.forEach { action ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = action.onClick)
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(action.icon(), contentDescription = null)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            action.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
-        }
 
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-        actions.forEach { action ->
-            ReaderActionItem(action) {
-                onDismiss()
-                action.onClick()
+            actions.forEach { action ->
+                ReaderActionItem(action) {
+                    onDismiss()
+                    action.onClick()
+                }
             }
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            ReaderOptions(settings.value) { transform -> settings.update(transform) }
         }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-        ReaderOptions(settings.value) { transform -> settings.update(transform) }
     }
 }
 
