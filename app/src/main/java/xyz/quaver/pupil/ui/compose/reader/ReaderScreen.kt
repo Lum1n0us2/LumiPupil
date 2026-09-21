@@ -122,11 +122,11 @@ import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
+import xyz.quaver.pupil.util.copyImage
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
-import xyz.quaver.pupil.util.saveToDownloadFolder
 import xyz.quaver.pupil.util.shareGallery
 import xyz.quaver.pupil.util.shareImage
 
@@ -135,6 +135,8 @@ private const val MAX_PAGE_TURN_INTERVAL = 60
 private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 
 private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
+
+private const val SAVED_PAGE_MIME_TYPE = "image/*"
 
 private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
@@ -376,15 +378,33 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
+    // The page is copied once the picker says where it goes, so the image it was
+    // asked for waits here for the answer.
+    var pageToSave by remember { mutableStateOf<PageImage?>(null) }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(SAVED_PAGE_MIME_TYPE)
+    ) { target ->
+        val image = pageToSave
+        pageToSave = null
+
+        if (target == null || image == null) return@rememberLauncherForActivityResult
+
+        scope.launch {
+            val message = runCatching { context.copyImage(image.source, target) }.fold(
+                onSuccess = { R.string.reader_image_saved },
+                onFailure = { R.string.reader_image_save_failed },
+            )
+
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun savePage() = scope.launch {
         val image = currentPageImage() ?: return@launch
 
-        val message = runCatching { context.saveToDownloadFolder(image) }.fold(
-            onSuccess = { R.string.reader_image_saved },
-            onFailure = { R.string.reader_image_save_failed },
-        )
-
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        pageToSave = image
+        saveLauncher.launch(image.displayName)
     }
 
     fun sharePage() = scope.launch {
