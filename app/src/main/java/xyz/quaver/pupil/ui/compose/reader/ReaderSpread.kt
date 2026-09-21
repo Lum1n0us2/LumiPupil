@@ -78,7 +78,7 @@ private sealed interface SpreadImage {
  * they have all arrived.
  *
  * [onTap] is handed where across the spread the tap landed, from 0 at the left
- * edge to 1 at the right.
+ * edge to 1 at the right, and [onLongPress] the page pressed.
  */
 @Composable
 fun ReaderSpread(
@@ -88,12 +88,13 @@ fun ReaderSpread(
     label: String,
     contentScale: ContentScale,
     onTap: (Float) -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentPages by rememberUpdatedState(pages)
 
     var width by remember { mutableIntStateOf(0) }
 
@@ -101,7 +102,9 @@ fun ReaderSpread(
     // listener restarts its gesture detection and drops that tap. The pages
     // recompose with every page that downloads, so the listeners stay the same.
     val onClick = remember { { offset: Offset -> currentOnTap(offset.x / width.coerceAtLeast(1)) } }
-    val onLongClick = remember { { _: Offset -> currentOnLongPress() } }
+    val onLongClick = remember {
+        { offset: Offset -> currentOnLongPress(pressedPage(currentPages, offset.x / width.coerceAtLeast(1))) }
+    }
 
     // Image progress is not snapshot state, and a failed page can be put back on
     // its way by a retry, so it is asked after until the spread is on disk.
@@ -166,7 +169,14 @@ fun ReaderSpread(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) }
+                        detectTapGestures(
+                            onTap = { currentOnTap(it.x / size.width.coerceAtLeast(1)) },
+                            onLongPress = {
+                                currentOnLongPress(
+                                    pressedPage(currentPages, it.x / size.width.coerceAtLeast(1))
+                                )
+                            },
+                        )
                     },
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,3 +197,6 @@ fun ReaderSpread(
         }
     }
 }
+
+/** The page of a spread under a press, from the fraction across it. */
+private fun pressedPage(pages: List<Int>, x: Float) = pages[if (x < 0.5f) 0 else pages.lastIndex]

@@ -55,6 +55,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -68,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -104,6 +107,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.compose.GalleryDownload
@@ -119,11 +123,12 @@ import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
+import xyz.quaver.pupil.util.copyImage
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
-import xyz.quaver.pupil.util.saveToDownloadFolder
+import xyz.quaver.pupil.util.shareGallery
 import xyz.quaver.pupil.util.shareImage
 
 private const val PAGE_TURN_INTERVAL_KEY = "reader_timer_interval"
@@ -131,6 +136,8 @@ private const val MAX_PAGE_TURN_INTERVAL = 60
 private const val DEFAULT_PAGE_TURN_INTERVAL = 5
 
 private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
+
+private const val SAVED_PAGE_MIME_TYPE = "image/*"
 
 private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
@@ -360,40 +367,120 @@ fun ReaderScreen(model: ReaderViewModel) {
             DownloadService.download(context, galleryID)
     }
 
-    var pageActions by remember { mutableStateOf<List<PageAction>?>(null) }
+    var optionsOpen by remember { mutableStateOf(false) }
 
-    fun showPageActions(pages: List<Int>) = scope.launch {
-        val images = withContext(Dispatchers.IO) {
-            pages.mapNotNull { page ->
-                model.cache.getImage(page)?.let { file ->
-                    page to PageImage(file.uri, "Pupil-$galleryID-${page + 1}.${file.name.substringAfterLast('.', "webp")}")
-                }
-            }
+    // Which page the sheet's buttons act on: the one long pressed, or the first
+    // of the spread on screen when the sheet was opened from the bar.
+    var targetPage by rememberSaveable { mutableIntStateOf(0) }
+    val actedPage = targetPage.takeIf { it > 0 } ?: model.currentPage
+
+    suspend fun pageImage(page: Int): PageImage? = withContext(Dispatchers.IO) {
+        model.cache.getImage(page - 1)?.let { file ->
+            PageImage(file.uri, "Pupil-$galleryID-$page.${file.name.substringAfterLast('.', "webp")}")
+        }
+    }
+
+    // Which page the picker is being asked about, kept as the page itself: the
+    // answer can outlive this process, and the page is looked up again for it.
+    var pageToSave by rememberSaveable { mutableIntStateOf(0) }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(SAVED_PAGE_MIME_TYPE)
+    ) { target ->
+        val page = pageToSave
+        pageToSave = 0
+
+        if (target == null || page <= 0) return@rememberLauncherForActivityResult
+
+        scope.launch {
+            val message = runCatching {
+                val image = pageImage(page) ?: error("Page $page is not on the device")
+
+                context.copyImage(image.source, target)
+            }.fold(
+                onSuccess = { R.string.reader_image_saved },
+                onFailure = { R.string.reader_image_save_failed },
+            )
+
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // A page still on its way has nothing to hand over, and saying so beats a
+    // button that does nothing.
+    fun savePage() = scope.launch {
+        val image = pageImage(actedPage)
+
+        if (image == null) {
+            Toast.makeText(context, R.string.reader_image_save_failed, Toast.LENGTH_SHORT).show()
+            return@launch
         }
 
-        if (images.isEmpty()) return@launch
+        pageToSave = actedPage
+        saveLauncher.launch(image.displayName)
+    }
 
-        pageActions = images.flatMap { (page, image) ->
-            listOf(
-                PageAction(context.getString(R.string.reader_save_page, page + 1)) {
-                    scope.launch {
-                        val message = runCatching { context.saveToDownloadFolder(image) }.fold(
-                            onSuccess = { R.string.reader_image_saved },
-                            onFailure = { R.string.reader_image_save_failed },
-                        )
+    fun sharePage() = scope.launch {
+        val image = pageImage(actedPage)
 
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                    }
+        if (image == null) {
+            Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
+            return@launch
+        }
+
+        runCatching { context.shareImage(image) }.onFailure {
+            Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Saving or sharing a page is offered where a page was named: a long press
+    // picks one out, while the bar is about the gallery as a whole.
+    val quickActions = buildList {
+        add(
+            ReaderQuickAction(
+                label = stringResource(R.string.reader_action_favorite),
+                icon = {
+                    painterResource(
+                        if (favorites.contains(galleryID)) R.drawable.ic_star_filled
+                        else R.drawable.ic_star_empty
+                    )
                 },
-                PageAction(context.getString(R.string.reader_share_page, page + 1)) {
-                    scope.launch {
-                        runCatching { context.shareImage(image) }.onFailure {
-                            Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
+            ) {
+                favorites.toggle(galleryID)
+            }
+        )
+
+        if (targetPage > 0) {
+            add(
+                ReaderQuickAction(
+                    label = stringResource(R.string.reader_save_page, actedPage),
+                    icon = { painterResource(R.drawable.download) },
+                ) {
+                    optionsOpen = false
+                    savePage()
+                }
+            )
+
+            add(
+                ReaderQuickAction(
+                    label = stringResource(R.string.reader_share_page, actedPage),
+                    icon = { rememberVectorPainter(Icons.Default.Share) },
+                ) {
+                    optionsOpen = false
+                    sharePage()
+                }
             )
         }
+
+        add(
+            ReaderQuickAction(
+                label = stringResource(R.string.reader_action_share_gallery),
+                icon = { rememberVectorPainter(Icons.Default.Link) },
+            ) {
+                optionsOpen = false
+                context.shareGallery(galleryID, galleryInfo?.title.orEmpty())
+            }
+        )
     }
 
     var timerDialogShown by remember { mutableStateOf(false) }
@@ -458,8 +545,11 @@ fun ReaderScreen(model: ReaderViewModel) {
                     pageCount = model.pageCount,
                     reversed = reversed,
                     downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
-                    actions = actions,
                     onInteraction = ::keepChrome,
+                    onOptionsClick = {
+                        targetPage = 0
+                        optionsOpen = true
+                    },
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 
@@ -494,7 +584,11 @@ fun ReaderScreen(model: ReaderViewModel) {
                         label = spread.joinToString("-") { (it + 1).toString() },
                         contentScale = contentScale,
                         onTap = ::onTap,
-                        onLongPress = { showPageActions(spread) },
+                        onLongPress = { page ->
+                            keepChrome()
+                            targetPage = page + 1
+                            optionsOpen = true
+                        },
                         modifier = when {
                             settings.readerPadding -> Modifier.fillParentMaxSize()
                             vertical -> Modifier
@@ -587,9 +681,12 @@ fun ReaderScreen(model: ReaderViewModel) {
             onDismiss = { confirmRemove = false },
         )
 
-    pageActions?.let { actions ->
-        PageActionsDialog(actions, onDismiss = { pageActions = null })
-    }
+    if (optionsOpen)
+        ReaderOptionsSheet(
+            quickActions = quickActions,
+            actions = actions,
+            onDismiss = { optionsOpen = false },
+        )
 
     cameraDialogTitle?.let { title ->
         AlertDialog(

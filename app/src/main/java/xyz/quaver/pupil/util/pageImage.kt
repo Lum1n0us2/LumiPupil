@@ -23,11 +23,10 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import xyz.quaver.pupil.util.downloader.DownloadManager
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class PageImage(val source: Uri, val displayName: String) {
     val mimeType: String
@@ -36,15 +35,6 @@ class PageImage(val source: Uri, val displayName: String) {
 
             return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "image/$extension"
         }
-}
-
-suspend fun Context.saveToDownloadFolder(image: PageImage) = withContext(Dispatchers.IO) {
-    val target = DownloadManager.getInstance(this@saveToDownloadFolder).downloadFolderChild(image.displayName)
-
-    if (!target.exists())
-        target.createNewFile()
-
-    copyImage(image.source, target.uri)
 }
 
 suspend fun Context.copyImage(source: Uri, target: Uri) = withContext(Dispatchers.IO) {
@@ -72,6 +62,17 @@ suspend fun Context.shareImage(image: PageImage) {
         type = image.mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }.let {
+        startActivity(Intent.createChooser(it, null))
+    }
+}
+
+/** Hands the gallery on as the link this app opens for itself. */
+fun Context.shareGallery(galleryID: Int, title: String) {
+    Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(Intent.EXTRA_TEXT, "https://pupil-app.com/redirect/$galleryID")
     }.let {
         startActivity(Intent.createChooser(it, null))
     }

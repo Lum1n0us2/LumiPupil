@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -116,8 +117,8 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
  * The current page on a slider across the gallery, laid out right to left when
  * the pages are, so it moves the way they do. The page turns when the slider is
  * let go. The track ahead of the thumb is tinted where [downloadedPages] have
- * arrived, the way a video's buffered part is. The reader's actions and options
- * open from the end of the bar.
+ * arrived, the way a video's buffered part is. The end of the bar opens the
+ * reader's sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,9 +127,9 @@ fun ReaderBottomBar(
     pageCount: Int,
     reversed: Boolean,
     downloadedPages: List<Boolean>,
-    onInteraction: () -> Unit,
     onPageSelected: (Int) -> Unit,
-    actions: List<ReaderAction>,
+    onInteraction: () -> Unit,
+    onOptionsClick: () -> Unit,
 ) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val shownPage = dragged?.roundToInt() ?: currentPage
@@ -173,7 +174,14 @@ fun ReaderBottomBar(
                 }
             }
 
-            ReaderOptionsButton(actions, onInteraction)
+            IconButton(
+                onClick = {
+                    onInteraction()
+                    onOptionsClick()
+                }
+            ) {
+                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reader_options))
+            }
         }
     }
 }
