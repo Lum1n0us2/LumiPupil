@@ -53,7 +53,6 @@ import xyz.quaver.pupil.util.Lock
 import xyz.quaver.pupil.util.LockManager
 import xyz.quaver.pupil.util.MultipageFit
 import xyz.quaver.pupil.util.MultipageOrder
-import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.NightMode
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -157,7 +156,6 @@ private fun SettingsScreen(
             title = stringResource(R.string.settings_multipage_portrait_title),
             summary = stringResource(R.string.settings_multipage_portrait_summary),
             checked = current.multipagePortrait,
-            enabled = current.readerLayout == ReaderLayout.AUTO,
             onCheckedChange = { portrait -> settings.update { it.copy(multipagePortrait = portrait) } },
         )
         ListPreference(
@@ -167,7 +165,6 @@ private fun SettingsScreen(
                 MultipageFit.SCREEN to stringResource(R.string.settings_multipage_fit_screen),
                 MultipageFit.FILL to stringResource(R.string.settings_multipage_fit_fill),
             ),
-            enabled = current.readerLayout != ReaderLayout.SINGLE,
             onValueChange = { fit -> settings.update { it.copy(multipageFit = fit) } },
         )
         ListPreference(
@@ -178,14 +175,12 @@ private fun SettingsScreen(
                 MultipageOrder.LTR to stringResource(R.string.settings_multipage_order_ltr),
                 MultipageOrder.RTL to stringResource(R.string.settings_multipage_order_rtl),
             ),
-            enabled = current.readerLayout != ReaderLayout.SINGLE,
             onValueChange = { order -> settings.update { it.copy(multipageOrder = order) } },
         )
         SwitchPreference(
             title = stringResource(R.string.settings_multipage_cover_title),
             summary = stringResource(R.string.settings_multipage_cover_summary),
             checked = current.multipageCover,
-            enabled = current.readerLayout != ReaderLayout.SINGLE,
             onCheckedChange = { cover -> settings.update { it.copy(multipageCover = cover) } },
         )
         SwitchPreference(

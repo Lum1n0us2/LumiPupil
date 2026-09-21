@@ -144,7 +144,12 @@ class SettingsStore(private val fileName: String) {
     }
 }
 
-private val json = Json { ignoreUnknownKeys = true }
+// Defaults are written too, so a field missing from a stored file means the
+// file predates it, which is what the reader options are migrated by.
+private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
 
 internal object SettingsSerializer : Serializer<Settings> {
     override val defaultValue = Settings()
@@ -162,22 +167,32 @@ internal object SettingsSerializer : Serializer<Settings> {
 
 /**
  * Settings written before the reader options sheet kept two pages as `multipage`
- * and the page order as `rtl`.
+ * and the page order as `rtl`. A file holding no layout at all is one of those,
+ * whatever the layout's default has since become.
+ *
+ * `rtl` turned the pages of a spread around and said which way a page turn went
+ * in the reader's sideways mode, which was never a stored one. It carries into
+ * the order of a spread, not into a reader that scrolls bottom to top.
  */
 private fun withReaderOptions(stored: JsonObject): JsonObject {
-    val multipage = stored["multipage"]?.jsonPrimitive?.booleanOrNull
-    val rtl = stored["rtl"]?.jsonPrimitive?.booleanOrNull
+    if ("readerLayout" in stored) return stored
 
-    if (multipage == null && rtl == null) return stored
+    val multipage = stored["multipage"]?.jsonPrimitive?.booleanOrNull
+    val rightToLeft = stored["rtl"]?.jsonPrimitive?.booleanOrNull == true
 
     return buildJsonObject {
         stored.forEach { (key, value) -> put(key, value) }
 
-        if (multipage == true && "readerLayout" !in stored)
-            put("readerLayout", json.encodeToJsonElement(ReaderLayout.serializer(), ReaderLayout.AUTO))
+        put(
+            "readerLayout",
+            json.encodeToJsonElement(
+                ReaderLayout.serializer(),
+                if (multipage == true) ReaderLayout.AUTO else ReaderLayout.SINGLE,
+            )
+        )
 
-        if (rtl != null && "readerReverse" !in stored)
-            put("readerReverse", JsonPrimitive(rtl))
+        if (rightToLeft && "multipageOrder" !in stored)
+            put("multipageOrder", json.encodeToJsonElement(MultipageOrder.serializer(), MultipageOrder.RTL))
     }
 }
 
@@ -231,11 +246,11 @@ internal fun settingsFromLegacy(legacy: Map<String, Any?>): Settings {
         multipageOrder = when (string("multipage_order")) {
             "ltr" -> MultipageOrder.LTR
             "rtl" -> MultipageOrder.RTL
-            else -> MultipageOrder.AUTO
+            else -> if (boolean("rtl", false)) MultipageOrder.RTL else MultipageOrder.AUTO
         },
         multipageCover = boolean("multipage_cover", defaults.multipageCover),
         volumePageTurn = boolean("volume_page_turn", defaults.volumePageTurn),
-        readerReverse = boolean("rtl", defaults.readerReverse),
+        readerReverse = defaults.readerReverse,
         downloadFolder = string("download_folder") ?: defaults.downloadFolder,
         downloadFolderName = string("download_folder_name") ?: defaults.downloadFolderName,
         downloadArchive = boolean("download_archive", defaults.downloadArchive),

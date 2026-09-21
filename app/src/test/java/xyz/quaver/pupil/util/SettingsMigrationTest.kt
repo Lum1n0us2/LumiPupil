@@ -63,7 +63,7 @@ class SettingsMigrationTest {
         assertEquals(true, settings.beta)
         assertEquals(false, settings.tapSides)
         assertEquals(ReaderLayout.AUTO, settings.readerLayout)
-        assertEquals(true, settings.readerReverse)
+        assertEquals(false, settings.readerReverse)
         assertEquals(MultipageFit.FILL, settings.multipageFit)
         assertEquals(MultipageOrder.RTL, settings.multipageOrder)
         assertEquals("-title-", settings.downloadFolderName)
@@ -121,7 +121,29 @@ class SettingsMigrationTest {
             ByteArrayInputStream("""{"multipage":true,"rtl":true,"beta":true}""".encodeToByteArray())
         )
 
-        assertEquals(Settings(beta = true, readerLayout = ReaderLayout.AUTO, readerReverse = true), read)
+        assertEquals(
+            Settings(beta = true, readerLayout = ReaderLayout.AUTO, multipageOrder = MultipageOrder.RTL),
+            read,
+        )
+    }
+
+    @Test
+    fun `settings written before the layout existed keep a single page`() = runTest {
+        val read = SettingsSerializer.readFrom(
+            ByteArrayInputStream("""{"beta":true,"rtl":true}""".encodeToByteArray())
+        )
+
+        assertEquals(ReaderLayout.SINGLE, read.readerLayout)
+        assertEquals(false, read.readerReverse)
+        assertEquals(MultipageOrder.RTL, read.multipageOrder)
+    }
+
+    @Test
+    fun `every field is written, so a stored layout is never taken for an old file`() = runTest {
+        val written = ByteArrayOutputStream().also { SettingsSerializer.writeTo(Settings(), it) }
+
+        assertEquals(true, written.toString().contains("readerLayout"))
+        assertEquals(Settings(), SettingsSerializer.readFrom(ByteArrayInputStream(written.toByteArray())))
     }
 
     @Test
