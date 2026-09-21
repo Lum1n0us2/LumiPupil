@@ -113,6 +113,10 @@
     <string name="reader_image_save_failed">无法保存图片</string>
     <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_options">阅读器选项</string>
+    <string name="reader_preset_default">默认</string>
+    <string name="reader_preset_right_to_left">从右到左</string>
+    <string name="reader_preset_webtoon">条漫</string>
+    <string name="reader_option_advanced">高级</string>
     <string name="reader_option_layout">布局</string>
     <string name="reader_option_layout_single">单页</string>
     <string name="reader_option_layout_double">双页</string>
@@ -166,8 +170,7 @@
     <string name="settings_multipage_order_auto">跟随翻页方向</string>
     <string name="settings_multipage_order_ltr">从左到右</string>
     <string name="settings_multipage_order_rtl">从右到左</string>
-    <string name="settings_multipage_cover_title">封面单独显示</string>
-    <string name="settings_multipage_cover_summary">封面之后的页面按照印刷顺序成对显示</string>
+    <string name="reader_option_cover">封面单独显示</string>
     <string name="settings_volume_page_turn_title">使用音量键翻页</string>
     <string name="settings_volume_page_turn_summary">音量加为上一页，音量减为下一页</string>
 

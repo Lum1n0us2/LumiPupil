@@ -134,6 +134,9 @@ private const val MULTIPAGE_PORTRAIT_MIN_WIDTH_DP = 600
 
 private val CHROME_TAP_REGION = 1 / 3f..2 / 3f
 
+/** How long the bars the reader opens itself stay, if they go unused. */
+private const val CHROME_LINGER = 5000L
+
 private val SpreadSpacing = 8.dp
 
 @Composable
@@ -186,8 +189,28 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     // Bars swiped in over a fullscreen window are never reported to it, so the
-    // reader shows the system bars itself and the toolbar goes with them.
-    var chromeVisible by rememberSaveable { mutableStateOf(false) }
+    // reader shows the system bars itself and the toolbar goes with them. The
+    // gallery opens with both out, and a tap on a page puts them away.
+    var chromeVisible by rememberSaveable { mutableStateOf(true) }
+
+    // The bars the reader opened are only there to be seen, and go on their own.
+    // Ones asked for, or used before they went, stay until they are dismissed.
+    var chromeAwaitsUse by rememberSaveable { mutableStateOf(true) }
+
+    fun keepChrome() {
+        chromeAwaitsUse = false
+    }
+
+    // Only while the reader is being looked at: bars that went in the background
+    // are gone when the gallery is come back to.
+    LaunchedEffect(chromeVisible, chromeAwaitsUse) {
+        if (!chromeVisible || !chromeAwaitsUse) return@LaunchedEffect
+
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(CHROME_LINGER)
+            chromeVisible = false
+        }
+    }
 
     LifecycleResumeEffect(insetsController, chromeVisible) {
         insetsController?.run {
@@ -225,7 +248,10 @@ fun ReaderScreen(model: ReaderViewModel) {
     fun onTap(x: Float) {
         when {
             chromeVisible -> chromeVisible = false
-            x in CHROME_TAP_REGION -> chromeVisible = true
+            x in CHROME_TAP_REGION -> {
+                chromeVisible = true
+                keepChrome()
+            }
             else -> turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
         }
     }
@@ -433,6 +459,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     reversed = reversed,
                     downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
                     actions = actions,
+                    onInteraction = ::keepChrome,
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 

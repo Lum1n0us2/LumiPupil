@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
@@ -47,6 +50,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -61,6 +67,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
@@ -72,10 +79,15 @@ import xyz.quaver.pupil.util.Settings
 /** The reader's [actions] and options, in a bottom sheet opened from a three-dot button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderOptionsButton(actions: List<ReaderAction>) {
+fun ReaderOptionsButton(actions: List<ReaderAction>, onOpen: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { expanded = true }) {
+    IconButton(
+        onClick = {
+            onOpen()
+            expanded = true
+        }
+    ) {
         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reader_options))
     }
 
@@ -97,11 +109,51 @@ fun ReaderOptionsButton(actions: List<ReaderAction>) {
         }
 }
 
+/** The ways of reading a gallery that the options mostly come down to. */
+private enum class ReaderPreset(
+    val label: Int,
+    val orientation: ReaderOrientation,
+    val reverse: Boolean,
+    val snap: Boolean,
+    val padding: Boolean,
+) {
+    DEFAULT(R.string.reader_preset_default, ReaderOrientation.HORIZONTAL, false, true, true),
+    RIGHT_TO_LEFT(R.string.reader_preset_right_to_left, ReaderOrientation.HORIZONTAL, true, true, true),
+    WEBTOON(R.string.reader_preset_webtoon, ReaderOrientation.VERTICAL, false, false, false),
+}
+
+private fun Settings.matches(preset: ReaderPreset) =
+    readerOrientation == preset.orientation &&
+        readerReverse == preset.reverse &&
+        readerSnap == preset.snap &&
+        readerPadding == preset.padding
+
+private fun Settings.with(preset: ReaderPreset) = copy(
+    readerOrientation = preset.orientation,
+    readerReverse = preset.reverse,
+    readerSnap = preset.snap,
+    readerPadding = preset.padding,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) -> Unit) {
     val vertical = options.readerOrientation == ReaderOrientation.VERTICAL
+    var advanced by remember { mutableStateOf(false) }
 
     Column(Modifier.padding(horizontal = 16.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ReaderPreset.entries.forEachIndexed { index, preset ->
+                SegmentedButton(
+                    selected = options.matches(preset),
+                    onClick = { onChange { it.with(preset) } },
+                    shape = SegmentedButtonDefaults.itemShape(index, ReaderPreset.entries.size),
+                ) {
+                    Text(stringResource(preset.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
         OptionRow(stringResource(R.string.reader_option_layout)) {
             Row {
                 listOf(
@@ -120,6 +172,26 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
                     }
                 }
             }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { advanced = !advanced }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(stringResource(R.string.reader_option_advanced), style = MaterialTheme.typography.titleMedium)
+            Icon(
+                if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+            )
+        }
+
+        if (!advanced) {
+            Box(Modifier.height(8.dp))
+            return@Column
         }
 
         OrientationPreview(
@@ -150,6 +222,14 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
                 Text(stringResource(R.string.reader_option_vertical), style = MaterialTheme.typography.labelMedium)
             }
         }
+
+        if (options.readerLayout != ReaderLayout.SINGLE)
+            SwitchOption(
+                stringResource(R.string.reader_option_cover),
+                options.multipageCover,
+            ) { cover ->
+                onChange { it.copy(multipageCover = cover) }
+            }
 
         SwitchOption(stringResource(R.string.reader_option_reverse), options.readerReverse) { reverse ->
             onChange { it.copy(readerReverse = reverse) }

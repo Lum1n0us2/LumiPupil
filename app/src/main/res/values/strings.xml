@@ -142,6 +142,10 @@
     <string name="reader_image_save_failed">Could not save the image</string>
     <string name="reader_image_share_failed">Could not share the image</string>
     <string name="reader_options">Reader options</string>
+    <string name="reader_preset_default">Default</string>
+    <string name="reader_preset_right_to_left">Right to left</string>
+    <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_option_advanced">Advanced</string>
     <string name="reader_option_layout">Layout</string>
     <string name="reader_option_layout_single">Single page</string>
     <string name="reader_option_layout_double">Two pages</string>
@@ -195,8 +199,7 @@
     <string name="settings_multipage_order_auto">Follow page turn direction</string>
     <string name="settings_multipage_order_ltr">Left to right</string>
     <string name="settings_multipage_order_rtl">Right to left</string>
-    <string name="settings_multipage_cover_title">Show cover alone</string>
-    <string name="settings_multipage_cover_summary">Pages after the cover pair up as they are printed</string>
+    <string name="reader_option_cover">Show cover alone</string>
     <string name="settings_volume_page_turn_title">Turn pages with volume keys</string>
     <string name="settings_volume_page_turn_summary">Volume up goes back, volume down goes forward</string>
 

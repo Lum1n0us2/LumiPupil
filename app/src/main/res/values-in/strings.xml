@@ -115,6 +115,10 @@
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
     <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_preset_default">Bawaan</string>
+    <string name="reader_preset_right_to_left">Kanan ke kiri</string>
+    <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_option_advanced">Lanjutan</string>
     <string name="reader_option_layout">Tata letak</string>
     <string name="reader_option_layout_single">Satu halaman</string>
     <string name="reader_option_layout_double">Dua halaman</string>
@@ -349,8 +353,7 @@
     <string name="settings_multipage_order_auto">Ikuti arah balik halaman</string>
     <string name="settings_multipage_order_ltr">Kiri ke kanan</string>
     <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
-    <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
-    <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
+    <string name="reader_option_cover">Tampilkan sampul sendirian</string>
     <string name="settings_volume_page_turn_title">Balik halaman dengan tombol volume</string>
     <string name="settings_volume_page_turn_summary">Volume atas untuk mundur, volume bawah untuk maju</string>
     <string name="search_no_result_empty_term">Tidak ada galeri yang cocok dengan istilah ini.</string>
