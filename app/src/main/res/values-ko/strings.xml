@@ -31,7 +31,6 @@
     <string name="update_release_note"># 릴리즈 노트(v%1$s)\n%2$s</string>
     <string name="settings_security_mode_summary">최근 앱 목록 창에서 앱 화면을 보이지 않게 합니다</string>
     <string name="settings_security_mode_title">보안 모드 활성화</string>
-    <string name="reader_go_to_page">이동</string>
     <string name="default_query_dialog_language_selector_none">미선택</string>
     <string name="default_query_dialog_filter_BL">BL물 필터</string>
     <string name="default_query_dialog_filter_guro">고어물 필터</string>
@@ -43,7 +42,6 @@
     <string name="main_drawer_group_contact_help">도움말</string>
     <string name="main_drawer_group_contact_homepage">홈페이지</string>
     <string name="main_drawer_group_contact_title">문의</string>
-    <string name="reader_fab_fullscreen">전체 화면</string>
     <string name="channel_download">다운로드</string>
     <string name="channel_download_description">다운로드 상태 알림</string>
     <string name="reader_fab_download">백그라운드 다운로드</string>
@@ -153,7 +151,6 @@
     <string name="reader_fab_retry">재시도</string>
     <string name="reader_fab_auto">눈 깜빡임 감지 스크롤</string>
     <string name="search_all">모든 갤러리 검색</string>
-    <string name="settings_rtl">좌측으로 페이지 넘기기</string>
     <string name="settings_manage_favorites">즐겨찾기 관리</string>
     <string name="settings_backup_failed">업로드 실패</string>
     <string name="settings_backup_share">백업 공유</string>
@@ -178,6 +175,17 @@
     <string name="reader_image_saved">이미지를 저장했습니다</string>
     <string name="reader_image_save_failed">이미지를 저장하지 못했습니다</string>
     <string name="reader_image_share_failed">이미지를 공유하지 못했습니다</string>
+    <string name="reader_options">리더 설정</string>
+    <string name="reader_option_layout">레이아웃</string>
+    <string name="reader_option_layout_single">한 페이지</string>
+    <string name="reader_option_layout_double">두 페이지</string>
+    <string name="reader_option_layout_auto">자동</string>
+    <string name="reader_option_orientation">방향</string>
+    <string name="reader_option_horizontal">가로</string>
+    <string name="reader_option_vertical">세로</string>
+    <string name="reader_option_reverse">역방향</string>
+    <string name="reader_option_snap">페이지 단위로 넘기기</string>
+    <string name="reader_option_padding">페이지를 화면에 맞추기</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>
     <string name="no_camera">이 장치에는 전면 카메라가 없습니다</string>
     <string name="error">오류</string>
@@ -265,8 +273,6 @@
     <string name="settings_reader_title">뷰어 설정</string>
     <string name="settings_tap_sides_title">좌우를 눌러 넘기기</string>
     <string name="settings_tap_sides_summary">읽기 시작하는 쪽을 누르면 뒤로 갑니다. 끄면 어디를 눌러도 앞으로 넘어갑니다</string>
-    <string name="settings_multipage_title">두 쪽 보기</string>
-    <string name="settings_multipage_summary">두 페이지를 한 번에 보여줍니다</string>
     <string name="settings_multipage_portrait_title">세로 화면에서도 사용</string>
     <string name="settings_multipage_portrait_summary">펼친 폴더블처럼 두 쪽이 들어갈 만큼 넓은 화면에서만 적용됩니다</string>
     <string name="settings_multipage_fit">페이지 크기 조정</string>

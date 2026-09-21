@@ -100,8 +100,6 @@
     <!-- READER -->
 
     <string name="reader_loading">加載中</string>
-    <string name="reader_go_to_page">轉到頁面</string>
-    <string name="reader_fab_fullscreen">全螢幕</string>>
     <string name="reader_fab_retry">重試</string>
     <string name="reader_fab_auto">眨眼捲動</string>
     <string name="reader_fab_auto_cancel">眨眼停止捲動</string>
@@ -113,6 +111,17 @@
     <string name="reader_image_saved">圖片已儲存</string>
     <string name="reader_image_save_failed">無法儲存圖片</string>
     <string name="reader_image_share_failed">無法分享圖片</string>
+    <string name="reader_options">閱讀器選項</string>
+    <string name="reader_option_layout">版面</string>
+    <string name="reader_option_layout_single">單頁</string>
+    <string name="reader_option_layout_double">雙頁</string>
+    <string name="reader_option_layout_auto">自動</string>
+    <string name="reader_option_orientation">方向</string>
+    <string name="reader_option_horizontal">橫向</string>
+    <string name="reader_option_vertical">縱向</string>
+    <string name="reader_option_reverse">反向</string>
+    <string name="reader_option_snap">按頁對齊</string>
+    <string name="reader_option_padding">頁面符合螢幕</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>
     <string name="reader_notification_text">正下載&#8230;</string>
@@ -193,7 +202,6 @@
     <string name="settings_miscellaneous_title">雜項</string>
     <string name="settings_tag_translation">標籤語言</string>
     <string name="settings_tag_translation_message">在GitHub上貢獻翻譯</string>
-    <string name="settings_rtl">從右至左翻頁</string>
     <string name="settings_security_mode_title">啟用安全模式</string>
     <string name="settings_security_mode_summary">啟用安全模式以在最近應用程式列表中隱藏螢幕內容</string>
     <string name="settings_dark_mode_title">暗黑模式</string>
@@ -336,8 +344,6 @@
     <string name="settings_reader_title">閱讀器設定</string>
     <string name="settings_tap_sides_title">點按兩側翻頁</string>
     <string name="settings_tap_sides_summary">點按閱讀起始的一側會往回翻；關閉時點按任何位置都會往前翻</string>
-    <string name="settings_multipage_title">雙頁顯示</string>
-    <string name="settings_multipage_summary">一次顯示兩頁</string>
     <string name="settings_multipage_portrait_title">直向時也啟用</string>
     <string name="settings_multipage_portrait_summary">僅在寬度足以容納兩頁的螢幕上生效，例如展開的摺疊裝置</string>
     <string name="settings_multipage_fit">頁面縮放</string>

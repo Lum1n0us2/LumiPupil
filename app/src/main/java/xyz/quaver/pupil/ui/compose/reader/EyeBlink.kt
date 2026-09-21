@@ -18,6 +18,12 @@
 
 package xyz.quaver.pupil.ui.compose.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -129,7 +135,19 @@ fun EyeBlinkCamera(state: EyeBlinkState, onTurn: (Int) -> Unit) {
 }
 
 @Composable
-fun EyeBlinkCard(state: EyeBlinkState, modifier: Modifier = Modifier) {
+fun EyeBlinkCard(state: EyeBlinkState, visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = slideInVertically(tween()) { -it * 2 } + fadeIn(),
+        exit = slideOutVertically(tween()) { -it * 2 } + fadeOut(),
+    ) {
+        EyeBlinkCard(state)
+    }
+}
+
+@Composable
+private fun EyeBlinkCard(state: EyeBlinkState, modifier: Modifier = Modifier) {
     var dotVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.frames) {

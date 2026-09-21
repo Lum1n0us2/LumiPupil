@@ -103,8 +103,6 @@
     <!-- READER -->
 
     <string name="reader_loading">Memuat</string>
-    <string name="reader_go_to_page">Ke halaman</string>
-    <string name="reader_fab_fullscreen">Layar penuh</string>>
     <string name="reader_fab_retry">Coba lagi</string>
     <string name="reader_fab_auto">Gulir dengan kedipan mata</string>
     <string name="reader_fab_auto_cancel">Berhenti gulir dengan kedipan mata</string>
@@ -116,6 +114,17 @@
     <string name="reader_image_saved">Gambar tersimpan</string>
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
+    <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_option_layout">Tata letak</string>
+    <string name="reader_option_layout_single">Satu halaman</string>
+    <string name="reader_option_layout_double">Dua halaman</string>
+    <string name="reader_option_layout_auto">Otomatis</string>
+    <string name="reader_option_orientation">Orientasi</string>
+    <string name="reader_option_horizontal">Horizontal</string>
+    <string name="reader_option_vertical">Vertikal</string>
+    <string name="reader_option_reverse">Terbalik</string>
+    <string name="reader_option_snap">Pas per halaman</string>
+    <string name="reader_option_padding">Paskan halaman ke layar</string>
     <string name="reader_fab_download">Unduhan latar belakang</string>
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
@@ -196,7 +205,6 @@
     <string name="settings_miscellaneous_title">Lain-Lain</string>
     <string name="settings_tag_translation">Bahasa Tag</string>
     <string name="settings_tag_translation_message">Berpartisipasi dalam terjemahan di GitHub</string>
-    <string name="settings_rtl">Membalik halaman dari kanan-ke-kiri</string>
     <string name="settings_security_mode_title">Nyalakan mode kemananan</string>
     <string name="settings_security_mode_summary">Buat tampilan tidak bisa dilihat dari aplikasi baru-baru ini dan tangkapan layar.</string>
     <string name="settings_dark_mode_title">Tema gelap</string>
@@ -332,8 +340,6 @@
     <string name="settings_reader_title">Pengaturan pembaca</string>
     <string name="settings_tap_sides_title">Ketuk sisi untuk membalik halaman</string>
     <string name="settings_tap_sides_summary">Ketukan pada sisi awal membaca kembali ke halaman sebelumnya; jika mati, ketukan di mana pun maju</string>
-    <string name="settings_multipage_title">Tampilan dua halaman</string>
-    <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
     <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
     <string name="settings_multipage_portrait_summary">Hanya pada layar yang cukup lebar untuk dua halaman, seperti perangkat lipat yang terbuka</string>
     <string name="settings_multipage_fit">Penyesuaian halaman</string>

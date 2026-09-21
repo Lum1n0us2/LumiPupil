@@ -101,8 +101,6 @@
     <!-- READER -->
 
     <string name="reader_loading">加载中</string>
-    <string name="reader_go_to_page">跳转到页面</string>
-    <string name="reader_fab_fullscreen">全屏</string>
     <string name="reader_fab_retry">重试</string>
     <string name="reader_fab_auto">眨眼滚动</string>
     <string name="reader_fab_auto_cancel">停止眨眼滚动</string>
@@ -114,6 +112,17 @@
     <string name="reader_image_saved">图片已保存</string>
     <string name="reader_image_save_failed">无法保存图片</string>
     <string name="reader_image_share_failed">无法分享图片</string>
+    <string name="reader_options">阅读器选项</string>
+    <string name="reader_option_layout">布局</string>
+    <string name="reader_option_layout_single">单页</string>
+    <string name="reader_option_layout_double">双页</string>
+    <string name="reader_option_layout_auto">自动</string>
+    <string name="reader_option_orientation">方向</string>
+    <string name="reader_option_horizontal">横向</string>
+    <string name="reader_option_vertical">纵向</string>
+    <string name="reader_option_reverse">反向</string>
+    <string name="reader_option_snap">按页对齐</string>
+    <string name="reader_option_padding">页面适应屏幕</string>
     <string name="reader_fab_download">后台下载</string>
     <string name="reader_fab_download_cancel">取消后台下载</string>
     <string name="reader_notification_text">正在下载&#8230;</string>
@@ -148,8 +157,6 @@
     <string name="settings_reader_title">阅读器设置</string>
     <string name="settings_tap_sides_title">点按两侧翻页</string>
     <string name="settings_tap_sides_summary">点按阅读起始的一侧会返回上一页；关闭后点按任何位置都会前进</string>
-    <string name="settings_multipage_title">双页显示</string>
-    <string name="settings_multipage_summary">一次显示两页</string>
     <string name="settings_multipage_portrait_title">竖屏时也启用</string>
     <string name="settings_multipage_portrait_summary">仅在宽度足以容纳两页的屏幕上生效，例如展开的折叠设备</string>
     <string name="settings_multipage_fit">页面缩放</string>
@@ -213,7 +220,6 @@
     <string name="settings_miscellaneous_title">杂项</string>
     <string name="settings_tag_translation">标签语言</string>
     <string name="settings_tag_translation_message">在 GitHub 上参与翻译</string>
-    <string name="settings_rtl">从右向左翻页</string>
     <string name="settings_security_mode_title">启用安全模式</string>
     <string name="settings_security_mode_summary">启用安全模式，在最近任务列表中隐藏屏幕内容</string>
     <string name="settings_dark_mode_title">深色模式</string>

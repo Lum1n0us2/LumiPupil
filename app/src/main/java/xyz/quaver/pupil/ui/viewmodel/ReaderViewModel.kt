@@ -64,11 +64,6 @@ class ReaderViewModel(
 
     private var furthestPage = 0
 
-    var fullscreen by mutableStateOf(false)
-
-    /** Turning one page at a time sideways, rather than scrolling down the gallery. */
-    var paged by mutableStateOf(false)
-
     var cameraEnabled by mutableStateOf(false)
 
     /** Seconds per page, while the pages turn on a timer. */
