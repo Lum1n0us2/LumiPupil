@@ -67,12 +67,12 @@ suspend fun Context.shareImage(image: PageImage) {
     }
 }
 
-/** Hands the gallery on as a link anyone can open. */
+/** Hands the gallery on as the link this app opens for itself. */
 fun Context.shareGallery(galleryID: Int, title: String) {
     Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, title)
-        putExtra(Intent.EXTRA_TEXT, "https://hitomi.la/galleries/$galleryID.html")
+        putExtra(Intent.EXTRA_TEXT, "https://pupil-app.com/redirect/$galleryID")
     }.let {
         startActivity(Intent.createChooser(it, null))
     }
