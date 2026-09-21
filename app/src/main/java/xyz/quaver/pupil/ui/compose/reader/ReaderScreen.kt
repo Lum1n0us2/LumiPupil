@@ -421,40 +421,55 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
-    val quickActions = listOf(
-        ReaderQuickAction(
-            label = stringResource(R.string.reader_action_favorite),
-            icon = {
-                painterResource(
-                    if (favorites.contains(galleryID)) R.drawable.ic_star_filled
-                    else R.drawable.ic_star_empty
-                )
-            },
-        ) {
-            favorites.toggle(galleryID)
-        },
-        ReaderQuickAction(
-            label = stringResource(R.string.reader_save_page, actedPage),
-            icon = { painterResource(R.drawable.download) },
-        ) {
-            optionsOpen = false
-            savePage()
-        },
-        ReaderQuickAction(
-            label = stringResource(R.string.reader_share_page, actedPage),
-            icon = { rememberVectorPainter(Icons.Default.Share) },
-        ) {
-            optionsOpen = false
-            sharePage()
-        },
-        ReaderQuickAction(
-            label = stringResource(R.string.reader_action_share_gallery),
-            icon = { rememberVectorPainter(Icons.Default.Link) },
-        ) {
-            optionsOpen = false
-            context.shareGallery(galleryID, galleryInfo?.title.orEmpty())
-        },
-    )
+    // Saving or sharing a page is offered where a page was named: a long press
+    // picks one out, while the bar is about the gallery as a whole.
+    val quickActions = buildList {
+        add(
+            ReaderQuickAction(
+                label = stringResource(R.string.reader_action_favorite),
+                icon = {
+                    painterResource(
+                        if (favorites.contains(galleryID)) R.drawable.ic_star_filled
+                        else R.drawable.ic_star_empty
+                    )
+                },
+            ) {
+                favorites.toggle(galleryID)
+            }
+        )
+
+        if (targetPage > 0) {
+            add(
+                ReaderQuickAction(
+                    label = stringResource(R.string.reader_save_page, actedPage),
+                    icon = { painterResource(R.drawable.download) },
+                ) {
+                    optionsOpen = false
+                    savePage()
+                }
+            )
+
+            add(
+                ReaderQuickAction(
+                    label = stringResource(R.string.reader_share_page, actedPage),
+                    icon = { rememberVectorPainter(Icons.Default.Share) },
+                ) {
+                    optionsOpen = false
+                    sharePage()
+                }
+            )
+        }
+
+        add(
+            ReaderQuickAction(
+                label = stringResource(R.string.reader_action_share_gallery),
+                icon = { rememberVectorPainter(Icons.Default.Link) },
+            ) {
+                optionsOpen = false
+                context.shareGallery(galleryID, galleryInfo?.title.orEmpty())
+            }
+        )
+    }
 
     var timerDialogShown by remember { mutableStateOf(false) }
 

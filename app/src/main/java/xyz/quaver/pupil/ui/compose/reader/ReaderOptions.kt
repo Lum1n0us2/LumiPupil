@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -100,20 +101,24 @@ fun ReaderOptionsSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
             quickActions.forEach { action ->
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .clip(MaterialTheme.shapes.small)
                         .clickable(onClick = action.onClick)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(action.icon(), contentDescription = null)
                     Spacer(Modifier.height(4.dp))
-                    Text(action.label, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        action.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
