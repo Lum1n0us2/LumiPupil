@@ -201,11 +201,15 @@ fun ReaderScreen(model: ReaderViewModel) {
         chromeAwaitsUse = false
     }
 
+    // Only while the reader is being looked at: bars that went in the background
+    // are gone when the gallery is come back to.
     LaunchedEffect(chromeVisible, chromeAwaitsUse) {
         if (!chromeVisible || !chromeAwaitsUse) return@LaunchedEffect
 
-        delay(CHROME_LINGER)
-        chromeVisible = false
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(CHROME_LINGER)
+            chromeVisible = false
+        }
     }
 
     LifecycleResumeEffect(insetsController, chromeVisible) {
