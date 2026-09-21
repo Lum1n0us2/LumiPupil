@@ -31,6 +31,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -52,6 +53,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -66,13 +69,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -99,7 +106,10 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.ui.compose.GalleryDownload
+import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
+import xyz.quaver.pupil.ui.compose.rememberGalleryDownload
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
 import xyz.quaver.pupil.util.MultipageFit
@@ -109,9 +119,9 @@ import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
-import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.saveToDownloadFolder
 import xyz.quaver.pupil.util.shareImage
@@ -219,6 +229,8 @@ fun ReaderScreen(model: ReaderViewModel) {
             else -> turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
         }
     }
+
+    val currentOnTap by rememberUpdatedState(::onTap)
 
     LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
@@ -360,22 +372,36 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     var timerDialogShown by remember { mutableStateOf(false) }
 
-    val saved = DownloadManager.getInstance(context).isSaved(galleryID)
+    val download = rememberGalleryDownload(galleryID)
     val save = rememberSaveAction(galleryID, priority = true)
+    var confirmRemove by remember { mutableStateOf(false) }
 
     val actions = listOf(
         ReaderAction(
-            label = stringResource(if (saved) R.string.reader_fab_download_cancel else R.string.reader_fab_download),
+            label = stringResource(
+                when (download) {
+                    is GalleryDownload.Running -> R.string.reader_fab_download_cancel
+                    GalleryDownload.Saved -> R.string.gallery_remove_download
+                    else -> R.string.reader_fab_download
+                }
+            ),
             icon = {
-                if (saved && downloadState !is DownloadState.Complete) downloadingPainter()
-                else painterResource(R.drawable.ic_download)
+                when (download) {
+                    is GalleryDownload.Running -> downloadingPainter()
+                    GalleryDownload.Saved -> rememberVectorPainter(Icons.Default.Close)
+                    else -> painterResource(R.drawable.ic_download)
+                }
             },
-            progress = (downloadState as? DownloadState.Downloading)
-                ?.takeIf { saved && it.total > 0 }
-                ?.let { it.completed.toFloat() / it.total },
+            progress = when (download) {
+                is GalleryDownload.Running -> if (download.total > 0) download.completed.toFloat() / download.total else 0f
+                else -> null
+            },
         ) {
-            if (saved) DownloadService.unsave(context, galleryID)
-            else save()
+            when (download) {
+                is GalleryDownload.Running -> DownloadService.unsave(context, galleryID)
+                GalleryDownload.Saved -> confirmRemove = true
+                else -> save()
+            }
         },
         ReaderAction(
             label = stringResource(if (model.cameraEnabled) R.string.reader_fab_auto_cancel else R.string.reader_fab_auto),
@@ -405,12 +431,15 @@ fun ReaderScreen(model: ReaderViewModel) {
                     currentPage = model.currentPage,
                     pageCount = model.pageCount,
                     reversed = reversed,
+                    downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
                     actions = actions,
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 
-                        if (spread >= 0 && spread != listState.firstVisibleItemIndex)
-                            showSpread(spread)
+                        if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
+                            turnTarget = null
+                            scope.launch { listState.scrollToItem(spread) }
+                        }
                     },
                 )
             }
@@ -419,7 +448,11 @@ fun ReaderScreen(model: ReaderViewModel) {
         containerColor = background,
         contentWindowInsets = WindowInsets.systemBars,
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) } }
+        ) {
             val content: LazyListScope.() -> Unit = {
                 items(spreads, key = { it.first() }) { spread ->
                     val files = galleryInfo!!.files
@@ -520,6 +553,13 @@ fun ReaderScreen(model: ReaderViewModel) {
             onDismiss = { timerDialogShown = false },
         )
 
+    if (confirmRemove)
+        RemoveDownloadDialog(
+            galleryID = galleryID,
+            title = galleryInfo?.title.orEmpty(),
+            onDismiss = { confirmRemove = false },
+        )
+
     pageActions?.let { actions ->
         PageActionsDialog(actions, onDismiss = { pageActions = null })
     }
@@ -536,6 +576,27 @@ fun ReaderScreen(model: ReaderViewModel) {
             },
         )
     }
+}
+
+private const val DOWNLOADED_PAGES_POLL_INTERVAL = 1000L
+
+/**
+ * Which of the gallery's pages have downloaded. Image progress is not snapshot
+ * state, so it is asked after while composed, until every page is in.
+ */
+@Composable
+private fun rememberDownloadedPages(galleryID: Int, pageCount: Int): List<Boolean> {
+    val pages by produceState(emptyList<Boolean>(), galleryID, pageCount) {
+        while (true) {
+            value = List(pageCount) { Downloads.imageProgress(galleryID, it) is ImageProgress.Complete }
+
+            if (value.isNotEmpty() && value.all { it }) break
+
+            delay(DOWNLOADED_PAGES_POLL_INTERVAL)
+        }
+    }
+
+    return pages
 }
 
 /** Turns at most one page per fling, the way a pager does. */

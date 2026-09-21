@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -92,8 +93,15 @@ fun ReaderSpread(
 ) {
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
 
     var width by remember { mutableIntStateOf(0) }
+
+    // Telephoto holds a tap back while it waits for a double tap, and a new
+    // listener restarts its gesture detection and drops that tap. The pages
+    // recompose with every page that downloads, so the listeners stay the same.
+    val onClick = remember { { offset: Offset -> currentOnTap(offset.x / width.coerceAtLeast(1)) } }
+    val onLongClick = remember { { _: Offset -> currentOnLongPress() } }
 
     // Image progress is not snapshot state, and a failed page can be put back on
     // its way by a retry, so it is asked after until the spread is on disk.
@@ -149,8 +157,8 @@ fun ReaderSpread(
                         )
                     ),
                     contentScale = contentScale,
-                    onClick = { currentOnTap(it.x / width.coerceAtLeast(1)) },
-                    onLongClick = { onLongPress() },
+                    onClick = onClick,
+                    onLongClick = onLongClick,
                 )
             }
 

@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.delay
 import xyz.quaver.pupil.R
 
+private const val PROGRESS_ALPHA = 0.5f
+
 /** [progress], from 0 to 1, fills the item from its start while the action is under way. */
 class ReaderAction(
     val label: String,
@@ -58,7 +60,7 @@ class ReaderAction(
 @Composable
 fun ReaderActionItem(action: ReaderAction, onClick: () -> Unit) {
     val progress by animateFloatAsState(action.progress ?: 0f, label = "ReaderActionProgress")
-    val progressColor = MaterialTheme.colorScheme.primaryContainer
+    val progressColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = PROGRESS_ALPHA)
 
     ListItem(
         headlineContent = { Text(action.label) },
