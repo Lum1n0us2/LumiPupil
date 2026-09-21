@@ -78,7 +78,7 @@ private sealed interface SpreadImage {
  * they have all arrived.
  *
  * [onTap] is handed where across the spread the tap landed, from 0 at the left
- * edge to 1 at the right.
+ * edge to 1 at the right, and [onLongPress] the page pressed.
  */
 @Composable
 fun ReaderSpread(
@@ -88,7 +88,7 @@ fun ReaderSpread(
     label: String,
     contentScale: ContentScale,
     onTap: (Float) -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -101,7 +101,13 @@ fun ReaderSpread(
     // listener restarts its gesture detection and drops that tap. The pages
     // recompose with every page that downloads, so the listeners stay the same.
     val onClick = remember { { offset: Offset -> currentOnTap(offset.x / width.coerceAtLeast(1)) } }
-    val onLongClick = remember { { _: Offset -> currentOnLongPress() } }
+    val onLongClick = remember {
+        { offset: Offset ->
+            val half = if (offset.x / width.coerceAtLeast(1) < 0.5f) 0 else pages.lastIndex
+
+            currentOnLongPress(pages[half])
+        }
+    }
 
     // Image progress is not snapshot state, and a failed page can be put back on
     // its way by a retry, so it is asked after until the spread is on disk.
@@ -166,7 +172,10 @@ fun ReaderSpread(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) }
+                        detectTapGestures(
+                            onTap = { currentOnTap(it.x / size.width.coerceAtLeast(1)) },
+                            onLongPress = { currentOnLongPress(pages.first()) },
+                        )
                     },
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,

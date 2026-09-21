@@ -105,8 +105,8 @@
     <string name="reader_image_share_failed">画像を共有できませんでした</string>
     <string name="reader_options">リーダー設定</string>
     <string name="reader_action_favorite">お気に入り</string>
-    <string name="reader_action_save_page">ページを保存</string>
-    <string name="reader_action_share_page">ページを共有</string>
+    <string name="reader_save_page">%1$dページを保存</string>
+    <string name="reader_share_page">%1$dページを共有</string>
     <string name="reader_action_share_gallery">ギャラリーを共有</string>
     <string name="reader_preset_default">標準</string>
     <string name="reader_preset_right_to_left">右から左</string>

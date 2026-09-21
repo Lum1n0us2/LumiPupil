@@ -70,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -368,8 +369,13 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     var optionsOpen by remember { mutableStateOf(false) }
 
-    suspend fun currentPageImage(): PageImage? {
-        val page = model.currentPage - 1
+    // Which page the sheet's buttons act on: the one long pressed, or the first
+    // of the spread on screen when the sheet was opened from the bar.
+    var targetPage by remember { mutableIntStateOf(0) }
+    val actedPage = targetPage.takeIf { it > 0 } ?: model.currentPage
+
+    suspend fun pageImage(): PageImage? {
+        val page = actedPage - 1
 
         return withContext(Dispatchers.IO) {
             model.cache.getImage(page)?.let { file ->
@@ -401,14 +407,14 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     fun savePage() = scope.launch {
-        val image = currentPageImage() ?: return@launch
+        val image = pageImage() ?: return@launch
 
         pageToSave = image
         saveLauncher.launch(image.displayName)
     }
 
     fun sharePage() = scope.launch {
-        val image = currentPageImage() ?: return@launch
+        val image = pageImage() ?: return@launch
 
         runCatching { context.shareImage(image) }.onFailure {
             Toast.makeText(context, R.string.reader_image_share_failed, Toast.LENGTH_SHORT).show()
@@ -428,14 +434,14 @@ fun ReaderScreen(model: ReaderViewModel) {
             favorites.toggle(galleryID)
         },
         ReaderQuickAction(
-            label = stringResource(R.string.reader_action_save_page),
+            label = stringResource(R.string.reader_save_page, actedPage),
             icon = { painterResource(R.drawable.download) },
         ) {
             optionsOpen = false
             savePage()
         },
         ReaderQuickAction(
-            label = stringResource(R.string.reader_action_share_page),
+            label = stringResource(R.string.reader_share_page, actedPage),
             icon = { rememberVectorPainter(Icons.Default.Share) },
         ) {
             optionsOpen = false
@@ -513,7 +519,10 @@ fun ReaderScreen(model: ReaderViewModel) {
                     reversed = reversed,
                     downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
                     onInteraction = ::keepChrome,
-                    onOptionsClick = { optionsOpen = true },
+                    onOptionsClick = {
+                        targetPage = 0
+                        optionsOpen = true
+                    },
                     onPageSelected = { page ->
                         val spread = spreadOf(page)
 
@@ -548,8 +557,9 @@ fun ReaderScreen(model: ReaderViewModel) {
                         label = spread.joinToString("-") { (it + 1).toString() },
                         contentScale = contentScale,
                         onTap = ::onTap,
-                        onLongPress = {
+                        onLongPress = { page ->
                             keepChrome()
+                            targetPage = page + 1
                             optionsOpen = true
                         },
                         modifier = when {

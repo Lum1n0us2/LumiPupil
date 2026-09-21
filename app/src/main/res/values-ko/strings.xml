@@ -175,8 +175,8 @@
     <string name="reader_image_share_failed">이미지를 공유하지 못했습니다</string>
     <string name="reader_options">리더 설정</string>
     <string name="reader_action_favorite">즐겨찾기</string>
-    <string name="reader_action_save_page">페이지 저장</string>
-    <string name="reader_action_share_page">페이지 공유</string>
+    <string name="reader_save_page">%1$d페이지 저장</string>
+    <string name="reader_share_page">%1$d페이지 공유</string>
     <string name="reader_action_share_gallery">갤러리 공유</string>
     <string name="reader_preset_default">기본</string>
     <string name="reader_preset_right_to_left">오른쪽에서 왼쪽</string>
