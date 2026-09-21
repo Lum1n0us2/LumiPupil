@@ -8,7 +8,6 @@ androidxComposeBom = "2025.02.00"
 androidxNavigationCompose = "2.8.5"
 androidxLifecycle = "2.8.7"
 appcompat = "1.7.0"
-bigimageviewer = "1.8.1"
 biometric = "1.1.0"
 coil = "3.4.0"
 constraintlayout = "2.2.0"
@@ -16,14 +15,12 @@ core = "3.1.0"
 coreKtx = "1.15.0"
 documentfilex = "0.7.2"
 espressoCore = "3.6.1"
-fab = "1.6.4"
 firebaseBom = "33.9.0"
 firebaseCrashlyticsGradle = "3.0.8"
 fragmentKtx = "1.8.5"
 googleServices = "4.5.0"
 gradle = "8.8.0"
 gridlayout = "1.0.0"
-imagepipelineOkhttp3 = "2.6.0"
 jsoup = "1.18.3"
 junit = "4.13.2"
 junitVersion = "1.2.1"
@@ -48,35 +45,33 @@ recyclerview = "1.4.0"
 rules = "1.6.1"
 runner = "1.6.2"
 skyfishjyLibrary = "1.0.1"
+telephoto = "0.19.0"
 workRuntimeKtx = "2.10.0"
 
 [libraries]
 activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
-bigimageviewer = { module = "com.github.piasy:BigImageViewer", version.ref = "bigimageviewer" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
+coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }
+telephoto-zoomable-image-coil3 = { module = "me.saket.telephoto:zoomable-image-coil3", version.ref = "telephoto" }
 core = { module = "ru.noties.markwon:core", version.ref = "core" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 dirchooser-library = { module = "net.rdrei.android.dirchooser:library", version.ref = "libraryVersion" }
 documentfilex = { module = "xyz.quaver:documentfilex", version.ref = "documentfilex" }
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espressoCore" }
 ext-junit = { module = "androidx.test.ext:junit", version.ref = "junitVersion" }
-fab = { module = "com.github.clans:fab", version.ref = "fab" }
 firebase-analytics-ktx = { module = "com.google.firebase:firebase-analytics-ktx" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-crashlytics-gradle = { module = "com.google.firebase:firebase-crashlytics-gradle", version.ref = "firebaseCrashlyticsGradle" }
 firebase-crashlytics-ktx = { module = "com.google.firebase:firebase-crashlytics-ktx" }
 firebase-perf-ktx = { module = "com.google.firebase:firebase-perf-ktx" }
 fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
-frescoimageloader = { module = "com.github.piasy:FrescoImageLoader", version.ref = "bigimageviewer" }
-frescoimageviewfactory = { module = "com.github.piasy:FrescoImageViewFactory", version.ref = "bigimageviewer" }
 google-services = { module = "com.google.gms:google-services", version.ref = "googleServices" }
 gradle = { module = "com.android.tools.build:gradle", version.ref = "gradle" }
 gridlayout = { module = "androidx.gridlayout:gridlayout", version.ref = "gridlayout" }
-imagepipeline-okhttp3 = { module = "com.facebook.fresco:imagepipeline-okhttp3", version.ref = "imagepipelineOkhttp3" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-android-extensions = { module = "org.jetbrains.kotlin:kotlin-android-extensions", version.ref = "kotlinAndroidExtensions" }
@@ -103,12 +98,12 @@ ripplebackground-library = { module = "com.skyfishjy.ripplebackground:library", 
 rules = { module = "androidx.test:rules", version.ref = "rules" }
 runner = { module = "androidx.test:runner", version.ref = "runner" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workRuntimeKtx" }
-recyclerview-fastscroller = { module = "com.quiph.ui:recyclerviewfastscroller", version = "1.0.0" }
 pinlockview = { module = "com.github.aritraroy:pinlockview", version = "2.1.0" }
 androidx-compose-runtime = { module = "androidx.compose.runtime:runtime", version = "1.7.8" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "androidxComposeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+androidx-compose-animation-graphics = { module = "androidx.compose.animation:animation-graphics" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-collection = { module = "androidx.collection:collection", version.ref = "androidxCollection" }

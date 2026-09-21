@@ -34,10 +34,9 @@ import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.network.ktor3.KtorNetworkFetcherFactory
-import com.facebook.imagepipeline.backends.okhttp3.OkHttpImagePipelineConfigFactory
-import com.github.piasy.biv.BigImageViewer
-import com.github.piasy.biv.loader.fresco.FrescoImageLoader
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
@@ -126,8 +125,7 @@ private const val DEFAULT_MAX_REQUESTS = 64
 private const val HTTP_CACHE_SIZE = 50L * 1024 * 1024
 
 /**
- * Backs both [client] and Fresco's image pipeline, so the two share a connection
- * pool, a proxy and a request cap. Private on purpose: the clients make the
+ * Backs [client], and through it Coil. Private on purpose: the client makes the
  * requests, and the settings okhttp still owns are reachable as [setProxy] and
  * [setMaxConcurrentRequests].
  */
@@ -139,9 +137,9 @@ lateinit var cachedClient: HttpClient
 
 /**
  * okhttp bakes the proxy into the client, but the proxy preference changes at
- * runtime. Routing it through a selector keeps [client], the hitomi client derived
- * from it and Fresco all on one engine instead of leaving stale copies behind on
- * every change.
+ * runtime. Routing it through a selector keeps [client] and the hitomi client
+ * derived from it on one engine instead of leaving stale copies behind on every
+ * change.
  */
 private object PupilProxySelector : ProxySelector() {
     @Volatile
@@ -158,7 +156,7 @@ fun setProxy(proxyInfo: ProxyInfo) {
 }
 
 /**
- * Caps in-flight requests across both [client] and Fresco. Applied to the shared
+ * Caps in-flight requests across [client]. Applied to the shared
  * okhttp dispatcher, so it takes effect without rebuilding anything.
  */
 fun setMaxConcurrentRequests(max: Int) {
@@ -282,7 +280,12 @@ class Pupil : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(KtorNetworkFetcherFactory(httpClient = { client })) }
+            .components {
+                add(KtorNetworkFetcherFactory(httpClient = { client }))
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AnimatedImageDecoder.Factory())
+                else add(GifDecoder.Factory())
+            }
             .build()
 
     override fun onCreate() {
@@ -388,15 +391,6 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         /*
         if (BuildConfig.DEBUG)
             FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false)*/
-
-        BigImageViewer.initialize(
-            FrescoImageLoader.with(
-                this,
-                OkHttpImagePipelineConfigFactory
-                    .newBuilder(this, okHttp)
-                    .build()
-            )
-        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

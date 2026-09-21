@@ -1,0 +1,181 @@
+/*
+ *     Pupil, Hitomi.la viewer for Android
+ *     Copyright (C) 2026  tom5079
+ *
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package xyz.quaver.pupil.ui.compose.reader
+
+import android.net.Uri
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import coil3.request.ImageRequest
+import coil3.request.error
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.rememberZoomableState
+import xyz.quaver.pupil.R
+import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.downloader.DownloadFailure
+import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.ImageProgress
+import xyz.quaver.pupil.util.downloader.message
+import xyz.quaver.pupil.util.spreadImage
+
+private const val PROGRESS_POLL_INTERVAL = 1000L
+
+private const val SINGLE_PAGE_MAX_ZOOM = 2f
+private const val SPREAD_MAX_ZOOM = 4f
+
+private sealed interface SpreadImage {
+    data class Loading(val progress: Float) : SpreadImage
+    data class Failed(val reason: DownloadFailure) : SpreadImage
+    data class Ready(val uri: Uri) : SpreadImage
+}
+
+/**
+ * The pages of a spread, in the order they are drawn, as one zoomable image once
+ * they have all arrived.
+ *
+ * [onTap] is handed where across the spread the tap landed, from 0 at the left
+ * edge to 1 at the right.
+ */
+@Composable
+fun ReaderSpread(
+    galleryID: Int,
+    cache: Cache,
+    pages: List<Int>,
+    label: String,
+    contentScale: ContentScale,
+    onTap: (Float) -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val currentOnTap by rememberUpdatedState(onTap)
+
+    var width by remember { mutableIntStateOf(0) }
+
+    // Image progress is not snapshot state, and a failed page can be put back on
+    // its way by a retry, so it is asked after until the spread is on disk.
+    val image by produceState<SpreadImage>(SpreadImage.Loading(0f), galleryID, pages) {
+        while (true) {
+            val progress = pages.map { Downloads.imageProgress(galleryID, it) }
+
+            if (progress.all { it is ImageProgress.Complete }) {
+                val images = withContext(Dispatchers.IO) { pages.map { cache.getImage(it) } }
+
+                if (images.all { it != null }) {
+                    value = SpreadImage.Ready(context.spreadImage(cache, pages, images.map { it!! }))
+                    return@produceState
+                }
+            }
+
+            value = progress.filterIsInstance<ImageProgress.Failed>().minOfOrNull { it.reason }
+                ?.let { SpreadImage.Failed(it) }
+                ?: SpreadImage.Loading(
+                    progress.minOf {
+                        when (it) {
+                            is ImageProgress.Complete -> 1f
+                            is ImageProgress.Downloading -> it.fraction
+                            else -> 0f
+                        }
+                    }
+                )
+
+            delay(PROGRESS_POLL_INTERVAL)
+        }
+    }
+
+    Box(
+        modifier.onSizeChanged { width = it.width },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (val current = image) {
+            is SpreadImage.Ready -> {
+                val request = remember(current.uri) {
+                    ImageRequest.Builder(context)
+                        .data(current.uri)
+                        .error(R.drawable.image_broken_variant)
+                        .build()
+                }
+
+                ZoomableAsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    state = rememberZoomableImageState(
+                        rememberZoomableState(
+                            ZoomSpec(maxZoomFactor = if (pages.size > 1) SPREAD_MAX_ZOOM else SINGLE_PAGE_MAX_ZOOM)
+                        )
+                    ),
+                    contentScale = contentScale,
+                    onClick = { currentOnTap(it.x / width.coerceAtLeast(1)) },
+                    onLongClick = { onLongPress() },
+                )
+            }
+
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) }
+                    },
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (current is SpreadImage.Failed)
+                    Text(
+                        stringResource(current.reason.message()),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                else {
+                    LinearProgressIndicator(progress = { (current as SpreadImage.Loading).progress })
+                    Text(label, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
