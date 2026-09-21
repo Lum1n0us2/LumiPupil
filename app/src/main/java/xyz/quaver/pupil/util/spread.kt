@@ -66,9 +66,10 @@ suspend fun Context.spreadImage(cache: Cache, pages: List<Int>, images: List<Fil
     if (pages.size == 1) return images.single().uri
 
     val name = pages.joinToString("-", "spread-", ".webp")
-    val file = cache.cacheFolder.getChild(name)
 
     return withContext(Dispatchers.IO) {
+        val file = cache.cacheFolder.getChild(name)
+
         if (!file.exists())
             runCatching { mergeSpread(images, name, cache, file) }
                 .onFailure { return@withContext images.first().uri }

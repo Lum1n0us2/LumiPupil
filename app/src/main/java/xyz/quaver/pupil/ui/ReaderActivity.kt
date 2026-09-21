@@ -114,7 +114,9 @@ class ReaderActivity : BaseActivity() {
 
         if (galleryID == 0) return
 
-        if (isFinishing && !DownloadManager.getInstance(this).isDownloading(galleryID))
+        // Only the fill this reader commanded is cancelled: a gallery the reader
+        // asked to keep is the user's, however far its download has got.
+        if (isFinishing && !DownloadManager.getInstance(this).isSaved(galleryID))
             DownloadService.cancel(this, galleryID)
 
         if (Downloads.reading == galleryID) Downloads.reading = 0

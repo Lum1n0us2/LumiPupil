@@ -82,8 +82,12 @@ class ReaderViewModel(
                 delay(GALLERY_INFO_POLL_INTERVAL)
 
                 val state = Downloads.state(galleryID)
-                if (state == null || state is DownloadState.Preparing || state is DownloadState.NotFound)
-                    continue
+
+                // Nothing is coming for a gallery hitomi does not have; the
+                // snackbar says so, and there is no metadata to wait for.
+                if (state is DownloadState.NotFound) return@launch
+
+                if (state == null || state is DownloadState.Preparing) continue
 
                 galleryInfo = withContext(Dispatchers.IO) { cache.metadata.galleryInfo }
             }
