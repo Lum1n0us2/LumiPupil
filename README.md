@@ -1,7 +1,7 @@
 ![Banner](https://github.com/tom5079/Pupil/blob/gh-pages/assets/images/pupil-banner.png?raw=true)
 *Pupil, Hitomi.la viewer for Android*
 
-[Download App](https://codeberg.org/pupil/Pupil/releases/download/6.0.1/Pupil-v6.0.1.apk)  
+[Download App](https://codeberg.org/pupil/Pupil/releases/download/6.1.0/Pupil-v6.1.0.apk)  
 [![](https://discordapp.com/api/guilds/610452916612104194/embed.png?style=banner2)](https://discord.gg/Stj4b5v)
 
 # Features
