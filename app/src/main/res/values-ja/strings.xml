@@ -104,6 +104,7 @@
     <string name="reader_image_save_failed">画像を保存できませんでした</string>
     <string name="reader_image_share_failed">画像を共有できませんでした</string>
     <string name="reader_options">リーダー設定</string>
+    <string name="reader_page_grid">ページへ移動</string>
     <string name="reader_action_favorite">お気に入り</string>
     <string name="reader_save_page">%1$dページを保存</string>
     <string name="reader_share_page">%1$dページを共有</string>

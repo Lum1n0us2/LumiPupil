@@ -261,6 +261,17 @@ fun ReaderScreen(model: ReaderViewModel) {
         showSpread(((turnTarget ?: listState.firstVisibleItemIndex) + delta).coerceIn(0, spreads.lastIndex))
     }
 
+    // Straight there rather than animated: this is a page picked out by hand,
+    // not a turn, and the spreads in between are not worth scrolling past.
+    fun jumpToPage(page: Int) {
+        val spread = spreadOf(page)
+
+        if (spread < 0 || spread == listState.firstVisibleItemIndex) return
+
+        turnTarget = null
+        scope.launch { listState.scrollToItem(spread) }
+    }
+
     fun onTap(x: Float) {
         when {
             chromeVisible -> chromeVisible = false
@@ -377,6 +388,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     var optionsOpen by remember { mutableStateOf(false) }
+    var pageGridOpen by remember { mutableStateOf(false) }
 
     // Which page the sheet's buttons act on: the one long pressed, or the first
     // of the spread on screen when the sheet was opened from the bar.
@@ -541,6 +553,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     )
 
     val background = MaterialTheme.colorScheme.background
+    val downloadedPages = rememberDownloadedPages(galleryID, model.pageCount)
 
     Scaffold(
         bottomBar = {
@@ -553,20 +566,14 @@ fun ReaderScreen(model: ReaderViewModel) {
                     currentPage = model.currentPage,
                     pageCount = model.pageCount,
                     reversed = reversed,
-                    downloadedPages = rememberDownloadedPages(galleryID, model.pageCount),
+                    downloadedPages = downloadedPages,
                     onInteraction = ::keepChrome,
+                    onPageGridClick = { pageGridOpen = true },
                     onOptionsClick = {
                         targetPage = 0
                         optionsOpen = true
                     },
-                    onPageSelected = { page ->
-                        val spread = spreadOf(page)
-
-                        if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
-                            turnTarget = null
-                            scope.launch { listState.scrollToItem(spread) }
-                        }
-                    },
+                    onPageSelected = ::jumpToPage,
                 )
             }
         },
@@ -691,6 +698,19 @@ fun ReaderScreen(model: ReaderViewModel) {
             galleryID = galleryID,
             title = galleryInfo?.title.orEmpty(),
             onDismiss = { confirmRemove = false },
+        )
+
+    if (pageGridOpen)
+        ReaderPageGridSheet(
+            cache = model.cache,
+            pageCount = model.pageCount,
+            currentPage = model.currentPage,
+            downloadedPages = downloadedPages,
+            onPageSelected = { page ->
+                pageGridOpen = false
+                jumpToPage(page)
+            },
+            onDismiss = { pageGridOpen = false },
         )
 
     if (optionsOpen)
