@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import xyz.quaver.pupil.ui.compose.FastScroller
 import xyz.quaver.pupil.util.downloader.Cache
 
 private const val PAGE_GRID_COLUMNS = 3
@@ -78,33 +80,50 @@ fun ReaderPageGridSheet(
     val navigationBars = WindowInsets.navigationBars.asPaddingValues()
     val layoutDirection = LocalLayoutDirection.current
 
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex =
+            (currentPage - 1).coerceAtLeast(0) / PAGE_GRID_COLUMNS * PAGE_GRID_COLUMNS
+    )
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(PAGE_GRID_COLUMNS),
-            state = rememberLazyGridState(
-                initialFirstVisibleItemIndex =
-                    (currentPage - 1).coerceAtLeast(0) / PAGE_GRID_COLUMNS * PAGE_GRID_COLUMNS
-            ),
-            // The grid scrolls under the navigation bar rather than stopping
-            // above it, so the last row can still be reached.
-            contentPadding = PaddingValues(
-                start = PageGridSpacing + navigationBars.calculateStartPadding(layoutDirection),
-                top = PageGridSpacing,
-                end = PageGridSpacing + navigationBars.calculateEndPadding(layoutDirection),
-                bottom = PageGridSpacing + navigationBars.calculateBottomPadding(),
-            ),
-            horizontalArrangement = Arrangement.spacedBy(PageGridSpacing),
-            verticalArrangement = Arrangement.spacedBy(PageGridSpacing),
-        ) {
-            items(pageCount) { index ->
-                PageThumbnail(
-                    cache = cache,
-                    page = index + 1,
-                    downloaded = downloadedPages.getOrElse(index) { false },
-                    current = index + 1 == currentPage,
-                    onClick = { onPageSelected(index + 1) },
-                )
+        Box {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(PAGE_GRID_COLUMNS),
+                state = gridState,
+                // The grid scrolls under the navigation bar rather than stopping
+                // above it, so the last row can still be reached.
+                contentPadding = PaddingValues(
+                    start = PageGridSpacing + navigationBars.calculateStartPadding(layoutDirection),
+                    top = PageGridSpacing,
+                    end = PageGridSpacing + navigationBars.calculateEndPadding(layoutDirection),
+                    bottom = PageGridSpacing + navigationBars.calculateBottomPadding(),
+                ),
+                horizontalArrangement = Arrangement.spacedBy(PageGridSpacing),
+                verticalArrangement = Arrangement.spacedBy(PageGridSpacing),
+            ) {
+                items(pageCount) { index ->
+                    PageThumbnail(
+                        cache = cache,
+                        page = index + 1,
+                        downloaded = downloadedPages.getOrElse(index) { false },
+                        current = index + 1 == currentPage,
+                        onClick = { onPageSelected(index + 1) },
+                    )
+                }
             }
+
+            // A gallery is hundreds of pages long, and the thumb is the only way
+            // across it that does not mean flinging the grid over and over.
+            FastScroller(
+                state = gridState,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .fillMaxHeight()
+                    .padding(
+                        end = navigationBars.calculateEndPadding(layoutDirection),
+                        bottom = navigationBars.calculateBottomPadding(),
+                    ),
+            )
         }
     }
 }
