@@ -19,6 +19,7 @@
 package xyz.quaver.pupil.services
 
 import android.annotation.SuppressLint
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -485,39 +486,55 @@ class DownloadService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    /**
+     * Android refuses the promotion for a start that reached here from the
+     * background, which a download notification outliving its process does: it
+     * keeps its cancel action long after the app was last open. Stopping is what
+     * clears the start's obligation to become foreground within five seconds.
+     */
+    private fun promoteToForeground(): Boolean = runCatching {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
             startForeground(R.id.downloader_notification_id, serviceNotification.build())
         } else {
             startForeground(R.id.downloader_notification_id, serviceNotification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         }
+    }.onFailure { failure ->
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || failure !is ForegroundServiceStartNotAllowedException)
+            throw failure
 
-        when (intent?.getStringExtra(KEY_COMMAND)) {
-            COMMAND_DOWNLOAD -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0)
+        Crashlytics.recordException(failure)
+    }.isSuccess
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val command = intent?.getStringExtra(KEY_COMMAND)
+        val galleryID = intent?.getIntExtra(KEY_ID, -1) ?: -1
+
+        // Cancelling is the one command left worth honouring: it asks for work to
+        // stop rather than start, and it is what takes the stale notification down.
+        if (!promoteToForeground()) {
+            if (command == COMMAND_CANCEL) if (galleryID > 0) cancel(galleryID) else cancel()
+
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        when (command) {
+            COMMAND_DOWNLOAD -> if (galleryID > 0)
                 download(
-                    it,
-                    intent.getBooleanExtra(KEY_PRIORITY, false),
-                    intent.getBooleanExtra(KEY_SAVE, false),
+                    galleryID,
+                    intent?.getBooleanExtra(KEY_PRIORITY, false) == true,
+                    intent?.getBooleanExtra(KEY_SAVE, false) == true,
                     startId,
                 )
-            }
-            COMMAND_CANCEL -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) cancel(it, startId) else cancel(startId = startId) }
-            COMMAND_UNSAVE -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) unsave(it, startId) }
-            COMMAND_DELETE -> intent.getIntExtra(KEY_ID, -1).let { if (it > 0) delete(it, startId) }
+            COMMAND_CANCEL -> if (galleryID > 0) cancel(galleryID, startId) else cancel(startId = startId)
+            COMMAND_UNSAVE -> if (galleryID > 0) unsave(galleryID, startId)
+            COMMAND_DELETE -> if (galleryID > 0) delete(galleryID, startId)
         }
 
         return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?) = null
-
-    override fun onCreate() {
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
-            startForeground(R.id.downloader_notification_id, serviceNotification.build())
-        } else {
-            startForeground(R.id.downloader_notification_id, serviceNotification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        }
-    }
 
     override fun onDestroy() {
         downloadScope.cancel()
