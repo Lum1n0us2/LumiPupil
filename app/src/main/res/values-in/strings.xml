@@ -113,6 +113,7 @@
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
     <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_page_grid">Lompat ke halaman</string>
     <string name="reader_action_favorite">Favorit</string>
     <string name="reader_save_page">Simpan halaman %1$d</string>
     <string name="reader_share_page">Bagikan halaman %1$d</string>
