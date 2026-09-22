@@ -38,9 +38,8 @@ import xyz.quaver.pupil.util.checkUpdate
 /**
  * Compose entry point for the app.
  *
- * Hosts search and the navigation shell. Destinations that have not been ported
- * yet render a placeholder, and opening a gallery or the settings still hands
- * off to the View-based [ReaderActivity] / [SettingsActivity].
+ * Hosts search and the navigation shell. Opening a gallery hands off to
+ * [ReaderActivity], and the settings live in [SettingsActivity].
  *
  * A [BaseActivity] — itself an [androidx.appcompat.app.AppCompatActivity] —
  * rather than a plain ComponentActivity: the base class gates the screen behind

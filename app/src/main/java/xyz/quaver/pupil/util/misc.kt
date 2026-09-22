@@ -41,6 +41,7 @@ import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import java.util.*
 import kotlin.collections.ArrayList
+import xyz.quaver.pupil.settings
 
 @OptIn(ExperimentalStdlibApi::class)
 fun String.wordCapitalize() : String {
@@ -91,7 +92,7 @@ val formatMap = mapOf<String, GalleryBlock.() -> (String)>(
  * Formats download folder name with given Metadata
  */
 fun GalleryBlock.formatDownloadFolder(): String =
-    Preferences["download_folder_name", "[-id-] -title-"].let {
+    settings.value.downloadFolderName.let {
         formatMap.entries.fold(it) { str, (k, v) ->
             str.replace(k, v.invoke(this), true)
         }

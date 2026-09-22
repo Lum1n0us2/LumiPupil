@@ -44,10 +44,10 @@ import xyz.quaver.pupil.hitomi.Revalidate
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
 import xyz.quaver.pupil.readLater
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.GalleryListState
 import xyz.quaver.pupil.util.GalleryListStateStore
-import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.heapUsage
 import kotlin.math.ceil
@@ -121,7 +121,7 @@ abstract class GalleryListViewModel(
     val nextPageAvailable by derivedStateOf { currentPage < maxPage }
 
     private val itemsPerPage: Int
-        get() = Preferences.get<String>("per_page").toIntOrNull()?.coerceAtLeast(1) ?: 25
+        get() = settings.value.perPage.coerceAtLeast(1)
 
     private var loadJob: Job? = null
 

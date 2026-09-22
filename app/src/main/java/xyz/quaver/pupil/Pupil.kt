@@ -31,14 +31,12 @@ import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
-import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.network.ktor3.KtorNetworkFetcherFactory
-import com.facebook.imagepipeline.backends.okhttp3.OkHttpImagePipelineConfigFactory
-import com.github.piasy.biv.BigImageViewer
-import com.github.piasy.biv.loader.fresco.FrescoImageLoader
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
@@ -60,6 +58,7 @@ import xyz.quaver.pupil.services.WatchlistWorker
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import java.io.File
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -74,6 +73,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
 
 val histories = SetStore(
     fileName = "histories.json",
@@ -114,6 +114,7 @@ val historyState = GalleryListStateStore(fileName = "history_state.json")
 val favoritesState = GalleryListStateStore(fileName = "favorites_state.json")
 val downloadsState = GalleryListStateStore(fileName = "downloads_state.json")
 val listStyle = ListStyleStore(fileName = "list_style")
+val settings = SettingsStore(fileName = "settings.json")
 
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
@@ -121,9 +122,10 @@ private const val BROWSER_USER_AGENT =
 /** okhttp's own default, restored whenever the preference is cleared. */
 private const val DEFAULT_MAX_REQUESTS = 64
 
+private const val HTTP_CACHE_SIZE = 50L * 1024 * 1024
+
 /**
- * Backs both [client] and Fresco's image pipeline, so the two share a connection
- * pool, a proxy and a request cap. Private on purpose: the clients make the
+ * Backs [client], and through it Coil. Private on purpose: the client makes the
  * requests, and the settings okhttp still owns are reachable as [setProxy] and
  * [setMaxConcurrentRequests].
  */
@@ -131,11 +133,13 @@ private lateinit var okHttp: OkHttpClient
 
 lateinit var client: HttpClient
 
+lateinit var cachedClient: HttpClient
+
 /**
  * okhttp bakes the proxy into the client, but the proxy preference changes at
- * runtime. Routing it through a selector keeps [client], the hitomi client derived
- * from it and Fresco all on one engine instead of leaving stale copies behind on
- * every change.
+ * runtime. Routing it through a selector keeps [client] and the hitomi client
+ * derived from it on one engine instead of leaving stale copies behind on every
+ * change.
  */
 private object PupilProxySelector : ProxySelector() {
     @Volatile
@@ -152,7 +156,7 @@ fun setProxy(proxyInfo: ProxyInfo) {
 }
 
 /**
- * Caps in-flight requests across both [client] and Fresco. Applied to the shared
+ * Caps in-flight requests across [client]. Applied to the shared
  * okhttp dispatcher, so it takes effect without rebuilding anything.
  */
 fun setMaxConcurrentRequests(max: Int) {
@@ -276,7 +280,12 @@ class Pupil : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(KtorNetworkFetcherFactory(httpClient = { client })) }
+            .components {
+                add(KtorNetworkFetcherFactory(httpClient = { client }))
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AnimatedImageDecoder.Factory())
+                else add(GifDecoder.Factory())
+            }
             .build()
 
     override fun onCreate() {
@@ -300,7 +309,9 @@ class Pupil : Application(), SingletonImageLoader.Factory {
 
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
 
-        preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        preferences = getSharedPreferences("${packageName}_preferences", MODE_PRIVATE)
+
+        settings.init(this)
 
         DefaultQuery.init()
 
@@ -322,12 +333,18 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         }
 
         okHttp = buildEngine(this)
-        setProxy(getProxyInfo())
-        setMaxConcurrentRequests(Preferences.get<String>("max_concurrent_download").toIntOrNull() ?: 0)
+        setProxy(settings.value.proxy)
+        setMaxConcurrentRequests(settings.value.maxConcurrentDownload)
         client = buildClient(okHttp)
+        cachedClient = buildClient(
+            okHttp.newBuilder()
+                .cache(okhttp3.Cache(File(cacheDir, "http"), HTTP_CACHE_SIZE))
+                .build()
+        )
+        thread { File(cacheDir, "hitomi-http").deleteRecursively() }
 
         try {
-            Preferences.get<String>("download_folder").also {
+            settings.value.downloadFolder.also {
                 if (it.startsWith("content://"))
                     contentResolver.takePersistableUriPermission(
                         Uri.parse(it),
@@ -338,11 +355,11 @@ class Pupil : Application(), SingletonImageLoader.Factory {
                     throw Exception()
             }
         } catch (e: Exception) {
-            Preferences.remove("download_folder")
+            settings.update { it.copy(downloadFolder = "") }
         }
 
         if (!Preferences["reset_secure", false]) {
-            Preferences["security_mode"] = false
+            settings.update { it.copy(securityMode = false) }
             Preferences["reset_secure"] = true
         }
 
@@ -374,15 +391,6 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         /*
         if (BuildConfig.DEBUG)
             FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false)*/
-
-        BigImageViewer.initialize(
-            FrescoImageLoader.with(
-                this,
-                OkHttpImagePipelineConfigFactory
-                    .newBuilder(this, okHttp)
-                    .build()
-            )
-        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

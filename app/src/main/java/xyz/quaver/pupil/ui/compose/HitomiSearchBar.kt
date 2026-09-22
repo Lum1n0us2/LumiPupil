@@ -117,9 +117,9 @@ import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.toQueryText
 import xyz.quaver.pupil.searchHistory
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.DefaultQuery
-import xyz.quaver.pupil.util.rememberPreference
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
@@ -709,7 +709,7 @@ fun HitomiSearchBar(
 ) {
     val isFocused = state != HitomiSearchBarState.NORMAL
 
-    val simplified = rememberPreference(SIMPLIFIED_SEARCH_KEY, false)
+    val simplified = settings.value.simplifiedSearch
 
     val controller = remember(query, simplified) {
         if (simplified) SimpleQueryController(query)

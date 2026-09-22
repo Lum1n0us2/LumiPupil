@@ -94,19 +94,36 @@
 
     <!-- READER -->
     <string name="reader_loading">読込中</string>
-    <string name="reader_go_to_page">移動</string>
-    <string name="reader_fab_fullscreen">全画面</string>
     <string name="reader_fab_retry">再試行</string>
     <string name="reader_fab_auto">まばたき検知スクロール</string>
     <string name="reader_fab_auto_cancel">まばたき検知を中止</string>
     <string name="reader_fab_timer">タイマーでページめくり</string>
     <string name="reader_fab_timer_cancel">タイマーでのページめくりを中止</string>
     <string name="reader_timer_interval">1ページあたりの秒数</string>
-    <string name="reader_save_page">%1$dページを保存</string>
-    <string name="reader_share_page">%1$dページを共有</string>
     <string name="reader_image_saved">画像を保存しました</string>
     <string name="reader_image_save_failed">画像を保存できませんでした</string>
     <string name="reader_image_share_failed">画像を共有できませんでした</string>
+    <string name="reader_options">リーダー設定</string>
+    <string name="reader_page_grid">ページへ移動</string>
+    <string name="reader_action_favorite">お気に入り</string>
+    <string name="reader_save_page">%1$dページを保存</string>
+    <string name="reader_share_page">%1$dページを共有</string>
+    <string name="reader_action_share_gallery">ギャラリーを共有</string>
+    <string name="reader_preset_default">標準</string>
+    <string name="reader_preset_right_to_left">右から左</string>
+    <string name="reader_preset_webtoon">ウェブトゥーン</string>
+    <string name="reader_option_advanced">詳細設定</string>
+    <string name="reader_option_layout">レイアウト</string>
+    <string name="reader_option_layout_single">1ページ</string>
+    <string name="reader_option_layout_double">2ページ</string>
+    <string name="reader_option_layout_auto">自動</string>
+    <string name="reader_option_orientation">方向</string>
+    <string name="reader_option_horizontal">横</string>
+    <string name="reader_option_vertical">縦</string>
+    <string name="reader_option_reverse">逆方向</string>
+    <string name="reader_option_snap">ページ単位でスナップ</string>
+    <string name="reader_option_instant_flip">ページを即座にめくる</string>
+    <string name="reader_option_padding">ページを画面に合わせる</string>
     <string name="reader_fab_download">バックグラウンドでダウンロード</string>
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>
     <string name="reader_notification_text">ダウンロード中…</string>
@@ -119,6 +136,7 @@
     <string name="downloader_running">ダウンローダー起動中</string>
 
     <string name="settings_title">設定</string>
+    <string name="settings_back">戻る</string>
 
     <string name="settings_app_version_title">バージョン(クリックで更新確認)</string>
     <string name="settings_app_version_description">v%s</string>
@@ -133,8 +151,6 @@
     <string name="settings_reader_title">ビューア設定</string>
     <string name="settings_tap_sides_title">左右タップでめくる</string>
     <string name="settings_tap_sides_summary">読み始める側をタップすると戻ります。オフならどこを押しても進みます</string>
-    <string name="settings_multipage_title">見開き表示</string>
-    <string name="settings_multipage_summary">2ページずつ表示する</string>
     <string name="settings_multipage_portrait_title">縦画面でも使う</string>
     <string name="settings_multipage_portrait_summary">開いた折りたたみ端末のような、2ページ入る広さの画面でのみ有効</string>
     <string name="settings_multipage_fit">ページの拡大方法</string>
@@ -144,8 +160,7 @@
     <string name="settings_multipage_order_auto">めくる方向に合わせる</string>
     <string name="settings_multipage_order_ltr">左から</string>
     <string name="settings_multipage_order_rtl">右から</string>
-    <string name="settings_multipage_cover_title">表紙は単ページ</string>
-    <string name="settings_multipage_cover_summary">表紙の次から印刷どおりに組む</string>
+    <string name="reader_option_cover">表紙は単ページ</string>
     <string name="settings_volume_page_turn_title">音量キーでページをめくる</string>
     <string name="settings_volume_page_turn_summary">音量アップで前のページ、音量ダウンで次のページ</string>
 
@@ -189,7 +204,6 @@
     <string name="settings_miscellaneous_title">その他</string>
     <string name="settings_tag_translation">タグの言語</string>
     <string name="settings_tag_translation_message">Githubにて翻訳に参加できます</string>
-    <string name="settings_rtl">綴じ方向を左にする</string>
     <string name="settings_security_mode_title">セキュリティーモード</string>
     <string name="settings_security_mode_summary">アプリ履歴でアプリの画面を表示しない</string>
     <string name="settings_dark_mode_title">ダークモード</string>
@@ -236,13 +250,11 @@
     <string name="default_query_dialog_language_selector_none">非選択</string>
     <string name="settings_mirror_title">ミラーサーバー</string>
 
-    <string name="proxy_dialog_type">プロクシの種類</string>
     <string name="proxy_dialog_addr_hint">サーバーアドレス</string>
     <string name="proxy_dialog_port_hint">ポート番号</string>
     <string name="proxy_dialog_username_hint">ID</string>
     <string name="proxy_dialog_password_hint">パスワード</string>
     <string name="proxy_dialog_error">エラー</string>
-    <string name="proxy_dialog_server">サーバー</string>
 
     <string name="import_old_galleries_folder_not_readable">フォルダを読めません</string>
     <string name="import_old_galleries_notification">旧ギャラリーインポート中…</string>

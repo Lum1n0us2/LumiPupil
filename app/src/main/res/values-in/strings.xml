@@ -103,19 +103,36 @@
     <!-- READER -->
 
     <string name="reader_loading">Memuat</string>
-    <string name="reader_go_to_page">Ke halaman</string>
-    <string name="reader_fab_fullscreen">Layar penuh</string>>
     <string name="reader_fab_retry">Coba lagi</string>
     <string name="reader_fab_auto">Gulir dengan kedipan mata</string>
     <string name="reader_fab_auto_cancel">Berhenti gulir dengan kedipan mata</string>
     <string name="reader_fab_timer">Balik halaman dengan pengatur waktu</string>
     <string name="reader_fab_timer_cancel">Berhenti balik halaman dengan pengatur waktu</string>
     <string name="reader_timer_interval">Detik per halaman</string>
-    <string name="reader_save_page">Simpan halaman %1$d</string>
-    <string name="reader_share_page">Bagikan halaman %1$d</string>
     <string name="reader_image_saved">Gambar tersimpan</string>
     <string name="reader_image_save_failed">Tidak dapat menyimpan gambar</string>
     <string name="reader_image_share_failed">Tidak dapat membagikan gambar</string>
+    <string name="reader_options">Opsi pembaca</string>
+    <string name="reader_page_grid">Lompat ke halaman</string>
+    <string name="reader_action_favorite">Favorit</string>
+    <string name="reader_save_page">Simpan halaman %1$d</string>
+    <string name="reader_share_page">Bagikan halaman %1$d</string>
+    <string name="reader_action_share_gallery">Bagikan galeri</string>
+    <string name="reader_preset_default">Bawaan</string>
+    <string name="reader_preset_right_to_left">Kanan ke kiri</string>
+    <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_option_advanced">Lanjutan</string>
+    <string name="reader_option_layout">Tata letak</string>
+    <string name="reader_option_layout_single">Satu halaman</string>
+    <string name="reader_option_layout_double">Dua halaman</string>
+    <string name="reader_option_layout_auto">Otomatis</string>
+    <string name="reader_option_orientation">Orientasi</string>
+    <string name="reader_option_horizontal">Horizontal</string>
+    <string name="reader_option_vertical">Vertikal</string>
+    <string name="reader_option_reverse">Terbalik</string>
+    <string name="reader_option_snap">Pas per halaman</string>
+    <string name="reader_option_instant_flip">Balik halaman seketika</string>
+    <string name="reader_option_padding">Paskan halaman ke layar</string>
     <string name="reader_fab_download">Unduhan latar belakang</string>
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
     <string name="reader_notification_text">Mengunduh&#8230;</string>
@@ -131,6 +148,7 @@
     <!-- SETTINGS -->
 
     <string name="settings_title">Pengaturan</string>
+    <string name="settings_back">Kembali</string>
 
     <string name="settings_app_version_title">Versi aplikasi (Tap untuk memeriksa pembaruan)</string>
     <string name="settings_app_version_description">v%s</string>
@@ -195,7 +213,6 @@
     <string name="settings_miscellaneous_title">Lain-Lain</string>
     <string name="settings_tag_translation">Bahasa Tag</string>
     <string name="settings_tag_translation_message">Berpartisipasi dalam terjemahan di GitHub</string>
-    <string name="settings_rtl">Membalik halaman dari kanan-ke-kiri</string>
     <string name="settings_security_mode_title">Nyalakan mode kemananan</string>
     <string name="settings_security_mode_summary">Buat tampilan tidak bisa dilihat dari aplikasi baru-baru ini dan tangkapan layar.</string>
     <string name="settings_dark_mode_title">Tema gelap</string>
@@ -252,13 +269,11 @@
     <string name="settings_mirror_title">Mirror</string>
 
     <!-- PROXY DIALOG -->
-    <string name="proxy_dialog_type">Jenis</string>
     <string name="proxy_dialog_addr_hint">Alamat</string>
     <string name="proxy_dialog_port_hint">Port</string>
     <string name="proxy_dialog_username_hint">Nama Pengguna</string>
     <string name="proxy_dialog_password_hint">Kata Sandi</string>
     <string name="proxy_dialog_error">Nilai salah</string>
-    <string name="proxy_dialog_server">Server</string>
 
     <!-- IMPORT OLD GALLERIES -->
     <string name="import_old_galleries_folder_not_readable">Folder ini tidak bisa dibaca</string>
@@ -333,8 +348,6 @@
     <string name="settings_reader_title">Pengaturan pembaca</string>
     <string name="settings_tap_sides_title">Ketuk sisi untuk membalik halaman</string>
     <string name="settings_tap_sides_summary">Ketukan pada sisi awal membaca kembali ke halaman sebelumnya; jika mati, ketukan di mana pun maju</string>
-    <string name="settings_multipage_title">Tampilan dua halaman</string>
-    <string name="settings_multipage_summary">Tampilkan dua halaman sekaligus</string>
     <string name="settings_multipage_portrait_title">Izinkan dalam mode potret</string>
     <string name="settings_multipage_portrait_summary">Hanya pada layar yang cukup lebar untuk dua halaman, seperti perangkat lipat yang terbuka</string>
     <string name="settings_multipage_fit">Penyesuaian halaman</string>
@@ -344,8 +357,7 @@
     <string name="settings_multipage_order_auto">Ikuti arah balik halaman</string>
     <string name="settings_multipage_order_ltr">Kiri ke kanan</string>
     <string name="settings_multipage_order_rtl">Kanan ke kiri</string>
-    <string name="settings_multipage_cover_title">Tampilkan sampul sendirian</string>
-    <string name="settings_multipage_cover_summary">Halaman setelah sampul dipasangkan seperti aslinya dicetak</string>
+    <string name="reader_option_cover">Tampilkan sampul sendirian</string>
     <string name="settings_volume_page_turn_title">Balik halaman dengan tombol volume</string>
     <string name="settings_volume_page_turn_summary">Volume atas untuk mundur, volume bawah untuk maju</string>
     <string name="search_no_result_empty_term">Tidak ada galeri yang cocok dengan istilah ini.</string>

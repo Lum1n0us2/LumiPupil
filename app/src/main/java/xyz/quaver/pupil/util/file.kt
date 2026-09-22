@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.downloader.Cache
 import java.io.File
 
@@ -36,7 +37,7 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
     mutex.withLock {
         val cacheFolder = File(context.cacheDir, "imageCache")
 
-        val limit = (Preferences.get<String>("cache_limit").toLongOrNull() ?: 0L)*1024*1024*1024
+        val limit = settings.value.cacheLimitGigabytes.toLong()*1024*1024*1024
 
         if (limit == 0L) return@withLock
 

@@ -8,10 +8,7 @@
 
 	<dimen name="reader_max_height" tools:ignore="PxUsage">2000px</dimen>
 
-	<dimen name="thumb_width">24dp</dimen>
-	<dimen name="thumb_height">72dp</dimen>
 
 	<dimen name="thumbnail_page_height">300dp</dimen>
 
-	<dimen name="reader_fab_margin">16dp</dimen>
 </resources>

@@ -18,8 +18,6 @@ package xyz.quaver.pupil.hitomi
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.cache.HttpCache
-import io.ktor.client.plugins.cache.storage.FileStorage
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -27,14 +25,40 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
-import xyz.quaver.pupil.Pupil
+import kotlinx.coroutines.delay
+import xyz.quaver.pupil.cachedClient
 import xyz.quaver.pupil.client
-import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
+
+private const val MAX_ATTEMPTS = 3
+private const val FIRST_RETRY_DELAY_MS = 200L
+
+/**
+ * Replays a read whose response body ended mid-stream, which hitomi's edge
+ * hands back often enough that a search reading a dozen files fails on one
+ * that succeeds the moment it is asked again.
+ *
+ * A status code is the server's answer rather than a cut connection, so
+ * [HitomiResponseException] goes straight to the caller: asking again for a
+ * tag that has no nozomi file would only be told so again.
+ */
+internal suspend fun <T> retryingCutReads(read: suspend () -> T): T {
+    repeat(MAX_ATTEMPTS - 1) { attempt ->
+        try {
+            return read()
+        } catch (e: HitomiResponseException) {
+            throw e
+        } catch (e: IOException) {
+            delay(FIRST_RETRY_DELAY_MS shl attempt)
+        }
+    }
+
+    return read()
+}
 
 /**
  * Marks a scope whose reads may not be answered out of the response cache.
@@ -55,7 +79,7 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
     internal val tagIndexVersion = IndexVersion(this, index_dir)
     internal val galleriesIndexVersion = IndexVersion(this, galleries_index_dir)
 
-    // Ktor's HttpCache keys entries by URL alone, so it hands the first range
+    // The HTTP cache keys entries by URL alone, so it hands the first range
     // fetched from a file back for every later range of that same file. Ranged
     // reads have to skip the cache entirely.
     internal suspend fun get(url: String, range: LongRange? = null): HttpResponse {
@@ -73,10 +97,10 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
         }
     }
 
-    internal suspend fun getText(url: String): String = get(url).bodyAsText()
+    internal suspend fun getText(url: String): String = retryingCutReads { get(url).bodyAsText() }
 
     internal suspend fun getBytes(url: String, range: LongRange? = null): ByteArray =
-        get(url, range).body()
+        retryingCutReads { get(url, range).body() }
 
     /**
      * A gallery image. Separate from [getBytes] because callers want progress, and
@@ -87,7 +111,7 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
         url: String,
         onProgress: ((bytesRead: Long, contentLength: Long?) -> Unit)? = null,
     ): ByteArray =
-        http.get(url) {
+        uncachedHttp.get(url) {
             onProgress?.let { listener -> onDownload { read, total -> listener(read, total) } }
         }.also {
             if (!it.status.isSuccess()) throw HitomiHttpException(it.status.value)
@@ -98,11 +122,7 @@ class HitomiHttpException(val status: Int) : IOException("CODE $status")
 
 val hitomiClient: HitomiClient by lazy {
     HitomiClient(
-        http = client.config {
-            install(HttpCache) {
-                publicStorage(FileStorage(File(Pupil.instance.cacheDir, "hitomi-http")))
-            }
-        },
+        http = cachedClient,
         uncachedHttp = client,
     )
 }

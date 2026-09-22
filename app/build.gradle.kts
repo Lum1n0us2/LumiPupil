@@ -108,6 +108,7 @@ dependencies {
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.collection)
     implementation(libs.androidx.datastore)
@@ -123,7 +124,6 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.activity.ktx)
     implementation(libs.fragment.ktx)
-    implementation(libs.preference.ktx)
     implementation(libs.recyclerview)
     implementation(libs.constraintlayout)
     implementation(libs.gridlayout)
@@ -142,12 +142,6 @@ dependencies {
     implementation(libs.play.services.oss.licenses)
     implementation(libs.play.services.mlkit.face.detection)
 
-    implementation(libs.fab)
-
-    implementation(libs.bigimageviewer)
-    implementation(libs.frescoimageloader)
-    implementation(libs.frescoimageviewfactory)
-    implementation(libs.imagepipeline.okhttp3)
 
     implementation(libs.okhttp)
     implementation(libs.ktor.client.core)
@@ -155,6 +149,8 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor3)
+    implementation(libs.coil.gif)
+    implementation(libs.telephoto.zoomable.image.coil3)
 
     implementation(libs.pinlockview)
     implementation(libs.patternlockview)
@@ -162,7 +158,6 @@ dependencies {
     implementation(libs.core)
 
     implementation(libs.ripplebackground.library)
-    implementation(libs.recyclerview.fastscroller)
 
     implementation(libs.jsoup)
 
