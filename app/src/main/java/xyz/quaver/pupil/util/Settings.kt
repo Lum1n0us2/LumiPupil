@@ -86,6 +86,7 @@ data class Settings(
     val simplifiedSearch: Boolean = false,
 
     val tapSides: Boolean = true,
+    val instantFlip: Boolean = false,
     val readerLayout: ReaderLayout = ReaderLayout.AUTO,
     val readerOrientation: ReaderOrientation = ReaderOrientation.HORIZONTAL,
     val readerReverse: Boolean = false,

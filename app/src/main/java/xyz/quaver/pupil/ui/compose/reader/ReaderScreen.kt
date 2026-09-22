@@ -247,7 +247,8 @@ fun ReaderScreen(model: ReaderViewModel) {
 
         scope.launch {
             try {
-                listState.animateScrollToItem(spread)
+                if (settings.instantFlip) listState.scrollToItem(spread)
+                else listState.animateScrollToItem(spread)
             } finally {
                 if (turnTarget == spread) turnTarget = null
             }
@@ -308,7 +309,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         return@repeatOnLifecycle
                     }
 
-                    listState.animateScrollToItem(listState.firstVisibleItemIndex + 1)
+                    turn(1)
                 }
             }
         }
