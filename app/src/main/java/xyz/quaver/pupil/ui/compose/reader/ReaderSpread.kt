@@ -19,6 +19,8 @@
 package xyz.quaver.pupil.ui.compose.reader
 
 import android.net.Uri
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,19 +40,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.request.ImageRequest
 import coil3.request.error
+import coil3.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -79,6 +89,11 @@ private sealed interface SpreadImage {
  *
  * [onTap] is handed where across the spread the tap landed, from 0 at the left
  * edge to 1 at the right, and [onLongPress] the page pressed.
+ *
+ * [size] is the box the spread is laid out in. The image is asked for at that
+ * size rather than at the one the drawn node reports, so a spread composed ahead
+ * of being shown -- the one a page turn is about to land on -- can finish
+ * loading while it is still off screen instead of starting when it arrives.
  */
 @Composable
 fun ReaderSpread(
@@ -86,6 +101,7 @@ fun ReaderSpread(
     cache: Cache,
     pages: List<Int>,
     label: String,
+    size: IntSize,
     contentScale: ContentScale,
     onTap: (Float) -> Unit,
     onLongPress: (Int) -> Unit,
@@ -98,10 +114,8 @@ fun ReaderSpread(
 
     var width by remember { mutableIntStateOf(0) }
 
-    // Telephoto holds a tap back while it waits for a double tap, and a new
-    // listener restarts its gesture detection and drops that tap. The pages
-    // recompose with every page that downloads, so the listeners stay the same.
-    val onClick = remember { { offset: Offset -> currentOnTap(offset.x / width.coerceAtLeast(1)) } }
+    // A new listener restarts telephoto's gesture detection, and the pages
+    // recompose with every page that downloads, so the listener stays the same.
     val onLongClick = remember {
         { offset: Offset -> currentOnLongPress(pressedPage(currentPages, offset.x / width.coerceAtLeast(1))) }
     }
@@ -143,9 +157,10 @@ fun ReaderSpread(
     ) {
         when (val current = image) {
             is SpreadImage.Ready -> {
-                val request = remember(current.uri) {
+                val request = remember(current.uri, size) {
                     ImageRequest.Builder(context)
                         .data(current.uri)
+                        .size(Size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1)))
                         .error(R.drawable.image_broken_variant)
                         .build()
                 }
@@ -153,15 +168,17 @@ fun ReaderSpread(
                 ZoomableAsyncImage(
                     model = request,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) { turnOnTap { currentOnTap(it.x / size.width.coerceAtLeast(1)) } },
                     state = rememberZoomableImageState(
                         rememberZoomableState(
                             ZoomSpec(maxZoomFactor = if (pages.size > 1) SPREAD_MAX_ZOOM else SINGLE_PAGE_MAX_ZOOM)
                         )
                     ),
                     contentScale = contentScale,
-                    onClick = onClick,
                     onLongClick = onLongClick,
+                    onDoubleClick = NoZoomOnDoubleClick,
                 )
             }
 
@@ -196,6 +213,50 @@ fun ReaderSpread(
             }
         }
     }
+}
+
+/**
+ * Turns the page on the tap itself rather than on what the tap turns out to be.
+ *
+ * Telephoto holds a tap for the length of the double tap window before reporting
+ * it, which a page turn that slides covers with its animation and one that does
+ * not leaves as a fifth of a second of nothing. The tap is read here first, on
+ * the initial pass, and nothing is consumed, so panning and pinching still reach
+ * the image below. Double tapping to zoom is given up for it -- see
+ * [NoZoomOnDoubleClick].
+ */
+private suspend fun PointerInputScope.turnOnTap(onTap: (Offset) -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+
+        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+
+                if (event.changes.size > 1) return@withTimeoutOrNull null
+
+                val change = event.changes.first()
+
+                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop)
+                    return@withTimeoutOrNull null
+
+                if (change.changedToUpIgnoreConsumed()) return@withTimeoutOrNull change
+            }
+
+            @Suppress("UNREACHABLE_CODE")
+            null
+        }
+
+        if (up != null) onTap(down.position)
+    }
+}
+
+/**
+ * A double tap is two page turns now that the first one is acted on at once, so
+ * it no longer zooms as well. Pinching still does.
+ */
+private object NoZoomOnDoubleClick : DoubleClickToZoomListener {
+    override suspend fun onDoubleClick(state: ZoomableState, centroid: Offset) = Unit
 }
 
 /** The page of a spread under a press, from the fraction across it. */

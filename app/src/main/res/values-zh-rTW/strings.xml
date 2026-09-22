@@ -128,6 +128,7 @@
     <string name="reader_option_vertical">縱向</string>
     <string name="reader_option_reverse">反向</string>
     <string name="reader_option_snap">按頁對齊</string>
+    <string name="reader_option_instant_flip">立即翻頁</string>
     <string name="reader_option_padding">頁面符合螢幕</string>
     <string name="reader_fab_download">背景下載</string>
     <string name="reader_fab_download_cancel">取消背景下載</string>

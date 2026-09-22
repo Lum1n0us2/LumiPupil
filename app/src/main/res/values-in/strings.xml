@@ -131,6 +131,7 @@
     <string name="reader_option_vertical">Vertikal</string>
     <string name="reader_option_reverse">Terbalik</string>
     <string name="reader_option_snap">Pas per halaman</string>
+    <string name="reader_option_instant_flip">Balik halaman seketika</string>
     <string name="reader_option_padding">Paskan halaman ke layar</string>
     <string name="reader_fab_download">Unduhan latar belakang</string>
     <string name="reader_fab_download_cancel">Batalkan unduhan latar belakang</string>
