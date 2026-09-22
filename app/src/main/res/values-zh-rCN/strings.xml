@@ -111,6 +111,7 @@
     <string name="reader_image_save_failed">无法保存图片</string>
     <string name="reader_image_share_failed">无法分享图片</string>
     <string name="reader_options">阅读器选项</string>
+    <string name="reader_page_grid">跳转到某页</string>
     <string name="reader_action_favorite">收藏</string>
     <string name="reader_save_page">保存第 %1$d 页</string>
     <string name="reader_share_page">分享第 %1$d 页</string>

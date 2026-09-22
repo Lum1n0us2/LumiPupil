@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -118,7 +119,7 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
  * the pages are, so it moves the way they do. The page turns when the slider is
  * let go. The track ahead of the thumb is tinted where [downloadedPages] have
  * arrived, the way a video's buffered part is. The end of the bar opens the
- * reader's sheet.
+ * page grid and the reader's sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +130,7 @@ fun ReaderBottomBar(
     downloadedPages: List<Boolean>,
     onPageSelected: (Int) -> Unit,
     onInteraction: () -> Unit,
+    onPageGridClick: () -> Unit,
     onOptionsClick: () -> Unit,
 ) {
     var dragged by remember { mutableStateOf<Float?>(null) }
@@ -172,6 +174,15 @@ fun ReaderBottomBar(
 
                     PageLabel(if (pageCount > 0) pageCount.toString() else "")
                 }
+            }
+
+            IconButton(
+                onClick = {
+                    onInteraction()
+                    onPageGridClick()
+                }
+            ) {
+                Icon(Icons.Default.GridView, contentDescription = stringResource(R.string.reader_page_grid))
             }
 
             IconButton(
