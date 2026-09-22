@@ -44,9 +44,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.request.ImageRequest
 import coil3.request.error
+import coil3.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -79,6 +81,11 @@ private sealed interface SpreadImage {
  *
  * [onTap] is handed where across the spread the tap landed, from 0 at the left
  * edge to 1 at the right, and [onLongPress] the page pressed.
+ *
+ * [size] is the box the spread is laid out in. The image is asked for at that
+ * size rather than at the one the drawn node reports, so a spread composed ahead
+ * of being shown -- the one a page turn is about to land on -- can finish
+ * loading while it is still off screen instead of starting when it arrives.
  */
 @Composable
 fun ReaderSpread(
@@ -86,6 +93,7 @@ fun ReaderSpread(
     cache: Cache,
     pages: List<Int>,
     label: String,
+    size: IntSize,
     contentScale: ContentScale,
     onTap: (Float) -> Unit,
     onLongPress: (Int) -> Unit,
@@ -143,9 +151,10 @@ fun ReaderSpread(
     ) {
         when (val current = image) {
             is SpreadImage.Ready -> {
-                val request = remember(current.uri) {
+                val request = remember(current.uri, size) {
                     ImageRequest.Builder(context)
                         .data(current.uri)
+                        .size(Size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1)))
                         .error(R.drawable.image_broken_variant)
                         .build()
                 }

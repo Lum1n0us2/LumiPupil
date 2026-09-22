@@ -30,6 +30,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -48,10 +49,14 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListPrefetchScope
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutPrefetchState
+import androidx.compose.foundation.lazy.layout.NestedPrefetchScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -89,6 +94,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -130,6 +136,7 @@ import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.shareGallery
 import xyz.quaver.pupil.util.shareImage
+import kotlin.math.roundToInt
 
 private const val PAGE_TURN_INTERVAL_KEY = "reader_timer_interval"
 private const val MAX_PAGE_TURN_INTERVAL = 60
@@ -146,6 +153,7 @@ private const val CHROME_LINGER = 5000L
 
 private val SpreadSpacing = 8.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ReaderScreen(model: ReaderViewModel) {
     val context = LocalContext.current
@@ -184,7 +192,7 @@ fun ReaderScreen(model: ReaderViewModel) {
         galleryInfo?.files?.let { buildSpreads(it, multipage, settings.multipageCover) }.orEmpty()
     }
 
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(prefetchStrategy = remember { NeighbourPrefetchStrategy() })
     val reversed = !vertical && reverse
 
     val insetsController = remember(activity, view) {
@@ -570,6 +578,8 @@ fun ReaderScreen(model: ReaderViewModel) {
                 .fillMaxSize()
                 .pointerInput(Unit) { detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) } }
         ) {
+            val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
+
             val content: LazyListScope.() -> Unit = {
                 items(spreads, key = { it.first() }) { spread ->
                     val files = galleryInfo!!.files
@@ -582,6 +592,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         cache = model.cache,
                         pages = if (spreadRtl) spread.asReversed() else spread,
                         label = spread.joinToString("-") { (it + 1).toString() },
+                        size = spreadSize(viewport, ratio, settings.readerPadding, vertical),
                         contentScale = contentScale,
                         onTap = ::onTap,
                         onLongPress = { page ->
@@ -734,6 +745,55 @@ private fun rememberPageFlingBehavior(state: LazyListState) = rememberSnapFlingB
         }
     }
 )
+
+/**
+ * Keeps the spread either side of the one on screen composed, so a turn onto it
+ * is already drawn rather than put together on arrival.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class NeighbourPrefetchStrategy : LazyListPrefetchStrategy {
+    private val handles = mutableMapOf<Int, LazyLayoutPrefetchState.PrefetchHandle>()
+
+    override fun LazyListPrefetchScope.onScroll(delta: Float, layoutInfo: LazyListLayoutInfo) {
+        keepNeighbours(layoutInfo)
+    }
+
+    override fun LazyListPrefetchScope.onVisibleItemsUpdated(layoutInfo: LazyListLayoutInfo) {
+        keepNeighbours(layoutInfo)
+    }
+
+    override fun NestedPrefetchScope.onNestedPrefetch(firstVisibleItemIndex: Int) {}
+
+    private fun LazyListPrefetchScope.keepNeighbours(layoutInfo: LazyListLayoutInfo) {
+        val visible = layoutInfo.visibleItemsInfo
+        if (visible.isEmpty()) return
+
+        val wanted = (visible.first().index - 1)..(visible.last().index + 1)
+
+        handles.keys.filter { it !in wanted }.forEach { handles.remove(it)?.cancel() }
+
+        for (index in wanted) {
+            if (index < 0 || index >= layoutInfo.totalItemsCount) continue
+            if (visible.any { it.index == index } || index in handles) continue
+
+            handles[index] = schedulePrefetch(index)
+        }
+    }
+}
+
+/**
+ * The box a spread is laid out in, which is the size its image is asked for at.
+ * It mirrors the modifier the spread is given: the whole viewport when pages are
+ * fitted to the screen, and otherwise the aspect the spread is drawn at.
+ */
+private fun spreadSize(viewport: IntSize, ratio: Float, padding: Boolean, vertical: Boolean) = when {
+    padding -> viewport
+    vertical -> IntSize(viewport.width, (viewport.width / ratio).roundToInt())
+    else -> IntSize(
+        (viewport.height * ratio).roundToInt().coerceAtMost(viewport.width),
+        viewport.height,
+    )
+}
 
 /** The first spread on screen and the last one fully shown. */
 private fun LazyListState.shownSpreads(): Pair<Int, Int>? {
