@@ -25,6 +25,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
 import xyz.quaver.pupil.cachedClient
 import xyz.quaver.pupil.client
 import java.io.IOException
@@ -32,6 +33,32 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 class HitomiResponseException(val statusCode: Int) : IOException("CODE $statusCode")
+
+private const val MAX_ATTEMPTS = 3
+private const val FIRST_RETRY_DELAY_MS = 200L
+
+/**
+ * Replays a read whose response body ended mid-stream, which hitomi's edge
+ * hands back often enough that a search reading a dozen files fails on one
+ * that succeeds the moment it is asked again.
+ *
+ * A status code is the server's answer rather than a cut connection, so
+ * [HitomiResponseException] goes straight to the caller: asking again for a
+ * tag that has no nozomi file would only be told so again.
+ */
+internal suspend fun <T> retryingCutReads(read: suspend () -> T): T {
+    repeat(MAX_ATTEMPTS - 1) { attempt ->
+        try {
+            return read()
+        } catch (e: HitomiResponseException) {
+            throw e
+        } catch (e: IOException) {
+            delay(FIRST_RETRY_DELAY_MS shl attempt)
+        }
+    }
+
+    return read()
+}
 
 /**
  * Marks a scope whose reads may not be answered out of the response cache.
@@ -70,10 +97,10 @@ class HitomiClient(private val http: HttpClient, private val uncachedHttp: HttpC
         }
     }
 
-    internal suspend fun getText(url: String): String = get(url).bodyAsText()
+    internal suspend fun getText(url: String): String = retryingCutReads { get(url).bodyAsText() }
 
     internal suspend fun getBytes(url: String, range: LongRange? = null): ByteArray =
-        get(url, range).body()
+        retryingCutReads { get(url, range).body() }
 
     /**
      * A gallery image. Separate from [getBytes] because callers want progress, and
