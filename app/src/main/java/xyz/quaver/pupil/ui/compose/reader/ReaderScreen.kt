@@ -76,7 +76,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -289,12 +288,6 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val currentOnTap by rememberUpdatedState(::onTap)
-
-    val spreadFraction by remember(spreads) {
-        derivedStateOf {
-            if (spreads.size > 1) listState.firstVisibleItemIndex.toFloat() / spreads.lastIndex else 0f
-        }
-    }
 
     LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
@@ -687,15 +680,10 @@ fun ReaderScreen(model: ReaderViewModel) {
                             .padding(top = 8.dp),
                     )
 
-                    if (!vertical)
+                    if (vertical)
                         FastScroller(
-                            scrollable = spreads.size > 1,
-                            scrollFraction = spreadFraction,
-                            scrolling = listState.isScrollInProgress,
-                            onScrollToFraction = { fraction ->
-                                turnTarget = null
-                                listState.scrollToItem((fraction * spreads.lastIndex).roundToInt())
-                            },
+                            state = listState,
+                            reverseLayout = reverse,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .fillMaxHeight()

@@ -71,20 +71,27 @@ private const val ThumbVisibilityDuration = 1000L
 /**
  * A draggable thumb along the end edge of a [LazyListState]'s list, shown while
  * the list scrolls and for [ThumbVisibilityDuration] after. [modifier] sizes the
- * track the thumb travels.
+ * track the thumb travels. With [reverseLayout] the list starts at the bottom,
+ * and so does the thumb.
  */
 @Composable
-fun FastScroller(state: LazyListState, modifier: Modifier = Modifier) {
+fun FastScroller(
+    state: LazyListState,
+    modifier: Modifier = Modifier,
+    reverseLayout: Boolean = false,
+) {
     val scrollable by remember(state) {
         derivedStateOf { state.canScrollBackward || state.canScrollForward }
     }
-    val scrollFraction by remember(state) { derivedStateOf { state.scrollFraction() } }
+    val scrollFraction by remember(state, reverseLayout) {
+        derivedStateOf { state.scrollFraction().let { if (reverseLayout) 1f - it else it } }
+    }
 
     FastScroller(
         scrollable = scrollable,
         scrollFraction = scrollFraction,
         scrolling = state.isScrollInProgress,
-        onScrollToFraction = state::scrollToFraction,
+        onScrollToFraction = { state.scrollToFraction(if (reverseLayout) 1f - it else it) },
         modifier = modifier,
     )
 }
@@ -106,17 +113,13 @@ fun FastScroller(state: LazyGridState, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * The thumb for anything else that scrolls, placed at [scrollFraction] of the
- * way along and handing back the fraction it is dragged to.
- */
 @Composable
-fun FastScroller(
+private fun FastScroller(
     scrollable: Boolean,
     scrollFraction: Float,
     scrolling: Boolean,
     onScrollToFraction: suspend (Float) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
