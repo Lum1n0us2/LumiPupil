@@ -106,13 +106,17 @@ fun FastScroller(state: LazyGridState, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * The thumb for anything else that scrolls, placed at [scrollFraction] of the
+ * way along and handing back the fraction it is dragged to.
+ */
 @Composable
-private fun FastScroller(
+fun FastScroller(
     scrollable: Boolean,
     scrollFraction: Float,
     scrolling: Boolean,
     onScrollToFraction: suspend (Float) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current

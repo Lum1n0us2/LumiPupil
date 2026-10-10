@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -74,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +94,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -116,6 +120,7 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.ui.compose.FastScroller
 import xyz.quaver.pupil.ui.compose.GalleryDownload
 import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
@@ -284,6 +289,12 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val currentOnTap by rememberUpdatedState(::onTap)
+
+    val spreadFraction by remember(spreads) {
+        derivedStateOf {
+            if (spreads.size > 1) listState.firstVisibleItemIndex.toFloat() / spreads.lastIndex else 0f
+        }
+    }
 
     LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
@@ -675,6 +686,21 @@ fun ReaderScreen(model: ReaderViewModel) {
                             .align(Alignment.TopCenter)
                             .padding(top = 8.dp),
                     )
+
+                    if (!vertical)
+                        FastScroller(
+                            scrollable = spreads.size > 1,
+                            scrollFraction = spreadFraction,
+                            scrolling = listState.isScrollInProgress,
+                            onScrollToFraction = { fraction ->
+                                turnTarget = null
+                                listState.scrollToItem((fraction * spreads.lastIndex).roundToInt())
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxHeight()
+                                .padding(end = padding.calculateEndPadding(LocalLayoutDirection.current)),
+                        )
                 }
             }
         }
