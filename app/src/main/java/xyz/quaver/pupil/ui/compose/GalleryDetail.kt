@@ -204,6 +204,7 @@ private fun GalleryDetail(
         value = withContext(Dispatchers.IO) {
             coroutineScope {
                 gallery.related
+                    .distinct()
                     .map { async { runCatching { hitomiClient.getGalleryBlock(it) }.getOrNull() } }
                     .awaitAll()
                     .filterNotNull()
