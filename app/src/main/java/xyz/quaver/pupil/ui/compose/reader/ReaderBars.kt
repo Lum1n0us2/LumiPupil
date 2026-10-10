@@ -116,8 +116,8 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
 
 /**
  * The current page on a slider across the gallery, laid out right to left when
- * the pages are, so it moves the way they do. The page turns when the slider is
- * let go. The track ahead of the thumb is tinted where [downloadedPages] have
+ * the pages are, so it moves the way they do. The page turns as the thumb
+ * moves. The track ahead of the thumb is tinted where [downloadedPages] have
  * arrived, the way a video's buffered part is. The end of the bar opens the
  * page grid and the reader's sheet.
  */
@@ -157,12 +157,10 @@ fun ReaderBottomBar(
                             value = dragged ?: currentPage.toFloat(),
                             onValueChange = {
                                 onInteraction()
+                                if (it.roundToInt() != shownPage) onPageSelected(it.roundToInt())
                                 dragged = it
                             },
-                            onValueChangeFinished = {
-                                dragged?.let { onPageSelected(it.roundToInt()) }
-                                dragged = null
-                            },
+                            onValueChangeFinished = { dragged = null },
                             valueRange = 1f..pageCount.toFloat(),
                             track = { state -> PageTrack(state, downloadedPages) },
                             modifier = Modifier

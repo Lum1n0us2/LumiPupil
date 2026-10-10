@@ -244,8 +244,9 @@ abstract class GalleryListViewModel(
     }
 
     fun load() {
-        viewModelScope.launch {
-            loadJob?.cancelAndJoin()
+        val previous = loadJob
+        loadJob = viewModelScope.launch {
+            previous?.cancelAndJoin()
 
             // A gallery whose block cannot be fetched again -- the reader is
             // busy on the same connection, say -- keeps the one it is already
@@ -261,7 +262,7 @@ abstract class GalleryListViewModel(
             exception = null
             noResultReason = null
 
-            loadJob = launch(Dispatchers.IO) {
+            launch(Dispatchers.IO) {
                 runCatching {
                     yield()
 
@@ -295,6 +296,7 @@ abstract class GalleryListViewModel(
                     // the list doesn't shuffle as responses land.
                     if (from < to)
                         ids.copyOfRange(from, to)
+                            .distinct()
                             .map { galleryID ->
                                 galleryID to async {
                                     runCatching {
