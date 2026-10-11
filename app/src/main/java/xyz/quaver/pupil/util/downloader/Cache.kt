@@ -194,7 +194,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     suspend fun getGalleryBlock(): GalleryBlock? {
-        val galleryBlock = metadata.galleryBlock
+        val galleryBlock = metadata.galleryBlock?.takeIf { it.id == galleryID }
             ?: withContext(Dispatchers.IO) {
                 try {
                     hitomiClient.getGalleryBlock(galleryID).also {
