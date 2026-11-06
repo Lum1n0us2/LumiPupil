@@ -92,6 +92,7 @@ import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.histories
@@ -190,7 +191,7 @@ fun GalleryBlockCard(
                         .padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 ) {
                     TextWrappingTrailing(
-                        text = galleryBlock.title,
+                        text = galleryBlock.displayTitle,
                         style = MaterialTheme.typography.headlineSmall,
                     ) {
                         Box {
@@ -485,14 +486,14 @@ private fun GallerySwipeActions(
     if (confirmRemove)
         RemoveDownloadDialog(
             galleryID = galleryBlock.id,
-            title = galleryBlock.title,
+            title = galleryBlock.displayTitle,
             onDismiss = { confirmRemove = false },
         )
 
     if (confirmRemoveBoth)
         RemoveDownloadDialog(
             galleryID = galleryBlock.id,
-            title = galleryBlock.title,
+            title = galleryBlock.displayTitle,
             onDismiss = { confirmRemoveBoth = false },
             removeHistory = true,
         )
@@ -745,7 +746,7 @@ internal fun GalleryBlockMenu(
     if (confirmRemove)
         RemoveDownloadDialog(
             galleryID = galleryBlock.id,
-            title = galleryBlock.title,
+            title = galleryBlock.displayTitle,
             onDismiss = { confirmRemove = false },
         )
 }

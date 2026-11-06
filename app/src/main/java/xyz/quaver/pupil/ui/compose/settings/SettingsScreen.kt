@@ -139,6 +139,18 @@ private fun SettingsScreen(
             checked = current.simplifiedSearch,
             onCheckedChange = { simplified -> settings.update { it.copy(simplifiedSearch = simplified) } },
         )
+        SwitchPreference(
+            title = stringResource(R.string.settings_japanese_titles_title),
+            summary = stringResource(R.string.settings_japanese_titles_summary),
+            checked = current.japaneseTitles,
+            onCheckedChange = { japanese -> settings.update { it.copy(japaneseTitles = japanese) } },
+        )
+        SwitchPreference(
+            title = stringResource(R.string.settings_new_arrivals_title),
+            summary = stringResource(R.string.settings_new_arrivals_summary),
+            checked = current.newArrivals,
+            onCheckedChange = { enabled -> settings.update { it.copy(newArrivals = enabled) } },
+        )
         Preference(
             title = stringResource(R.string.settings_default_query),
             summary = stringResource(R.string.default_query_moved_summary),

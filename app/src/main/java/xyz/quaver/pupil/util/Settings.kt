@@ -84,6 +84,8 @@ data class Settings(
 
     val perPage: Int = 25,
     val simplifiedSearch: Boolean = false,
+    val japaneseTitles: Boolean = true,
+    val newArrivals: Boolean = true,
 
     val tapSides: Boolean = true,
     val instantFlip: Boolean = false,

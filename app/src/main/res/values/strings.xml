@@ -187,6 +187,10 @@
     <string name="settings_galleries_per_page">Galleries per page</string>
     <string name="settings_simplified_search_title">Simplified search</string>
     <string name="settings_simplified_search_summary">Type the whole query as plain text, the way the search bar worked before</string>
+    <string name="settings_japanese_titles_title">Japanese titles</string>
+    <string name="settings_japanese_titles_summary">Show the Japanese title where a gallery has one, in lists and on the detail page</string>
+    <string name="settings_new_arrivals_title">New arrivals</string>
+    <string name="settings_new_arrivals_summary">A screen for what arrived since your last check, and a tint on what you have already seen</string>
     <string name="settings_default_query">Default query</string>
 
     <!-- SETTINGS/READER -->
