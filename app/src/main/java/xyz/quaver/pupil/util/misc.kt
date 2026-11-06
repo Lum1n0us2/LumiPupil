@@ -138,7 +138,7 @@ fun String.ellipsize(n: Int): String = buildString {
     while (index < codePointLength) {
         val nextCodePoint = this@ellipsize.codePointAt(index)
         val nextByte = byteCount(nextCodePoint)
-        if (count + nextByte > 124) {
+        if (count + nextByte > n - 3) {
             append("…")
             break
         }
