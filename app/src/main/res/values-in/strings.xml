@@ -160,6 +160,10 @@
     <string name="settings_galleries_per_page">Galeri per halaman</string>
     <string name="settings_simplified_search_title">Pencarian sederhana</string>
     <string name="settings_simplified_search_summary">Ketik seluruh kueri sebagai teks biasa, seperti bilah pencarian sebelumnya</string>
+    <string name="settings_japanese_titles_title">Judul Jepang</string>
+    <string name="settings_japanese_titles_summary">Tampilkan judul Jepang jika galeri memilikinya, di daftar dan di halaman detail</string>
+    <string name="settings_new_arrivals_title">Kedatangan baru</string>
+    <string name="settings_new_arrivals_summary">Layar untuk galeri yang datang sejak pemeriksaan terakhir, dan warna pada yang sudah Anda lihat</string>
     <string name="settings_default_query">Kueri pencarian default</string>
 
     <!-- SETTINGS/STORAGE -->

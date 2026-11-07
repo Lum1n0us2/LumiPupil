@@ -157,6 +157,10 @@
     <string name="settings_galleries_per_page">每頁展示相簿數量</string>
     <string name="settings_simplified_search_title">簡易搜尋</string>
     <string name="settings_simplified_search_summary">像以前的搜尋列那樣，用純文字輸入整條查詢</string>
+    <string name="settings_japanese_titles_title">日文標題</string>
+    <string name="settings_japanese_titles_summary">相簿有日文標題時，在列表和詳細頁中顯示日文標題</string>
+    <string name="settings_new_arrivals_title">新到作品</string>
+    <string name="settings_new_arrivals_summary">查看自上次檢查以來新到的作品的畫面，並為已看過的作品著色</string>
     <string name="settings_default_query">預設查詢</string>
 
     <!-- SETTINGS/STORAGE -->
