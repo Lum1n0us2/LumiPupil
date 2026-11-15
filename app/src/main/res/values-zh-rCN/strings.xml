@@ -119,6 +119,10 @@
     <string name="reader_preset_default">默认</string>
     <string name="reader_preset_right_to_left">从右到左</string>
     <string name="reader_preset_webtoon">条漫</string>
+    <string name="reader_preset_first_tap">点击选择</string>
+    <string name="reader_preset_classic_webtoon">经典条漫</string>
+    <string name="reader_option_direction_from_first_tap">由首次点击决定方向</string>
+    <string name="reader_option_paged_on_tap">点击后切换为翻页</string>
     <string name="reader_option_advanced">高级</string>
     <string name="reader_option_layout">布局</string>
     <string name="reader_option_layout_single">单页</string>

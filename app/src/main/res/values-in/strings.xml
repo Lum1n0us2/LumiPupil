@@ -121,6 +121,10 @@
     <string name="reader_preset_default">Bawaan</string>
     <string name="reader_preset_right_to_left">Kanan ke kiri</string>
     <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_preset_first_tap">Pilih dengan ketuk</string>
+    <string name="reader_preset_classic_webtoon">Webtoon klasik</string>
+    <string name="reader_option_direction_from_first_tap">Tentukan arah dengan ketukan pertama</string>
+    <string name="reader_option_paged_on_tap">Ketuk untuk membaca per halaman</string>
     <string name="reader_option_advanced">Lanjutan</string>
     <string name="reader_option_layout">Tata letak</string>
     <string name="reader_option_layout_single">Satu halaman</string>

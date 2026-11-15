@@ -30,6 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,15 +48,13 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -156,23 +155,44 @@ private enum class ReaderPreset(
     val reverse: Boolean,
     val snap: Boolean,
     val padding: Boolean,
+    val directionFromFirstTap: Boolean = false,
+    val pagedOnTap: Boolean = false,
 ) {
     DEFAULT(R.string.reader_preset_default, ReaderOrientation.HORIZONTAL, false, true, true),
     RIGHT_TO_LEFT(R.string.reader_preset_right_to_left, ReaderOrientation.HORIZONTAL, true, true, true),
+    FIRST_TAP(
+        R.string.reader_preset_first_tap, ReaderOrientation.HORIZONTAL, false, true, true,
+        directionFromFirstTap = true,
+    ),
     WEBTOON(R.string.reader_preset_webtoon, ReaderOrientation.VERTICAL, false, false, false),
+    CLASSIC_WEBTOON(
+        R.string.reader_preset_classic_webtoon, ReaderOrientation.VERTICAL, false, false, false,
+        directionFromFirstTap = true,
+        pagedOnTap = true,
+    ),
 }
+
+private val Settings.pagesSideways
+    get() = readerOrientation == ReaderOrientation.HORIZONTAL || readerPagedOnTap
+
+private val Settings.reverseApplies
+    get() = readerOrientation == ReaderOrientation.VERTICAL || !readerDirectionFromFirstTap
 
 private fun Settings.matches(preset: ReaderPreset) =
     readerOrientation == preset.orientation &&
-        readerReverse == preset.reverse &&
         readerSnap == preset.snap &&
-        readerPadding == preset.padding
+        readerPadding == preset.padding &&
+        (readerOrientation == ReaderOrientation.HORIZONTAL || readerPagedOnTap == preset.pagedOnTap) &&
+        (!pagesSideways || readerDirectionFromFirstTap == preset.directionFromFirstTap) &&
+        (!reverseApplies || readerReverse == preset.reverse)
 
 private fun Settings.with(preset: ReaderPreset) = copy(
     readerOrientation = preset.orientation,
     readerReverse = preset.reverse,
     readerSnap = preset.snap,
     readerPadding = preset.padding,
+    readerDirectionFromFirstTap = preset.directionFromFirstTap,
+    readerPagedOnTap = preset.pagedOnTap,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,15 +202,16 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
     var advanced by remember { mutableStateOf(false) }
 
     Column(Modifier.padding(horizontal = 16.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ReaderPreset.entries.forEachIndexed { index, preset ->
-                SegmentedButton(
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ReaderPreset.entries.forEach { preset ->
+                FilterChip(
                     selected = options.matches(preset),
                     onClick = { onChange { it.with(preset) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, ReaderPreset.entries.size),
-                ) {
-                    Text(stringResource(preset.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                    label = { Text(stringResource(preset.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
             }
         }
 
@@ -271,9 +292,23 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
                 onChange { it.copy(multipageCover = cover) }
             }
 
-        SwitchOption(stringResource(R.string.reader_option_reverse), options.readerReverse) { reverse ->
-            onChange { it.copy(readerReverse = reverse) }
-        }
+        if (vertical)
+            SwitchOption(stringResource(R.string.reader_option_paged_on_tap), options.readerPagedOnTap) { paged ->
+                onChange { it.copy(readerPagedOnTap = paged) }
+            }
+
+        if (options.pagesSideways)
+            SwitchOption(
+                stringResource(R.string.reader_option_direction_from_first_tap),
+                options.readerDirectionFromFirstTap,
+            ) { fromTap ->
+                onChange { it.copy(readerDirectionFromFirstTap = fromTap) }
+            }
+
+        if (options.reverseApplies)
+            SwitchOption(stringResource(R.string.reader_option_reverse), options.readerReverse) { reverse ->
+                onChange { it.copy(readerReverse = reverse) }
+            }
         SwitchOption(stringResource(R.string.reader_option_snap), options.readerSnap) { snap ->
             onChange { it.copy(readerSnap = snap) }
         }
