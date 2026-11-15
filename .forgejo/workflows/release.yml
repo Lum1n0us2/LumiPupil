@@ -17,14 +17,9 @@ on:
         required: false
         default: false
         type: boolean
-  # Publishing the draft by hand is what finishes a release, so the README
-  # link is updated from that event rather than from the build below.
-  release:
-    types: [published]
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: docker
     container:
       # Base toolchain only: JDK, sdkmanager, accepted licenses, git. Has NO
@@ -38,13 +33,13 @@ jobs:
       # another branch — that run never reads this line. What it does is refuse
       # the case where the dispatch reaches a branch that has the guard, and
       # state where releases are cut from.
-      - name: Release from dev only
+      - name: Release from master only
         run: |
           set -euo pipefail
           REF="${{ github.ref }}"
-          if [ "$REF" != "refs/heads/dev" ]; then
-            echo "Releases are cut from dev; this run was dispatched from $REF."
-            echo "Re-run the workflow with dev selected as the branch."
+          if [ "$REF" != "refs/heads/master" ]; then
+            echo "Releases are cut from master; this run was dispatched from $REF."
+            echo "Re-run the workflow with master selected as the branch."
             exit 1
           fi
 
@@ -344,10 +339,10 @@ jobs:
           if [ "${{ steps.ver.outputs.beta }}" = true ]; then
             echo "Draft beta v$V ready with the APK attached: $SERVER/$REPO/releases"
             echo "Review the notes, edit if needed, then Publish — that creates the tag. A prerelease"
-            echo "reaches only the users who opted into betas, and leaves the README link alone."
+            echo "reaches only the users who opted into betas."
           else
             echo "Draft v$V ready with the APK attached: $SERVER/$REPO/releases"
-            echo "Review the notes, edit if needed, then Publish — that creates the tag and updates the README link."
+            echo "Review the notes, edit if needed, then Publish — that creates the tag."
           fi
 
       # Only the body is touched, so the APK attached by the build that made
@@ -372,73 +367,3 @@ jobs:
           fi
 
           echo "Notes rewritten on draft $ID: $SERVER/$REPO/releases"
-
-  master:
-    if: github.event_name == 'release' && !github.event.release.prerelease
-    runs-on: docker
-    container:
-      # Only git is needed here, so this skips the Android image entirely.
-      image: debian:stable-slim
-    steps:
-      - name: Bring master up to the release and point the README at it
-        env:
-          TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          CI_SSH_KEY: ${{ secrets.CI_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          apt-get update -qq
-          apt-get install -y -qq git ca-certificates openssh-client >/dev/null
-
-          TAG="${{ github.event.release.tag_name }}"
-          V="${TAG#v}"
-          REPO="${{ github.repository }}"
-          HOST="${{ github.server_url }}"; HOST="${HOST#https://}"
-
-          install -d -m 700 ~/.ssh
-          printf '%s' "$CI_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' 'codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB' > ~/.ssh/known_hosts
-
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git init -q
-          git remote add origin "git@codeberg.org:${REPO}.git"
-          # Whole history, since a merge needs both sides entire, and the tag
-          # rather than dev, which may have moved on past what was released.
-          git fetch --no-tags origin \
-            "+refs/heads/master:refs/remotes/origin/master" \
-            "+refs/tags/${TAG}:refs/tags/${TAG}"
-          git checkout -B master origin/master
-
-          git config user.name "Pupil Release Bot"
-          git config user.email "noreply@codeberg.org"
-
-          if git merge-base --is-ancestor "$TAG" HEAD; then
-            echo "master already carries $TAG."
-          elif git merge --no-ff -m "Merge $TAG into master [skip ci]" "$TAG"; then
-            echo "Merged $TAG into master."
-          else
-            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
-            git merge --abort || true
-            echo "Merging $TAG into master conflicted in:"
-            echo "$CONFLICTS"
-            echo "master carries something that never reached dev. Reconcile the two by"
-            echo "hand and re-run this job; the release itself is published and unaffected."
-            exit 1
-          fi
-
-          # Rewrite the release-download URL to the new tag + apk name.
-          sed -i -E "s#releases/download/[^)]*#releases/download/${TAG}/Pupil-v${V}.apk#g" README.md
-
-          if git diff --quiet README.md; then
-            echo "README download link already points at v$V."
-          else
-            git add README.md
-            git commit -m "Update download link to v$V [skip ci]"
-          fi
-
-          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" ]; then
-            echo "master is already at the release; nothing to push."
-          else
-            git push "https://${TOKEN}@${HOST}/${REPO}.git" master
-            echo "master is at v$V, with the download link to match."
-          fi
