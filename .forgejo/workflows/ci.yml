@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [dev, master]
+    branches: [master]
 
 # A new push to the same PR supersedes the run already in flight.
 concurrency:
