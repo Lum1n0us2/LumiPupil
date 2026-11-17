@@ -8,7 +8,7 @@
 #   wt rm <name> [-d] [-f]      remove the worktree (-d also deletes the branch)
 #   wt prune                    drop stale registrations + worktrees whose branch is merged
 #
-# New branches fork from $WT_BASE (default: the first of dev, master, main that
+# New branches fork from $WT_BASE (default: the first of master, main that
 # exists); -b overrides per invocation.
 #
 # Worktrees live in $WT_ROOT (default: <parent-of-repo>/.<repo>-worktrees).
@@ -47,7 +47,7 @@ resolve() { # name|dir|branch -> path, or empty
 
 default_base() {
   local b
-  for b in ${WT_BASE:-dev master main}; do
+  for b in ${WT_BASE:-master main}; do
     git show-ref --verify --quiet "refs/heads/$b" && { printf '%s' "$b"; return; }
   done
   printf 'HEAD'
