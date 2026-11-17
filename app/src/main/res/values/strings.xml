@@ -145,7 +145,7 @@
     <string name="reader_save_page">Save page %1$d</string>
     <string name="reader_share_page">Share page %1$d</string>
     <string name="reader_action_share_gallery">Share gallery</string>
-    <string name="reader_preset_default">Default</string>
+    <string name="reader_preset_left_to_right">Left to right</string>
     <string name="reader_preset_right_to_left">Right to left</string>
     <string name="reader_preset_webtoon">Webtoon</string>
     <string name="reader_preset_first_tap">Tap to choose</string>

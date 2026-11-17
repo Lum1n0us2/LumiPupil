@@ -118,7 +118,7 @@
     <string name="reader_save_page">Simpan halaman %1$d</string>
     <string name="reader_share_page">Bagikan halaman %1$d</string>
     <string name="reader_action_share_gallery">Bagikan galeri</string>
-    <string name="reader_preset_default">Bawaan</string>
+    <string name="reader_preset_left_to_right">Kiri ke kanan</string>
     <string name="reader_preset_right_to_left">Kanan ke kiri</string>
     <string name="reader_preset_webtoon">Webtoon</string>
     <string name="reader_preset_first_tap">Pilih dengan ketuk</string>

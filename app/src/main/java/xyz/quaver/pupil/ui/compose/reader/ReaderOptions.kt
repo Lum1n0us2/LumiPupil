@@ -158,7 +158,7 @@ private enum class ReaderPreset(
     val directionFromFirstTap: Boolean = false,
     val pagedOnTap: Boolean = false,
 ) {
-    DEFAULT(R.string.reader_preset_default, ReaderOrientation.HORIZONTAL, false, true, true),
+    LEFT_TO_RIGHT(R.string.reader_preset_left_to_right, ReaderOrientation.HORIZONTAL, false, true, true),
     RIGHT_TO_LEFT(R.string.reader_preset_right_to_left, ReaderOrientation.HORIZONTAL, true, true, true),
     FIRST_TAP(
         R.string.reader_preset_first_tap, ReaderOrientation.HORIZONTAL, false, true, true,

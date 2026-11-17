@@ -109,7 +109,7 @@
     <string name="reader_save_page">%1$dページを保存</string>
     <string name="reader_share_page">%1$dページを共有</string>
     <string name="reader_action_share_gallery">ギャラリーを共有</string>
-    <string name="reader_preset_default">標準</string>
+    <string name="reader_preset_left_to_right">左から右</string>
     <string name="reader_preset_right_to_left">右から左</string>
     <string name="reader_preset_webtoon">ウェブトゥーン</string>
     <string name="reader_preset_first_tap">タップで選択</string>
