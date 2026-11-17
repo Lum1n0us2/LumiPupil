@@ -22,6 +22,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -179,8 +180,16 @@ fun ReaderScreen(model: ReaderViewModel) {
                 settings.multipagePortrait && configuration.screenWidthDp >= MULTIPAGE_PORTRAIT_MIN_WIDTH_DP
     }
 
-    val vertical = settings.readerOrientation == ReaderOrientation.VERTICAL
-    val reverse = settings.readerReverse
+    var pagedByTap by rememberSaveable { mutableStateOf(false) }
+    var rightToLeftByTap by rememberSaveable { mutableStateOf<Boolean?>(null) }
+
+    val pagingOnTap = settings.readerOrientation == ReaderOrientation.VERTICAL && settings.readerPagedOnTap
+    val paged = pagingOnTap && pagedByTap
+    val vertical = settings.readerOrientation == ReaderOrientation.VERTICAL && !paged
+    val directionFromTap = !vertical && settings.readerDirectionFromFirstTap
+    val reverse = if (directionFromTap) rightToLeftByTap == true else settings.readerReverse
+    val snap = paged || settings.readerSnap
+    val fitToScreen = paged || settings.readerPadding
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -277,15 +286,27 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val onTap: (Float) -> Unit = { x ->
+        val onSide = x !in CHROME_TAP_REGION
+
         when {
+            pagingOnTap && !paged && onSide -> {
+                pagedByTap = true
+                chromeVisible = false
+            }
             chromeVisible -> chromeVisible = false
-            x in CHROME_TAP_REGION -> {
+            !onSide -> {
                 chromeVisible = true
                 keepChrome()
+            }
+            directionFromTap && rightToLeftByTap == null -> {
+                rightToLeftByTap = x < 0.5f
+                turn(1)
             }
             else -> turn(if (settings.tapSides && (x < 0.5f) != reversed) -1 else 1)
         }
     }
+
+    BackHandler(enabled = paged) { pagedByTap = false }
 
     val currentOnTap by rememberUpdatedState(onTap)
 
@@ -604,7 +625,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         cache = model.cache,
                         pages = if (spreadRtl) spread.asReversed() else spread,
                         label = spread.joinToString("-") { (it + 1).toString() },
-                        size = spreadSize(viewport, ratio, settings.readerPadding, vertical),
+                        size = spreadSize(viewport, ratio, fitToScreen, vertical),
                         contentScale = contentScale,
                         onTap = onTap,
                         onLongPress = { page ->
@@ -613,7 +634,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                             optionsOpen = true
                         },
                         modifier = when {
-                            settings.readerPadding -> Modifier.fillParentMaxSize()
+                            fitToScreen -> Modifier.fillParentMaxSize()
                             vertical -> Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(ratio)
@@ -627,7 +648,7 @@ fun ReaderScreen(model: ReaderViewModel) {
             }
 
             val flingBehavior =
-                if (settings.readerSnap) rememberPageFlingBehavior(listState)
+                if (snap) rememberPageFlingBehavior(listState)
                 else ScrollableDefaults.flingBehavior()
 
             if (vertical)
@@ -733,6 +754,9 @@ fun ReaderScreen(model: ReaderViewModel) {
             actions = actions,
             onDismiss = { optionsOpen = false },
         )
+
+    if (!settings.readerPresetsIntroduced)
+        ReaderPresetIntroDialog()
 
     cameraDialogTitle?.let { title ->
         AlertDialog(
