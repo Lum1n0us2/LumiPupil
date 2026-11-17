@@ -20,6 +20,7 @@ package xyz.quaver.pupil.util.downloader
 
 import android.content.Context
 import android.content.ContextWrapper
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -32,6 +33,13 @@ import xyz.quaver.pupil.util.Crashlytics
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private val GALLERY_BLOCK_LIFETIME = 3.days
+private val STALE_GALLERY_BLOCK_REFRESH_TIMEOUT = 5.seconds
 
 @Serializable
 data class OldReader(
@@ -74,7 +82,8 @@ data class OldMetadata(
 data class Metadata(
     var galleryBlock: GalleryBlock? = null,
     var galleryInfo: GalleryInfo? = null,
-    var imageList: MutableList<String?>? = null
+    var imageList: MutableList<String?>? = null,
+    var galleryBlockFetchedAt: Long? = null
 ) {
     constructor(old: OldMetadata) : this(
         old.galleryBlock,
@@ -102,7 +111,12 @@ data class Metadata(
         old.imageList
     )
 
-    fun copy(): Metadata = Metadata(galleryBlock, galleryInfo, imageList?.let { MutableList(it.size) { i -> it[i] } })
+    fun copy(): Metadata = Metadata(
+        galleryBlock,
+        galleryInfo,
+        imageList?.let { MutableList(it.size) { i -> it[i] } },
+        galleryBlockFetchedAt
+    )
 }
 
 class Cache private constructor(context: Context, val galleryID: Int) : ContextWrapper(context) {
@@ -194,21 +208,45 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     suspend fun getGalleryBlock(): GalleryBlock? {
-        val galleryBlock = metadata.galleryBlock?.takeIf { it.id == galleryID }
-            ?: withContext(Dispatchers.IO) {
-                try {
-                    hitomiClient.getGalleryBlock(galleryID).also {
-                        setMetadata { metadata -> metadata.galleryBlock = it }
-                    }
-                } catch (e: Exception) { return@withContext null }
-            }
-            ?: return null
+        val cached = metadata.galleryBlock?.takeIf { it.id == galleryID }
+
+        val galleryBlock =
+            if (isGalleryBlockExpired()) {
+                fetchGalleryBlock(if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT) ?: cached
+            } else {
+                cached
+            } ?: return null
 
         val cover =
             if (DownloadManager.getInstance(this).isSaved(galleryID)) getImage(0)?.uri?.toString()
             else null
 
         return galleryBlock.copy(thumbnails = listOfNotNull(cover ?: thumbnailUrl()))
+    }
+
+    private fun isGalleryBlockExpired(): Boolean {
+        if (metadata.galleryBlock.let { it != null && it.id != galleryID }) return true
+
+        val fetchedAt = metadata.galleryBlockFetchedAt ?: return true
+
+        return (System.currentTimeMillis() - fetchedAt).milliseconds !in Duration.ZERO..GALLERY_BLOCK_LIFETIME
+    }
+
+    private suspend fun fetchGalleryBlock(timeout: Duration): GalleryBlock? = withContext(Dispatchers.IO) {
+        withTimeoutOrNull(timeout) {
+            try {
+                hitomiClient.getGalleryBlock(galleryID).also {
+                    setMetadata { metadata ->
+                        metadata.galleryBlock = it
+                        metadata.galleryBlockFetchedAt = System.currentTimeMillis()
+                    }
+                }
+            } catch (e: HitomiResponseException) {
+                if (e.statusCode == HttpStatusCode.NotFound.value)
+                    setMetadata { metadata -> metadata.galleryBlockFetchedAt = System.currentTimeMillis() }
+                null
+            } catch (e: Exception) { null }
+        }
     }
 
     /**
