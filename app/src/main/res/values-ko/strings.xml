@@ -184,6 +184,15 @@
     <string name="reader_preset_webtoon">웹툰</string>
     <string name="reader_preset_first_tap">탭으로 선택</string>
     <string name="reader_preset_classic_webtoon">클래식 웹툰</string>
+    <string name="reader_preset_intro_title">어떻게 읽으시겠어요?</string>
+    <string name="reader_preset_intro_footer">언제든지 리더 옵션에서 바꿀 수 있습니다.</string>
+    <string name="reader_preset_intro_confirm">읽기 시작</string>
+    <string name="reader_preset_legacy">레거시</string>
+    <string name="reader_preset_first_tap_description">페이지를 옆으로 넘깁니다. 처음 페이지를 넘길 때 탭한 쪽으로 방향이 정해집니다.</string>
+    <string name="reader_preset_left_to_right_description">페이지를 옆으로 넘깁니다. 오른쪽을 탭하면 다음 페이지로 갑니다.</string>
+    <string name="reader_preset_right_to_left_description">만화처럼 페이지를 옆으로 넘깁니다. 왼쪽을 탭하면 다음 페이지로 갑니다.</string>
+    <string name="reader_preset_webtoon_description">페이지를 하나의 긴 화면으로 이어서 아래로 스크롤합니다.</string>
+    <string name="reader_preset_classic_webtoon_description">예전 버전 Pupil의 리더 방식입니다. 아래로 스크롤하다가 옆을 탭하면 한 장씩 보고, 뒤로 가기를 누르면 다시 스크롤로 돌아갑니다.</string>
     <string name="reader_option_direction_from_first_tap">첫 탭으로 방향 정하기</string>
     <string name="reader_option_paged_on_tap">탭하면 한 장씩 보기</string>
     <string name="reader_option_advanced">고급</string>

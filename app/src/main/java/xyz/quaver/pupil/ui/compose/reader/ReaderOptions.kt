@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -47,6 +51,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -55,13 +60,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +79,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -148,27 +157,118 @@ fun ReaderOptionsSheet(
     }
 }
 
+/** The presets laid out with what each one does, for a reader opened for the first time. */
+@Composable
+fun ReaderPresetIntroDialog() {
+    val current = settings.value
+    var chosen by rememberSaveable { mutableStateOf(ReaderPreset.entries.firstOrNull(current::matches)) }
+
+    fun finish(preset: ReaderPreset?) {
+        settings.update { (preset?.let(it::with) ?: it).copy(readerPresetsIntroduced = true) }
+    }
+
+    AlertDialog(
+        onDismissRequest = { finish(null) },
+        title = { Text(stringResource(R.string.reader_preset_intro_title)) },
+        text = {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .selectableGroup()
+            ) {
+                ReaderPreset.entries.forEach { preset ->
+                    ReaderPresetChoice(preset, selected = chosen == preset) { chosen = preset }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    stringResource(R.string.reader_preset_intro_footer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { finish(chosen) }) {
+                Text(stringResource(R.string.reader_preset_intro_confirm))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReaderPresetChoice(preset: ReaderPreset, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 8.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(preset.label), style = MaterialTheme.typography.titleMedium)
+
+                if (preset.legacy)
+                    Text(
+                        stringResource(R.string.reader_preset_legacy),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+            }
+            Text(
+                stringResource(preset.description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** The ways of reading a gallery that the options mostly come down to. */
 private enum class ReaderPreset(
     val label: Int,
+    val description: Int,
     val orientation: ReaderOrientation,
     val reverse: Boolean,
     val snap: Boolean,
     val padding: Boolean,
     val directionFromFirstTap: Boolean = false,
     val pagedOnTap: Boolean = false,
+    val legacy: Boolean = false,
 ) {
-    LEFT_TO_RIGHT(R.string.reader_preset_left_to_right, ReaderOrientation.HORIZONTAL, false, true, true),
-    RIGHT_TO_LEFT(R.string.reader_preset_right_to_left, ReaderOrientation.HORIZONTAL, true, true, true),
     FIRST_TAP(
-        R.string.reader_preset_first_tap, ReaderOrientation.HORIZONTAL, false, true, true,
+        R.string.reader_preset_first_tap, R.string.reader_preset_first_tap_description,
+        ReaderOrientation.HORIZONTAL, false, true, true,
         directionFromFirstTap = true,
     ),
-    WEBTOON(R.string.reader_preset_webtoon, ReaderOrientation.VERTICAL, false, false, false),
+    LEFT_TO_RIGHT(
+        R.string.reader_preset_left_to_right, R.string.reader_preset_left_to_right_description,
+        ReaderOrientation.HORIZONTAL, false, true, true,
+    ),
+    RIGHT_TO_LEFT(
+        R.string.reader_preset_right_to_left, R.string.reader_preset_right_to_left_description,
+        ReaderOrientation.HORIZONTAL, true, true, true,
+    ),
+    WEBTOON(
+        R.string.reader_preset_webtoon, R.string.reader_preset_webtoon_description,
+        ReaderOrientation.VERTICAL, false, false, false,
+    ),
     CLASSIC_WEBTOON(
-        R.string.reader_preset_classic_webtoon, ReaderOrientation.VERTICAL, false, false, false,
+        R.string.reader_preset_classic_webtoon, R.string.reader_preset_classic_webtoon_description,
+        ReaderOrientation.VERTICAL, false, false, false,
         directionFromFirstTap = true,
         pagedOnTap = true,
+        legacy = true,
     ),
 }
 

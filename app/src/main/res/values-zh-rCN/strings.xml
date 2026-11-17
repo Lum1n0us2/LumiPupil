@@ -121,6 +121,15 @@
     <string name="reader_preset_webtoon">条漫</string>
     <string name="reader_preset_first_tap">点击选择</string>
     <string name="reader_preset_classic_webtoon">经典条漫</string>
+    <string name="reader_preset_intro_title">你想怎样阅读？</string>
+    <string name="reader_preset_intro_footer">可随时在阅读器选项中更改。</string>
+    <string name="reader_preset_intro_confirm">开始阅读</string>
+    <string name="reader_preset_legacy">旧版</string>
+    <string name="reader_preset_first_tap_description">横向翻页。第一次翻页时点击的一侧决定翻页方向。</string>
+    <string name="reader_preset_left_to_right_description">横向翻页。点击右侧翻到下一页。</string>
+    <string name="reader_preset_right_to_left_description">像漫画一样横向翻页。点击左侧翻到下一页。</string>
+    <string name="reader_preset_webtoon_description">将所有页面连成一长条向下滚动。</string>
+    <string name="reader_preset_classic_webtoon_description">旧版本 Pupil 的阅读方式。向下滚动浏览，点击两侧切换为逐页阅读，按返回键回到滚动模式。</string>
     <string name="reader_option_direction_from_first_tap">由首次点击决定方向</string>
     <string name="reader_option_paged_on_tap">点击后切换为翻页</string>
     <string name="reader_option_advanced">高级</string>
