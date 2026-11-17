@@ -14,6 +14,8 @@
     <string name="settings_galleries_per_page">한 번에 로드할 갤러리 수</string>
     <string name="settings_simplified_search_title">간단 검색</string>
     <string name="settings_simplified_search_summary">예전 검색창처럼 검색어 전체를 한 줄 텍스트로 입력합니다</string>
+    <string name="settings_japanese_titles_title">일본어 제목</string>
+    <string name="settings_japanese_titles_summary">일본어 제목이 있는 갤러리는 목록과 상세 화면에서 일본어 제목을 표시합니다</string>
     <string name="settings_search_title">검색 설정</string>
     <string name="settings_title">설정</string>
     <string name="settings_back">뒤로</string>

@@ -61,8 +61,12 @@ data class GalleryBlock(
     val type: String,
     val language: String,
     val relatedTags: List<String>,
-    val groups: List<String> = emptyList()
+    val groups: List<String> = emptyList(),
+    val japaneseTitle: String? = null
 )
+
+val GalleryBlock.displayTitle: String
+    get() = displayTitle(title, japaneseTitle)
 
 suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
     val info = getGalleryInfo(galleryID)
@@ -77,6 +81,7 @@ suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
         info.type,
         info.language.orEmpty(),
         info.tags?.map { "${if (it.female.isNullOrEmpty()) "" else "female:"}${if (it.male.isNullOrEmpty()) "" else "male:"}${it.tag}" }.orEmpty(),
-        info.groups?.map { it.group }.orEmpty()
+        info.groups?.map { it.group }.orEmpty(),
+        info.japanese_title
     )
 }

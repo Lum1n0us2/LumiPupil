@@ -118,6 +118,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.compose.FastScroller
@@ -524,7 +525,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                 icon = { rememberVectorPainter(Icons.Default.Link) },
             ) {
                 optionsOpen = false
-                context.shareGallery(galleryID, galleryInfo?.title.orEmpty())
+                context.shareGallery(galleryID, galleryInfo?.displayTitle.orEmpty())
             }
         )
     }
@@ -683,7 +684,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     exit = slideOutVertically { -it } + fadeOut(),
                 ) {
                     ReaderTopBar(
-                        title = galleryInfo?.title ?: stringResource(R.string.reader_loading),
+                        title = galleryInfo?.displayTitle ?: stringResource(R.string.reader_loading),
                         onBack = { activity?.finish() },
                     )
                 }
@@ -731,7 +732,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     if (confirmRemove)
         RemoveDownloadDialog(
             galleryID = galleryID,
-            title = galleryInfo?.title.orEmpty(),
+            title = galleryInfo?.displayTitle.orEmpty(),
             onDismiss = { confirmRemove = false },
         )
 
