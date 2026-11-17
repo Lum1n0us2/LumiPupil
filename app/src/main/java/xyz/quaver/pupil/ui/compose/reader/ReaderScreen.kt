@@ -267,16 +267,16 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     // Straight there rather than animated: this is a page picked out by hand,
     // not a turn, and the spreads in between are not worth scrolling past.
-    fun jumpToPage(page: Int) {
+    val jumpToPage: (Int) -> Unit = { page ->
         val spread = spreadOf(page)
 
-        if (spread < 0 || spread == listState.firstVisibleItemIndex) return
-
-        turnTarget = null
-        scope.launch { listState.scrollToItem(spread) }
+        if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
+            turnTarget = null
+            scope.launch { listState.scrollToItem(spread) }
+        }
     }
 
-    fun onTap(x: Float) {
+    val onTap: (Float) -> Unit = { x ->
         when {
             chromeVisible -> chromeVisible = false
             x in CHROME_TAP_REGION -> {
@@ -287,7 +287,7 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
-    val currentOnTap by rememberUpdatedState(::onTap)
+    val currentOnTap by rememberUpdatedState(onTap)
 
     LaunchedEffect(spreads, vertical) {
         if (spreads.isEmpty()) return@LaunchedEffect
@@ -577,7 +577,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         targetPage = 0
                         optionsOpen = true
                     },
-                    onPageSelected = ::jumpToPage,
+                    onPageSelected = jumpToPage,
                 )
             }
         },
@@ -606,7 +606,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                         label = spread.joinToString("-") { (it + 1).toString() },
                         size = spreadSize(viewport, ratio, settings.readerPadding, vertical),
                         contentScale = contentScale,
-                        onTap = ::onTap,
+                        onTap = onTap,
                         onLongPress = { page ->
                             keepChrome()
                             targetPage = page + 1
