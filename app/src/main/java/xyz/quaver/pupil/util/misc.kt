@@ -84,6 +84,7 @@ fun Int.normalizeID() = this.and(0xFFFF)
 val formatMap = mapOf<String, GalleryBlock.() -> (String)>(
     "-id-" to { id.toString() },
     "-title-" to { title },
+    "-jtitle-" to { japaneseTitle ?: title },
     "-artist-" to { if (artists.isNotEmpty()) artists.joinToString() else "N/A" },
     "-group-" to { if (groups.isNotEmpty()) groups.joinToString() else "N/A" }
     // TODO
