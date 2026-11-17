@@ -123,6 +123,16 @@
     <string name="reader_preset_webtoon">Webtoon</string>
     <string name="reader_preset_first_tap">Pilih dengan ketuk</string>
     <string name="reader_preset_classic_webtoon">Webtoon klasik</string>
+    <string name="reader_preset_intro_title">Bagaimana Anda ingin membaca?</string>
+    <string name="reader_preset_intro_footer">Ubah kapan saja di opsi pembaca.</string>
+    <string name="reader_preset_intro_confirm">Mulai membaca</string>
+    <string name="reader_preset_recommended">Disarankan</string>
+    <string name="reader_preset_legacy">Lama</string>
+    <string name="reader_preset_first_tap_description">Ketukan pertama Anda menentukan arah halaman.</string>
+    <string name="reader_preset_left_to_right_description">Ketuk sisi kanan untuk halaman berikutnya.</string>
+    <string name="reader_preset_right_to_left_description">Ketuk sisi kiri untuk halaman berikutnya, seperti manga.</string>
+    <string name="reader_preset_webtoon_description">Gulir ke bawah dalam satu strip panjang.</string>
+    <string name="reader_preset_classic_webtoon_description">Pembaca Pupil versi lama: gulir, lalu ketuk untuk membaca per halaman.</string>
     <string name="reader_option_direction_from_first_tap">Tentukan arah dengan ketukan pertama</string>
     <string name="reader_option_paged_on_tap">Ketuk untuk membaca per halaman</string>
     <string name="reader_option_advanced">Lanjutan</string>

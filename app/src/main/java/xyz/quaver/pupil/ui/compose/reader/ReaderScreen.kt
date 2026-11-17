@@ -755,6 +755,9 @@ fun ReaderScreen(model: ReaderViewModel) {
             onDismiss = { optionsOpen = false },
         )
 
+    if (!settings.readerPresetsIntroduced)
+        ReaderPresetIntroDialog()
+
     cameraDialogTitle?.let { title ->
         AlertDialog(
             onDismissRequest = { cameraDialogTitle = null },

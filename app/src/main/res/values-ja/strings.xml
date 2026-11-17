@@ -114,6 +114,16 @@
     <string name="reader_preset_webtoon">ウェブトゥーン</string>
     <string name="reader_preset_first_tap">タップで選択</string>
     <string name="reader_preset_classic_webtoon">クラシックウェブトゥーン</string>
+    <string name="reader_preset_intro_title">どのように読みますか？</string>
+    <string name="reader_preset_intro_footer">リーダーのオプションでいつでも変更できます。</string>
+    <string name="reader_preset_intro_confirm">読み始める</string>
+    <string name="reader_preset_recommended">おすすめ</string>
+    <string name="reader_preset_legacy">旧版</string>
+    <string name="reader_preset_first_tap_description">最初のタップで方向が決まる。</string>
+    <string name="reader_preset_left_to_right_description">右側をタップで次のページへ。</string>
+    <string name="reader_preset_right_to_left_description">漫画式：左側タップで次へ。</string>
+    <string name="reader_preset_webtoon_description">縦に長く続けてスクロールします。</string>
+    <string name="reader_preset_classic_webtoon_description">以前の Pupil のリーダー。\nタップで1ページずつ表示。</string>
     <string name="reader_option_direction_from_first_tap">最初のタップで方向を決める</string>
     <string name="reader_option_paged_on_tap">タップでページめくりに切り替える</string>
     <string name="reader_option_advanced">詳細設定</string>
