@@ -20,6 +20,7 @@ package xyz.quaver.pupil.util.downloader
 
 import android.content.Context
 import android.content.ContextWrapper
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -209,10 +210,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     suspend fun getGalleryBlock(): GalleryBlock? {
         val cached = metadata.galleryBlock?.takeIf { it.id == galleryID }
 
-        val galleryBlock = cached.takeUnless { isGalleryBlockExpired() }
-            ?: fetchGalleryBlock(if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT)
-            ?: cached
-            ?: return null
+        val galleryBlock =
+            if (isGalleryBlockExpired()) {
+                fetchGalleryBlock(if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT) ?: cached
+            } else {
+                cached
+            } ?: return null
 
         val cover =
             if (DownloadManager.getInstance(this).isSaved(galleryID)) getImage(0)?.uri?.toString()
@@ -222,6 +225,8 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     private fun isGalleryBlockExpired(): Boolean {
+        if (metadata.galleryBlock.let { it != null && it.id != galleryID }) return true
+
         val fetchedAt = metadata.galleryBlockFetchedAt ?: return true
 
         return (System.currentTimeMillis() - fetchedAt).milliseconds !in Duration.ZERO..GALLERY_BLOCK_LIFETIME
@@ -230,13 +235,17 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     private suspend fun fetchGalleryBlock(timeout: Duration): GalleryBlock? = withContext(Dispatchers.IO) {
         withTimeoutOrNull(timeout) {
             try {
-                hitomiClient.getGalleryBlock(galleryID)
+                hitomiClient.getGalleryBlock(galleryID).also {
+                    setMetadata { metadata ->
+                        metadata.galleryBlock = it
+                        metadata.galleryBlockFetchedAt = System.currentTimeMillis()
+                    }
+                }
+            } catch (e: HitomiResponseException) {
+                if (e.statusCode == HttpStatusCode.NotFound.value)
+                    setMetadata { metadata -> metadata.galleryBlockFetchedAt = System.currentTimeMillis() }
+                null
             } catch (e: Exception) { null }
-        }?.also {
-            setMetadata { metadata ->
-                metadata.galleryBlock = it
-                metadata.galleryBlockFetchedAt = System.currentTimeMillis()
-            }
         }
     }
 
