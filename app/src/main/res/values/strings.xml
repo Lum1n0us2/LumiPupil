@@ -148,6 +148,10 @@
     <string name="reader_preset_default">Default</string>
     <string name="reader_preset_right_to_left">Right to left</string>
     <string name="reader_preset_webtoon">Webtoon</string>
+    <string name="reader_preset_first_tap">Tap to choose</string>
+    <string name="reader_preset_classic_webtoon">Classic webtoon</string>
+    <string name="reader_option_direction_from_first_tap">Set direction with the first tap</string>
+    <string name="reader_option_paged_on_tap">Tap to read page by page</string>
     <string name="reader_option_advanced">Advanced</string>
     <string name="reader_option_layout">Layout</string>
     <string name="reader_option_layout_single">Single page</string>

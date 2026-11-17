@@ -112,6 +112,10 @@
     <string name="reader_preset_default">標準</string>
     <string name="reader_preset_right_to_left">右から左</string>
     <string name="reader_preset_webtoon">ウェブトゥーン</string>
+    <string name="reader_preset_first_tap">タップで選択</string>
+    <string name="reader_preset_classic_webtoon">クラシックウェブトゥーン</string>
+    <string name="reader_option_direction_from_first_tap">最初のタップで方向を決める</string>
+    <string name="reader_option_paged_on_tap">タップでページめくりに切り替える</string>
     <string name="reader_option_advanced">詳細設定</string>
     <string name="reader_option_layout">レイアウト</string>
     <string name="reader_option_layout_single">1ページ</string>

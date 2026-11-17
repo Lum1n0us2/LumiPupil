@@ -182,6 +182,10 @@
     <string name="reader_preset_default">기본</string>
     <string name="reader_preset_right_to_left">오른쪽에서 왼쪽</string>
     <string name="reader_preset_webtoon">웹툰</string>
+    <string name="reader_preset_first_tap">탭으로 선택</string>
+    <string name="reader_preset_classic_webtoon">클래식 웹툰</string>
+    <string name="reader_option_direction_from_first_tap">첫 탭으로 방향 정하기</string>
+    <string name="reader_option_paged_on_tap">탭하면 한 장씩 보기</string>
     <string name="reader_option_advanced">고급</string>
     <string name="reader_option_layout">레이아웃</string>
     <string name="reader_option_layout_single">한 페이지</string>
