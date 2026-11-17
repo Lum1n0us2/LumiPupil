@@ -56,13 +56,13 @@ data class GalleryBlock(
     val galleryUrl: String,
     val thumbnails: List<String>,
     val title: String,
-    val japaneseTitle: String? = null,
     val artists: List<String>,
     val series: List<String>,
     val type: String,
     val language: String,
     val relatedTags: List<String>,
-    val groups: List<String> = emptyList()
+    val groups: List<String> = emptyList(),
+    val japaneseTitle: String? = null
 )
 
 suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
@@ -73,12 +73,12 @@ suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
         "",
         listOf(urlFromUrlFromHash(galleryID, info.files.first(), "webpbigtn", "webp", "tn")),
         info.title,
-        info.japanese_title,
         info.artists?.map { it.artist }.orEmpty(),
         info.parodys?.map { it.parody }.orEmpty(),
         info.type,
         info.language.orEmpty(),
         info.tags?.map { "${if (it.female.isNullOrEmpty()) "" else "female:"}${if (it.male.isNullOrEmpty()) "" else "male:"}${it.tag}" }.orEmpty(),
-        info.groups?.map { it.group }.orEmpty()
+        info.groups?.map { it.group }.orEmpty(),
+        info.japanese_title
     )
 }
