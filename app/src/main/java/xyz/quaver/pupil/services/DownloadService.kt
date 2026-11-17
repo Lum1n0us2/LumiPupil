@@ -349,7 +349,7 @@ class DownloadService : Service() {
             return
         }
 
-        notification[galleryID]?.setContentTitle(galleryInfo.displayTitle.ellipsize(32))
+        notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
         notify(galleryID)
 
         // A priority gallery jumps the queue: everything else is parked and resumed after.
