@@ -179,7 +179,7 @@
     <string name="reader_save_page">%1$d페이지 저장</string>
     <string name="reader_share_page">%1$d페이지 공유</string>
     <string name="reader_action_share_gallery">갤러리 공유</string>
-    <string name="reader_preset_default">기본</string>
+    <string name="reader_preset_left_to_right">왼쪽에서 오른쪽</string>
     <string name="reader_preset_right_to_left">오른쪽에서 왼쪽</string>
     <string name="reader_preset_webtoon">웹툰</string>
     <string name="reader_preset_first_tap">탭으로 선택</string>
