@@ -174,7 +174,12 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
             val extension = if (settings.value.downloadArchive) ARCHIVE_EXTENSION else ""
 
-            (galleryBlock.formatDownloadFolder() + extension).also { registered ->
+            val formatted = galleryBlock.formatDownloadFolder()
+            val taken = downloadFolderMap.values.any {
+                it.equals(formatted + extension, ignoreCase = true)
+            }
+
+            ((if (taken) "$formatted ($galleryID)" else formatted) + extension).also { registered ->
                 update { it + (galleryID to registered) }
             }
         }
