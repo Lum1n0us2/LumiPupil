@@ -84,12 +84,16 @@ data class Settings(
 
     val perPage: Int = 25,
     val simplifiedSearch: Boolean = false,
+    val japaneseTitles: Boolean = false,
 
     val tapSides: Boolean = true,
     val instantFlip: Boolean = false,
     val readerLayout: ReaderLayout = ReaderLayout.AUTO,
     val readerOrientation: ReaderOrientation = ReaderOrientation.HORIZONTAL,
     val readerReverse: Boolean = false,
+    val readerDirectionFromFirstTap: Boolean = false,
+    val readerPagedOnTap: Boolean = false,
+    val readerPresetsIntroduced: Boolean = false,
     val readerSnap: Boolean = true,
     val readerPadding: Boolean = true,
     val multipagePortrait: Boolean = false,

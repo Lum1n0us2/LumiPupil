@@ -101,6 +101,7 @@ import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.Gallery
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.getGallery
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -238,7 +239,7 @@ private fun GalleryDetail(
 
                 DownloadButton(
                     galleryID = galleryID,
-                    title = gallery.title,
+                    title = gallery.displayTitle,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -431,13 +432,13 @@ private fun Title(gallery: Gallery) {
     val flag = languageIcon(gallery.language)
 
     if (flag == null)
-        Text(gallery.title, style = MaterialTheme.typography.headlineSmall)
+        Text(gallery.displayTitle, style = MaterialTheme.typography.headlineSmall)
     else
         Text(
             text = buildAnnotatedString {
                 appendInlineContent("language", "<language>")
                 append(' ')
-                append(gallery.title)
+                append(gallery.displayTitle)
             },
             style = MaterialTheme.typography.headlineSmall,
             inlineContent = mapOf(

@@ -24,6 +24,7 @@ data class Gallery(
     val langList: List<Pair<String, String>>,
     val cover: String,
     val title: String,
+    val japaneseTitle: String? = null,
     val artists: List<String>,
     val groups: List<String>,
     val type: String,
@@ -35,6 +36,9 @@ data class Gallery(
     val coverAspectRatio: Float,
 )
 
+val Gallery.displayTitle: String
+    get() = displayTitle(title, japaneseTitle)
+
 suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
     val info = getGalleryInfo(galleryID)
 
@@ -43,6 +47,7 @@ suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
         info.languages.map { it.name to it.galleryid },
         urlFromUrlFromHash(galleryID, info.files.first(), "webpbigtn", "webp", "tn"),
         info.title,
+        info.japanese_title,
         info.artists?.map { it.artist }.orEmpty(),
         info.groups?.map { it.group }.orEmpty(),
         info.type,
