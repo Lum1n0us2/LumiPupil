@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.readProgress
 
@@ -144,7 +145,7 @@ fun GalleryGridCard(
         }
 
         Text(
-            text = galleryBlock.title,
+            text = galleryBlock.displayTitle,
             modifier = Modifier.padding(8.dp),
             style = MaterialTheme.typography.titleSmall,
             minLines = 2,

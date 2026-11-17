@@ -41,6 +41,7 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.Revalidate
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.evaluate
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -119,7 +120,7 @@ class WatchlistWorker(
         if (!checkNotificationEnabled(context)) return
 
         val titles = new.take(NOTIFICATION_TITLE_LIMIT).map { galleryID ->
-            runCatching { hitomiClient.getGalleryBlock(galleryID).title }
+            runCatching { hitomiClient.getGalleryBlock(galleryID).displayTitle }
                 .getOrDefault(galleryID.toString())
         }
 

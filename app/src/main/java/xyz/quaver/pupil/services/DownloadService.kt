@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
 import xyz.quaver.pupil.hitomi.HitomiResponseException
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.ReaderActivity
@@ -348,7 +349,7 @@ class DownloadService : Service() {
             return
         }
 
-        notification[galleryID]?.setContentTitle(galleryInfo.title.ellipsize(32))
+        notification[galleryID]?.setContentTitle(galleryInfo.displayTitle.ellipsize(32))
         notify(galleryID)
 
         // A priority gallery jumps the queue: everything else is parked and resumed after.

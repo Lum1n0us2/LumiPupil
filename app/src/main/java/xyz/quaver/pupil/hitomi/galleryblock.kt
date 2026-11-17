@@ -65,6 +65,9 @@ data class GalleryBlock(
     val japaneseTitle: String? = null
 )
 
+val GalleryBlock.displayTitle: String
+    get() = displayTitle(title, japaneseTitle)
+
 suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
     val info = getGalleryInfo(galleryID)
 
