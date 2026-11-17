@@ -685,7 +685,12 @@ fun ReaderScreen(model: ReaderViewModel) {
                 ) {
                     ReaderTopBar(
                         title = galleryInfo?.displayTitle ?: stringResource(R.string.reader_loading),
+                        favorite = favorites.contains(galleryID),
                         onBack = { activity?.finish() },
+                        onFavoriteToggle = {
+                            keepChrome()
+                            favorites.toggle(galleryID)
+                        },
                     )
                 }
 

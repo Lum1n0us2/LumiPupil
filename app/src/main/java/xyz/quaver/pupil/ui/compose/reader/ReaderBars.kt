@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.ui.compose.TagColors
 
 private const val BAR_ALPHA = 0.85f
 
@@ -87,7 +89,12 @@ private fun ReaderBar(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderTopBar(title: String, onBack: () -> Unit) {
+fun ReaderTopBar(
+    title: String,
+    favorite: Boolean,
+    onBack: () -> Unit,
+    onFavoriteToggle: () -> Unit,
+) {
     ReaderBar {
         Row(
             modifier = Modifier
@@ -110,6 +117,14 @@ fun ReaderTopBar(title: String, onBack: () -> Unit) {
                     .weight(1f)
                     .padding(horizontal = 12.dp),
             )
+
+            IconButton(onClick = onFavoriteToggle) {
+                Icon(
+                    painterResource(if (favorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty),
+                    contentDescription = stringResource(R.string.reader_action_favorite),
+                    tint = TagColors.Favorite,
+                )
+            }
         }
     }
 }
