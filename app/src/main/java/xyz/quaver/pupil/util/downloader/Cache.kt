@@ -207,7 +207,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     suspend fun getGalleryBlock(): GalleryBlock? {
-        val cached = metadata.galleryBlock
+        val cached = metadata.galleryBlock?.takeIf { it.id == galleryID }
 
         val galleryBlock = cached.takeUnless { isGalleryBlockExpired() }
             ?: fetchGalleryBlock(if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT)
