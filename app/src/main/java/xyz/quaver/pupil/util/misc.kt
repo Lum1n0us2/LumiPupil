@@ -131,23 +131,25 @@ fun byteCount(codePoint: Int): Int = when (codePoint) {
     else -> 0
 }
 
-fun String.ellipsize(n: Int): String = buildString {
-    var count = 0
-    var index = 0
-    val codePointLength = this@ellipsize.codePointCount(0, this@ellipsize.length)
+fun String.ellipsize(n: Int): String {
+    if (toByteArray(Charsets.UTF_8).size <= n) return this
 
-    while (index < codePointLength) {
-        val nextCodePoint = this@ellipsize.codePointAt(index)
-        val nextByte = byteCount(nextCodePoint)
-        if (count + nextByte > 124) {
-            append("…")
-            break
+    return buildString {
+        var count = 0
+        var offset = 0
+
+        while (offset < this@ellipsize.length) {
+            val codePoint = this@ellipsize.codePointAt(offset)
+            val bytes = byteCount(codePoint)
+            if (count + bytes > n - 3) break
+
+            appendCodePoint(codePoint)
+            count += bytes
+            offset += Character.charCount(codePoint)
         }
-        appendCodePoint(nextCodePoint)
-        count += nextByte
-        index++
-    }
 
+        append("…")
+    }
 }
 
 operator fun JsonElement.get(index: Int) =
