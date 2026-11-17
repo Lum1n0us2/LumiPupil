@@ -17,7 +17,6 @@
 package xyz.quaver.pupil.hitomi
 
 import kotlinx.serialization.Serializable
-import xyz.quaver.pupil.settings
 
 @Serializable
 data class Gallery(
@@ -37,9 +36,8 @@ data class Gallery(
     val coverAspectRatio: Float,
 )
 
-/** The title to show: the Japanese one when the setting is on and the gallery has one. */
 val Gallery.displayTitle: String
-    get() = if (settings.value.japaneseTitles) japaneseTitle ?: title else title
+    get() = displayTitle(title, japaneseTitle)
 
 suspend fun HitomiClient.getGallery(galleryID: Int) : Gallery {
     val info = getGalleryInfo(galleryID)

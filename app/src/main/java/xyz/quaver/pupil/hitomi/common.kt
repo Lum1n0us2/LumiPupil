@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import xyz.quaver.pupil.settings
 
 const val protocol = "https:"
 
@@ -84,6 +85,12 @@ data class GalleryInfo(
     val scene_indexes: List<Int>? = emptyList(),
     val files: List<GalleryFiles> = emptyList(),
 )
+
+val GalleryInfo.displayTitle: String
+    get() = displayTitle(title, japanese_title)
+
+internal fun displayTitle(title: String, japaneseTitle: String?): String =
+    if (settings.value.japaneseTitles) japaneseTitle ?: title else title
 
 val json = Json {
     isLenient = true

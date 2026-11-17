@@ -18,7 +18,6 @@ package xyz.quaver.pupil.hitomi
 
 import io.ktor.client.call.body
 import kotlinx.serialization.Serializable
-import xyz.quaver.pupil.settings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -66,9 +65,8 @@ data class GalleryBlock(
     val japaneseTitle: String? = null
 )
 
-/** The title to show: the Japanese one when the setting is on and the gallery has one. */
 val GalleryBlock.displayTitle: String
-    get() = if (settings.value.japaneseTitles) japaneseTitle ?: title else title
+    get() = displayTitle(title, japaneseTitle)
 
 suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
     val info = getGalleryInfo(galleryID)
