@@ -160,15 +160,14 @@ fun ReaderOptionsSheet(
 /** The presets laid out with what each one does, for a reader opened for the first time. */
 @Composable
 fun ReaderPresetIntroDialog() {
-    val current = settings.value
-    var chosen by rememberSaveable { mutableStateOf(ReaderPreset.entries.firstOrNull(current::matches)) }
+    var chosen by rememberSaveable { mutableStateOf(ReaderPreset.FIRST_TAP) }
 
-    fun finish(preset: ReaderPreset?) {
-        settings.update { (preset?.let(it::with) ?: it).copy(readerPresetsIntroduced = true) }
+    val finish = {
+        settings.update { it.with(chosen).copy(readerPresetsIntroduced = true) }
     }
 
     AlertDialog(
-        onDismissRequest = { finish(null) },
+        onDismissRequest = finish,
         title = { Text(stringResource(R.string.reader_preset_intro_title)) },
         text = {
             Column(
@@ -190,7 +189,7 @@ fun ReaderPresetIntroDialog() {
             }
         },
         confirmButton = {
-            TextButton(onClick = { finish(chosen) }) {
+            TextButton(onClick = finish) {
                 Text(stringResource(R.string.reader_preset_intro_confirm))
             }
         },
@@ -213,17 +212,31 @@ private fun ReaderPresetChoice(preset: ReaderPreset, selected: Boolean, onSelect
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(preset.label), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(preset.label),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
 
-                if (preset.legacy)
+                preset.tag?.let { tag ->
+                    val (container, content) = when (tag) {
+                        PresetTag.RECOMMENDED ->
+                            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                        PresetTag.LEGACY ->
+                            MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
                     Text(
-                        stringResource(R.string.reader_preset_legacy),
+                        stringResource(tag.label),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = content,
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.shapes.extraSmall)
+                            .background(container, MaterialTheme.shapes.extraSmall)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
+                }
             }
             Text(
                 stringResource(preset.description),
@@ -232,6 +245,11 @@ private fun ReaderPresetChoice(preset: ReaderPreset, selected: Boolean, onSelect
             )
         }
     }
+}
+
+private enum class PresetTag(val label: Int) {
+    RECOMMENDED(R.string.reader_preset_recommended),
+    LEGACY(R.string.reader_preset_legacy),
 }
 
 /** The ways of reading a gallery that the options mostly come down to. */
@@ -244,12 +262,13 @@ private enum class ReaderPreset(
     val padding: Boolean,
     val directionFromFirstTap: Boolean = false,
     val pagedOnTap: Boolean = false,
-    val legacy: Boolean = false,
+    val tag: PresetTag? = null,
 ) {
     FIRST_TAP(
         R.string.reader_preset_first_tap, R.string.reader_preset_first_tap_description,
         ReaderOrientation.HORIZONTAL, false, true, true,
         directionFromFirstTap = true,
+        tag = PresetTag.RECOMMENDED,
     ),
     LEFT_TO_RIGHT(
         R.string.reader_preset_left_to_right, R.string.reader_preset_left_to_right_description,
@@ -268,7 +287,7 @@ private enum class ReaderPreset(
         ReaderOrientation.VERTICAL, false, false, false,
         directionFromFirstTap = true,
         pagedOnTap = true,
-        legacy = true,
+        tag = PresetTag.LEGACY,
     ),
 }
 
