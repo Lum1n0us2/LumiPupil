@@ -91,7 +91,7 @@ class UpdateEndToEndTest {
     private lateinit var server: MockWebServer
     private var feed = "[]"
     private var beta = false
-    private var ignoreUpdateUntil = -1L
+    private var lastUpdateCheck = -1L
 
     private val releasesUrl get() = "http://127.0.0.1:${server.port}/releases"
 
@@ -106,7 +106,7 @@ class UpdateEndToEndTest {
             )
 
         beta = settings.value.beta
-        ignoreUpdateUntil = Preferences["ignore_update_until"]
+        lastUpdateCheck = Preferences[LAST_UPDATE_CHECK]
 
         server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
@@ -131,7 +131,7 @@ class UpdateEndToEndTest {
     @After
     fun tearDown() {
         settings.update { it.copy(beta = beta) }
-        Preferences["ignore_update_until"] = ignoreUpdateUntil
+        Preferences[LAST_UPDATE_CHECK] = lastUpdateCheck
 
         val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
         if (id != -1L) downloadManager.remove(id)
@@ -366,7 +366,7 @@ class UpdateEndToEndTest {
         val update = checkUpdate(context.getString(R.string.release_url))
         assumeTrue("we are already running the newest release", update != null)
 
-        Preferences.remove("ignore_update_until")
+        Preferences.remove(LAST_UPDATE_CHECK)
 
         ActivityScenario.launch(MainComposeActivity::class.java).use {
             awaitUpdateDialog()
