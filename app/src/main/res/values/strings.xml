@@ -172,7 +172,6 @@
     <string name="reader_option_vertical">Vertical</string>
     <string name="reader_option_reverse">Reverse</string>
     <string name="reader_option_snap">Snap to pages</string>
-    <string name="reader_option_instant_flip">Flip pages instantly</string>
     <string name="reader_option_padding">Fit each page to the screen</string>
     <string name="reader_fab_download">Background download</string>
     <string name="reader_fab_download_cancel">Cancel background download</string>
