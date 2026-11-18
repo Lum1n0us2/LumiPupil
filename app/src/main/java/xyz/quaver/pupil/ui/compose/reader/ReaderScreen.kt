@@ -32,6 +32,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -89,6 +90,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -99,6 +102,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -124,6 +128,7 @@ import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.compose.FastScroller
 import xyz.quaver.pupil.ui.compose.GalleryDownload
 import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
+import xyz.quaver.pupil.ui.compose.ScreenDirection
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
 import xyz.quaver.pupil.ui.compose.rememberGalleryDownload
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
@@ -325,7 +330,19 @@ fun ReaderScreen(model: ReaderViewModel) {
             }
     }
 
-    VolumePageTurnHandler { turn(it) }
+    val forward = when {
+        vertical -> if (reverse) ScreenDirection.UP else ScreenDirection.DOWN
+        reverse != (LocalLayoutDirection.current == LayoutDirection.Rtl) -> ScreenDirection.LEFT
+        else -> ScreenDirection.RIGHT
+    }
+
+    VolumePageTurnHandler(forward) { turn(it) }
+
+    // A window in touch mode spends the first arrow, page or space key on giving
+    // something focus and drops it, so the reader holds focus from the start.
+    val keyFocus = remember { FocusRequester() }
+
+    LaunchedEffect(keyFocus) { keyFocus.requestFocus() }
 
     model.pageTurnInterval?.let { interval ->
         DisposableEffect(view) {
@@ -602,6 +619,9 @@ fun ReaderScreen(model: ReaderViewModel) {
                 )
             }
         },
+        modifier = Modifier
+            .focusRequester(keyFocus)
+            .focusable(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = background,
         contentWindowInsets = WindowInsets.systemBars,

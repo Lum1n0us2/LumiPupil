@@ -31,6 +31,7 @@ import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.ui.compose.LocalVolumePageTurn
 import xyz.quaver.pupil.ui.compose.PupilTheme
+import xyz.quaver.pupil.ui.compose.ScreenDirection
 import xyz.quaver.pupil.ui.compose.VolumePageTurnDispatcher
 import xyz.quaver.pupil.ui.compose.reader.ReaderScreen
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
@@ -43,6 +44,8 @@ private val galleryIDInLink = Regex("""(\d+)(?:\.html)?$""")
 class ReaderActivity : BaseActivity() {
 
     private val volumePageTurn = VolumePageTurnDispatcher()
+
+    private val turningKeys = mutableSetOf<Int>()
 
     private val galleryID by lazy {
         if (intent.action == Intent.ACTION_VIEW)
@@ -142,5 +145,26 @@ class ReaderActivity : BaseActivity() {
         showVolumePageTurnNotice(findViewById(android.R.id.content))
 
         return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val handled = when (event.action) {
+            KeyEvent.ACTION_DOWN -> turnPage(event).also { if (it) turningKeys += event.keyCode }
+            KeyEvent.ACTION_UP -> turningKeys.remove(event.keyCode)
+            else -> false
+        }
+
+        return handled || super.dispatchKeyEvent(event)
+    }
+
+    private fun turnPage(event: KeyEvent): Boolean = when (event.keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> volumePageTurn.turnToward(ScreenDirection.LEFT)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> volumePageTurn.turnToward(ScreenDirection.RIGHT)
+        KeyEvent.KEYCODE_DPAD_UP -> volumePageTurn.turnToward(ScreenDirection.UP)
+        KeyEvent.KEYCODE_DPAD_DOWN -> volumePageTurn.turnToward(ScreenDirection.DOWN)
+        KeyEvent.KEYCODE_PAGE_UP -> volumePageTurn.turn(-1)
+        KeyEvent.KEYCODE_PAGE_DOWN -> volumePageTurn.turn(1)
+        KeyEvent.KEYCODE_SPACE -> volumePageTurn.turn(if (event.isShiftPressed) -1 else 1)
+        else -> false
     }
 }

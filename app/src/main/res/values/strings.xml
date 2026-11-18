@@ -425,4 +425,6 @@
     <string name="favorites_no_match">None of your favorites match this search.</string>
     <string name="downloads_empty">Galleries you download show up here.</string>
     <string name="downloads_no_match">None of your downloads match this search.</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_previous_page">Previous page</string>
 </resources>

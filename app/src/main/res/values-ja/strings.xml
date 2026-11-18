@@ -358,4 +358,6 @@
     <string name="favorites_no_match">お気に入りの中に、この検索と一致するものがありません。</string>
     <string name="downloads_empty">ダウンロードしたギャラリーがここに表示されます。</string>
     <string name="downloads_no_match">ダウンロードの中に、この検索と一致するものがありません。</string>
+    <string name="reader_next_page">次のページ</string>
+    <string name="reader_previous_page">前のページ</string>
 </resources>
