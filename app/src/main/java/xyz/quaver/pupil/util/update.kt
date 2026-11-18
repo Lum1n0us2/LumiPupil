@@ -44,9 +44,21 @@ import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.types.Tag
 import java.io.File
 import java.util.*
+import java.util.concurrent.TimeUnit
 
 const val UPDATE_DOWNLOAD_ID = "update_download_id"
 const val UPDATE_DOWNLOAD_VERSION = "update_download_version"
+const val LAST_UPDATE_CHECK = "last_update_check"
+const val UPDATE_IGNORED_AT = "update_ignored_at"
+
+val UPDATE_CHECK_INTERVAL = TimeUnit.DAYS.toMillis(3)
+val IGNORED_UPDATE_INTERVAL = TimeUnit.DAYS.toMillis(7)
+
+private fun hasElapsed(interval: Long, since: Long, now: Long): Boolean =
+    now - since !in 0 until interval
+
+fun isUpdateCheckDue(lastCheck: Long, ignoredAt: Long, now: Long): Boolean =
+    hasElapsed(UPDATE_CHECK_INTERVAL, lastCheck, now) && hasElapsed(IGNORED_UPDATE_INTERVAL, ignoredAt, now)
 
 suspend fun getReleases(url: String) : JsonArray {
     return try {
@@ -81,11 +93,6 @@ fun getApkUrl(releases: JsonObject) : String? {
 }
 
 fun checkUpdate(context: Context, force: Boolean = false) {
-
-    val ignoreUpdateUntil = Preferences["ignore_update_until", 0L]
-
-    if (!force && ignoreUpdateUntil > System.currentTimeMillis())
-        return
 
     fun extractReleaseNote(update: JsonObject, locale: Locale) : String {
         val markdown = update["body"]!!.jsonPrimitive.content
@@ -130,6 +137,15 @@ fun checkUpdate(context: Context, force: Boolean = false) {
     }
 
     CoroutineScope(Dispatchers.Default).launch {
+        if (!force && offerFinishedDownload(context)) return@launch
+
+        val now = System.currentTimeMillis()
+
+        if (!force && !isUpdateCheckDue(Preferences[LAST_UPDATE_CHECK, 0L], Preferences[UPDATE_IGNORED_AT, 0L], now))
+            return@launch
+
+        Preferences[LAST_UPDATE_CHECK] = now
+
         val update =
             checkUpdate(context.getString(R.string.release_url)) ?: return@launch
 
@@ -179,12 +195,28 @@ fun checkUpdate(context: Context, force: Boolean = false) {
             }
             setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
                 if (!force)
-                    Preferences["ignore_update_until"] = System.currentTimeMillis() + 86400000
+                    Preferences[UPDATE_IGNORED_AT] = System.currentTimeMillis()
             }
         }
 
         show(context, dialog)
     }
+}
+
+private suspend fun offerFinishedDownload(context: Context): Boolean {
+    val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
+
+    if (id == -1L || Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == BuildConfig.VERSION_NAME)
+        return false
+
+    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    if (downloadStatusOf(downloadManager, id) != DownloadManager.STATUS_SUCCESSFUL)
+        return false
+
+    withContext(Dispatchers.Main) { offerUpdateInstall(context, id) }
+
+    return true
 }
 
 private suspend fun show(context: Context, dialog: AlertDialog.Builder) = withContext(Dispatchers.Main) {
