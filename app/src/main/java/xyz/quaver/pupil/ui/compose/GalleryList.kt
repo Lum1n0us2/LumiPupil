@@ -157,11 +157,10 @@ fun GalleryList(
 
     // A page still filling up measures as a list at the top, so the position
     // the view model keeps is only put back, and only followed, once a whole
-    // page is on screen -- a refresh never stops showing one. A page turn
-    // arrives here having already reset it.
+    // page is on screen -- a refresh never stops showing one.
     val pageSettled = listShown && (!viewModel.loading || viewModel.refreshing)
 
-    LaunchedEffect(pageSettled, grid) {
+    LaunchedEffect(pageSettled, grid, viewModel.scrollResets) {
         if (!pageSettled) return@LaunchedEffect
 
         if (grid)
