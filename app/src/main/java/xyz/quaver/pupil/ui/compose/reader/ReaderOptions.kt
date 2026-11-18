@@ -431,9 +431,6 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
         SwitchOption(stringResource(R.string.reader_option_snap), options.readerSnap) { snap ->
             onChange { it.copy(readerSnap = snap) }
         }
-        SwitchOption(stringResource(R.string.reader_option_instant_flip), options.instantFlip) { instant ->
-            onChange { it.copy(instantFlip = instant) }
-        }
         SwitchOption(stringResource(R.string.reader_option_padding), options.readerPadding) { padding ->
             onChange { it.copy(readerPadding = padding) }
         }

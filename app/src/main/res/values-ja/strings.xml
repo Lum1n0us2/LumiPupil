@@ -136,7 +136,6 @@
     <string name="reader_option_vertical">縦</string>
     <string name="reader_option_reverse">逆方向</string>
     <string name="reader_option_snap">ページ単位でスナップ</string>
-    <string name="reader_option_instant_flip">ページを即座にめくる</string>
     <string name="reader_option_padding">ページを画面に合わせる</string>
     <string name="reader_fab_download">バックグラウンドでダウンロード</string>
     <string name="reader_fab_download_cancel">バックグラウンドダウンロード中止</string>

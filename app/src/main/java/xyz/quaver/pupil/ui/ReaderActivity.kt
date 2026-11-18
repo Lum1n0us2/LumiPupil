@@ -38,13 +38,17 @@ import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.Downloads
 
+private val galleryIDInLink = Regex("""(\d+)(?:\.html)?$""")
+
 class ReaderActivity : BaseActivity() {
 
     private val volumePageTurn = VolumePageTurnDispatcher()
 
     private val galleryID by lazy {
         if (intent.action == Intent.ACTION_VIEW)
-            intent.data?.lastPathSegment?.toIntOrNull() ?: 0
+            intent.data?.lastPathSegment
+                ?.let { galleryIDInLink.find(it) }
+                ?.groupValues?.get(1)?.toIntOrNull() ?: 0
         else
             intent.getIntExtra("galleryID", 0)
     }

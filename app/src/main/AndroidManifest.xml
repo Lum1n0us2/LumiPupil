@@ -75,6 +75,23 @@
                 <data android:host="pupil-app.com" />
                 <data android:pathPrefix="/redirect" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="hitomi.la" />
+                <data android:pathPrefix="/galleries" />
+                <data android:pathPrefix="/reader" />
+                <data android:pathPrefix="/manga" />
+                <data android:pathPrefix="/doujinshi" />
+                <data android:pathPrefix="/cg" />
+                <data android:pathPrefix="/gamecg" />
+                <data android:pathPrefix="/imageset" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".ui.SettingsActivity"
