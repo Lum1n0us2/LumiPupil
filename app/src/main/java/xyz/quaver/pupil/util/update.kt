@@ -49,11 +49,16 @@ import java.util.concurrent.TimeUnit
 const val UPDATE_DOWNLOAD_ID = "update_download_id"
 const val UPDATE_DOWNLOAD_VERSION = "update_download_version"
 const val LAST_UPDATE_CHECK = "last_update_check"
+const val UPDATE_IGNORED_AT = "update_ignored_at"
 
 val UPDATE_CHECK_INTERVAL = TimeUnit.DAYS.toMillis(3)
+val IGNORED_UPDATE_INTERVAL = TimeUnit.DAYS.toMillis(7)
 
-fun isUpdateCheckDue(lastCheck: Long, now: Long): Boolean =
-    now - lastCheck !in 0 until UPDATE_CHECK_INTERVAL
+private fun hasElapsed(interval: Long, since: Long, now: Long): Boolean =
+    now - since !in 0 until interval
+
+fun isUpdateCheckDue(lastCheck: Long, ignoredAt: Long, now: Long): Boolean =
+    hasElapsed(UPDATE_CHECK_INTERVAL, lastCheck, now) && hasElapsed(IGNORED_UPDATE_INTERVAL, ignoredAt, now)
 
 suspend fun getReleases(url: String) : JsonArray {
     return try {
@@ -136,7 +141,8 @@ fun checkUpdate(context: Context, force: Boolean = false) {
 
         val now = System.currentTimeMillis()
 
-        if (!force && !isUpdateCheckDue(Preferences[LAST_UPDATE_CHECK, 0L], now)) return@launch
+        if (!force && !isUpdateCheckDue(Preferences[LAST_UPDATE_CHECK, 0L], Preferences[UPDATE_IGNORED_AT, 0L], now))
+            return@launch
 
         Preferences[LAST_UPDATE_CHECK] = now
 
@@ -187,7 +193,10 @@ fun checkUpdate(context: Context, force: Boolean = false) {
                 Preferences[UPDATE_DOWNLOAD_VERSION] = version
                 Preferences[UPDATE_DOWNLOAD_ID] = id
             }
-            setNegativeButton(if (force) android.R.string.cancel else R.string.ignore, null)
+            setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
+                if (!force)
+                    Preferences[UPDATE_IGNORED_AT] = System.currentTimeMillis()
+            }
         }
 
         show(context, dialog)
