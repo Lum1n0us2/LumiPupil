@@ -92,6 +92,13 @@
                 <data android:pathPrefix="/gamecg" />
                 <data android:pathPrefix="/imageset" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/reader_air_actions" />
         </activity>
         <activity
             android:name=".ui.SettingsActivity"

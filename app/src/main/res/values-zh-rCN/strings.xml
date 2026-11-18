@@ -371,4 +371,6 @@
     <string name="favorites_no_match">你的收藏中没有符合这次搜索的。</string>
     <string name="downloads_empty">你下载的画廊会显示在这里。</string>
     <string name="downloads_no_match">你的下载中没有符合这次搜索的。</string>
+    <string name="reader_next_page">下一页</string>
+    <string name="reader_previous_page">上一页</string>
 </resources>

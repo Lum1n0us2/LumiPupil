@@ -131,7 +131,7 @@ fun GalleryDetailPage(
 
     // Nothing to page through here, and the list underneath is not the reader's
     // to turn while it is covered.
-    VolumePageTurnHandler(null)
+    VolumePageTurnHandler(onTurn = null)
 
     val gallery by produceState<Result<Gallery>?>(null, galleryID) {
         value = withContext(Dispatchers.IO) {

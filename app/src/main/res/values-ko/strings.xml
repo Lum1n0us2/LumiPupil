@@ -325,4 +325,6 @@
     <string name="favorites_no_match">즐겨찾기 중 이 검색과 일치하는 것이 없습니다.</string>
     <string name="downloads_empty">다운로드한 갤러리가 여기에 표시됩니다.</string>
     <string name="downloads_no_match">다운로드 중 이 검색과 일치하는 것이 없습니다.</string>
+    <string name="reader_next_page">다음 장</string>
+    <string name="reader_previous_page">이전 장</string>
 </resources>

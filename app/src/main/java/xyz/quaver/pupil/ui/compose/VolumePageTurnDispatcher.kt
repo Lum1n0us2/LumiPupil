@@ -35,7 +35,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 class VolumePageTurnDispatcher {
 
-    class Registration internal constructor(internal var onTurn: ((Int) -> Unit)?)
+    class Registration internal constructor(
+        internal var onTurn: ((Int) -> Unit)?,
+        internal var forward: ScreenDirection,
+    )
 
     private val registrations = mutableListOf<Registration>()
 
@@ -48,24 +51,61 @@ class VolumePageTurnDispatcher {
         return true
     }
 
+    /**
+     * Turns a page toward [direction] on screen: forward when the next page lies
+     * that way, back when it lies the other way. Across the axis the pages run
+     * along, right and down go forward.
+     */
+    fun turnToward(direction: ScreenDirection): Boolean {
+        val forward = registrations.lastOrNull()?.forward ?: return false
+
+        return turn(
+            when (direction) {
+                forward -> 1
+                forward.opposite -> -1
+                ScreenDirection.RIGHT, ScreenDirection.DOWN -> 1
+                ScreenDirection.LEFT, ScreenDirection.UP -> -1
+            }
+        )
+    }
+
     internal fun add(registration: Registration) = registrations.add(registration)
 
     internal fun remove(registration: Registration) = registrations.remove(registration)
+}
+
+enum class ScreenDirection {
+    LEFT, RIGHT, UP, DOWN;
+
+    val opposite: ScreenDirection
+        get() = when (this) {
+            LEFT -> RIGHT
+            RIGHT -> LEFT
+            UP -> DOWN
+            DOWN -> UP
+        }
 }
 
 val LocalVolumePageTurn = staticCompositionLocalOf { VolumePageTurnDispatcher() }
 
 /**
  * Hands [onTurn] to the activity for as long as this screen is composed, or
- * takes the keys out of the app's hands entirely when it is `null`.
+ * takes the keys out of the app's hands entirely when it is `null`. [forward]
+ * is where on screen the next page comes from, for the arrow keys.
  */
 @Composable
-fun VolumePageTurnHandler(onTurn: ((Int) -> Unit)?) {
+fun VolumePageTurnHandler(
+    forward: ScreenDirection = ScreenDirection.RIGHT,
+    onTurn: ((Int) -> Unit)?,
+) {
     val dispatcher = LocalVolumePageTurn.current
     val covered = LocalScreenCovered.current
-    val registration = remember { VolumePageTurnDispatcher.Registration(onTurn) }
+    val registration = remember { VolumePageTurnDispatcher.Registration(onTurn, forward) }
 
-    SideEffect { registration.onTurn = if (covered) null else onTurn }
+    SideEffect {
+        registration.onTurn = if (covered) null else onTurn
+        registration.forward = forward
+    }
 
     DisposableEffect(dispatcher, registration) {
         dispatcher.add(registration)
