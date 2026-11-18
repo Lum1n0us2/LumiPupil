@@ -92,6 +92,10 @@ abstract class GalleryListViewModel(
     var firstVisibleItemScrollOffset by mutableIntStateOf(0)
         private set
 
+    /** How many times the list was sent to its top from here rather than scrolled there. */
+    var scrollResets by mutableIntStateOf(0)
+        private set
+
     var currentPage by mutableIntStateOf(1)
         private set
     var totalItems by mutableIntStateOf(0)
@@ -180,20 +184,25 @@ abstract class GalleryListViewModel(
         query = null
         onQueryCleared()
         currentPage = 1
-        onScroll(0, 0)
+        scrollToTop()
         refresh()
     }
 
     fun goToPage(page: Int) {
         if (page == currentPage || page < 1) return
         currentPage = page
-        onScroll(0, 0)
+        scrollToTop()
         load()
     }
 
     fun onScroll(index: Int, offset: Int) {
         firstVisibleItemIndex = index
         firstVisibleItemScrollOffset = offset
+    }
+
+    private fun scrollToTop() {
+        onScroll(0, 0)
+        scrollResets++
     }
 
     fun onQueryChange(newQuery: SearchQuery?) {
@@ -239,7 +248,7 @@ abstract class GalleryListViewModel(
 
     protected fun goToFirstPage() {
         currentPage = 1
-        onScroll(0, 0)
+        scrollToTop()
         load()
     }
 
@@ -283,7 +292,7 @@ abstract class GalleryListViewModel(
                         maxPage = pageCount
                         if (page != currentPage) {
                             currentPage = page
-                            onScroll(0, 0)
+                            scrollToTop()
                         }
                     }
 
