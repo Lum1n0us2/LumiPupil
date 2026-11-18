@@ -24,9 +24,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -44,13 +45,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastFirstOrNull
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private enum class SwipeReveal { Closed, Open }
@@ -139,7 +150,7 @@ fun SwipeRevealBox(
         Box(
             Modifier
                 .offset { IntOffset(offset(), 0) }
-                .anchoredDraggable(state, Orientation.Horizontal)
+                .horizontalSwipe(state)
         ) {
             content()
 
@@ -152,3 +163,47 @@ fun SwipeRevealBox(
         }
     }
 }
+
+/**
+ * Drags [state] only for a gesture that is mostly sideways. One that leaves its
+ * touch slop vertically first is left to the list it scrolls.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.horizontalSwipe(state: AnchoredDraggableState<SwipeReveal>) =
+    pointerInput(state) {
+        coroutineScope {
+            var settling: Job? = null
+
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val slop = viewConfiguration.touchSlop
+
+                var total = Offset.Zero
+                while (true) {
+                    val change = awaitPointerEvent().changes.fastFirstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed || change.isConsumed) return@awaitEachGesture
+
+                    total += change.positionChange()
+                    if (abs(total.y) > slop) return@awaitEachGesture
+
+                    if (abs(total.x) > slop && abs(total.x) >= abs(total.y) * 2) {
+                        change.consume()
+                        break
+                    }
+                }
+
+                settling?.cancel()
+                state.dispatchRawDelta(total.x - slop * sign(total.x))
+
+                val velocityTracker = VelocityTracker()
+                val released = horizontalDrag(down.id) { change ->
+                    velocityTracker.addPointerInputChange(change)
+                    state.dispatchRawDelta(change.positionChange().x)
+                    change.consume()
+                }
+
+                val velocity = if (released) velocityTracker.calculateVelocity().x else 0f
+                settling = launch { state.settle(velocity) }
+            }
+        }
+    }
