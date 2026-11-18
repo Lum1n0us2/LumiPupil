@@ -252,8 +252,8 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     fun spreadOf(page: Int) = spreads.indexOfFirst { page - 1 in it }
 
-    // Where a turn still animating is headed, so a quick second turn goes on from
-    // there rather than from the page the list has not left yet.
+    // Where a turn is headed, so a second turn before the list has moved goes on
+    // from there rather than from the page the list has not left yet.
     var turnTarget by remember { mutableStateOf<Int?>(null) }
 
     fun showSpread(spread: Int) {
@@ -261,8 +261,7 @@ fun ReaderScreen(model: ReaderViewModel) {
 
         scope.launch {
             try {
-                if (settings.instantFlip) listState.scrollToItem(spread)
-                else listState.animateScrollToItem(spread)
+                listState.scrollToItem(spread)
             } finally {
                 if (turnTarget == spread) turnTarget = null
             }
