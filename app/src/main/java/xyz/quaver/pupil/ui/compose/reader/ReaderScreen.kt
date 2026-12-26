@@ -603,6 +603,7 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     val background = MaterialTheme.colorScheme.background
     val downloadedPages = rememberDownloadedPages(galleryID, model.pageCount)
+    val pageSlider = remember(galleryID) { ReaderPageSlider() }
 
     val overlayOpen = optionsOpen || pageGridOpen || timerDialogShown || confirmRemove ||
         cameraDialogTitle != null || pageToSave > 0 || !settings.readerPresetsIntroduced
@@ -613,9 +614,11 @@ fun ReaderScreen(model: ReaderViewModel) {
         visibleSpreadsReady(spreads, current, model.visiblePages, readySpreads.keys)
 
     if (model.cameraEnabled) {
+        val revision = pageSlider.revision
         EyeBlinkCamera(eyeBlink) { direction ->
             val delta = if (reversed) -direction else direction
-            if (autoReady && spreadDownloaded(spreads.getOrNull(current + delta), downloadedPages))
+            if (autoReady && pageSlider.allowsTurn(revision) &&
+                spreadDownloaded(spreads.getOrNull(current + delta), downloadedPages))
                 turn(delta)
         }
     }
@@ -632,6 +635,7 @@ fun ReaderScreen(model: ReaderViewModel) {
             current = current,
             ready = autoReady && (atEnd || spreadDownloaded(spreads.getOrNull(current + 1), downloadedPages)),
             atEnd = atEnd,
+            slider = pageSlider,
         ) {
             if (atEnd) model.pageTurnInterval = null else turn(1)
         }
@@ -649,6 +653,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     pageCount = model.pageCount,
                     reversed = reversed,
                     downloadedPages = downloadedPages,
+                    slider = pageSlider,
                     onInteraction = ::keepChrome,
                     onPageGridClick = { pageGridOpen = true },
                     onOptionsClick = {

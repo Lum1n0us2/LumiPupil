@@ -68,6 +68,13 @@ internal fun lastReadingPosition(history: List<Int>, progress: Map<Int, ReadProg
 fun ReadProgress?.resumePage(pageCount: Int) =
     if (this == null || page !in 1 until pageCount) 1 else page
 
+/** A revived reader stays on its last spread, including at the end of a work. */
+internal fun ReadProgress?.openingPage(pageCount: Int, requested: Int, restoring: Boolean): Int = when {
+    requested in 1..pageCount -> requested
+    restoring && this != null && lastPage in 1..pageCount && lastPage <= page -> lastPage
+    else -> resumePage(pageCount)
+}
+
 /**
  * [ReadProgress] by gallery ID, persisted through DataStore and mirrored into
  * snapshot state so the gallery cards recompose on every change.

@@ -333,35 +333,70 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         return metadata?.takeIf { it.belongsTo(galleryID) }
     }
 
-    /**
-     * An index entry alone is not proof of ownership. Leave unrecognized contents
-     * in place, including any other files the user added to a gallery folder.
-     */
-    private fun FileX.removeOwnedFiles(galleryID: Int, archive: Boolean): Boolean {
-        val metadata = ownedMetadata(galleryID, archive) ?: return true
-        if (archive) return delete()
-
-        for (page in metadata.imageList.orEmpty().filterNotNull()) {
-            if (!imageName.matches(page)) continue
-            val file = directChild(page) ?: continue
-            if (file.isFile && !file.delete()) return false
-        }
-        val mirror = directChild(METADATA_BACKUP)
-        if (mirror?.readGalleryMetadata()?.belongsTo(galleryID) == true && !mirror.delete()) return false
-        val primary = directChild(".metadata") ?: return false
-        if (primary.exists() && !primary.delete()) return false
-        if (list()?.isEmpty() == true) delete()
-        return true
+    private fun FileX.deleteAndCheck(): Boolean {
+        if (!delete()) return false
+        invalidate()
+        return !exists()
     }
 
-    @Synchronized
-    fun deleteDownloadFolder(galleryID: Int) {
-        val root = downloadFolder
-        val name = downloadFolderMapState(root).value[galleryID] ?: return
-        runCatching {
-            val target = root.directChild(name)
-            if (target != null && !target.removeOwnedFiles(galleryID, isArchiveName(name))) return
-            update(root) { it - galleryID }
+    /** Only a matching record authorizes deleting files, never the index alone. */
+    private fun FileX.removeOwnedFiles(galleryID: Int, archive: Boolean): Boolean {
+        if (archive) return ownedMetadata(galleryID, true) != null && deleteAndCheck()
+        if (!isDirectory) return false
+        val names = list()?.toSet() ?: return false
+        // Cancellation or a previous failed directory removal may leave an
+        // empty reservation. Never recursively remove an unrecognized folder.
+        if (names.isEmpty()) return deleteAndCheck()
+        val metadata = ownedMetadata(galleryID, false) ?: return false
+        val primary = directChild(".metadata") ?: return false
+        val mirror = directChild(METADATA_BACKUP) ?: return false
+        if (".metadata" in names && !primary.isFile) return false
+        val pageNames = metadata.imageList.orEmpty().filterNotNull()
+            .filterTo(hashSetOf()) { imageName.matches(it) && it in names }
+        val pages = pageNames.map { name ->
+            directChild(name)?.takeIf { it.isFile } ?: return false
+        }
+
+        // Keep the record until every page is gone so a partial failure is retryable.
+        for (page in pages) if (!page.deleteAndCheck()) return false
+        if (mirror.readGalleryMetadata()?.belongsTo(galleryID) == true && !mirror.deleteAndCheck()) return false
+        if (".metadata" in names && !primary.deleteAndCheck()) return false
+        invalidate()
+        val remaining = list() ?: return false
+        if (remaining.any { it in pageNames || it == ".metadata" }) return false
+        // Files the user added to the folder stay in place.
+        return remaining.isNotEmpty() || deleteAndCheck()
+    }
+
+    // GalleryAccess serializes per-work I/O. Only the final index change needs
+    // the manager lock, so an unrelated cache lookup can proceed during deletion.
+    fun deleteDownloadFolder(galleryID: Int, deleteCache: Boolean = false): Boolean {
+        return try {
+            val root = settings.value.downloadFolder.takeIf { it.isNotEmpty() }
+                ?.let { FileX(this, it) } ?: defaultDownloadFolder
+            val name = downloadFolderMapState(root).value[galleryID]
+            if (name != null) {
+                val target = root.directChild(name) ?: return false
+                if (target.exists()) {
+                    if (!target.removeOwnedFiles(galleryID, isArchiveName(name))) return false
+                } else {
+                    // A paused ZIP might not yet exist. A failed lookup alone is
+                    // insufficient evidence when access to the folder was lost.
+                    if (root.list()?.contains(name) != false) return false
+                }
+            } else if (!isPending(galleryID) && !deleteCache) {
+                return false
+            }
+            // Another destination's unfinished ZIP may depend on these pages.
+            if (deleteCache && !hasPendingSaveElsewhere(galleryID) && !Cache.delete(this, galleryID))
+                return false
+            if (name != null) update(root) {
+                if (it[galleryID] != name) throw IOException("Download destination changed")
+                it - galleryID
+            }
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 }

@@ -339,6 +339,7 @@
     <string name="gallery_download_again">再ダウンロード</string>
     <string name="gallery_remove_download_title">ダウンロードを削除しますか？</string>
     <string name="gallery_remove_download_message">%1$s をこの端末から削除します。履歴には残るので、いつでもダウンロードし直せます。</string>
+    <string name="download_remove_failed">ダウンロードを削除できませんでした。ファイルとフォルダーのアクセス権を確認してから、もう一度お試しください。</string>
     <string name="gallery_remove_download_confirm">削除</string>
     <string name="gallery_remove_history">履歴から削除</string>
     <string name="gallery_remove_both">両方削除</string>

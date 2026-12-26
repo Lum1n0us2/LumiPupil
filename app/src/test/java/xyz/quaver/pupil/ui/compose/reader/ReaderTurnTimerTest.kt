@@ -1,11 +1,59 @@
 package xyz.quaver.pupil.ui.compose.reader
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderTurnTimerTest {
     private val spreads = listOf(listOf(0), listOf(1, 2), listOf(3, 4))
+
+    @Test
+    fun holdingTheThumbBlocksTurnsBeforeAndAfterAValueChange() {
+        val slider = ReaderPageSlider()
+        slider.press()
+        val held = slider.revision
+        assertFalse(slider.allowsTurn(held))
+        slider.change(2.2f)
+        slider.finishChange()
+        assertFalse(slider.allowsTurn(held))
+        slider.release()
+        assertTrue(slider.allowsTurn(slider.revision))
+    }
+
+    @Test
+    fun samePageTapInvalidatesTheOldCountdownEvenBetweenFrames() {
+        val slider = ReaderPageSlider()
+        val before = slider.revision
+        slider.press()
+        slider.release()
+        assertFalse(slider.allowsTurn(before))
+        assertTrue(slider.allowsTurn(slider.revision))
+    }
+
+    @Test
+    fun cancelledDragClearsPreviewAndDiscardsThePendingTurn() {
+        val slider = ReaderPageSlider()
+        val before = slider.revision
+        slider.press()
+        slider.change(3.4f)
+        slider.release()
+        assertNull(slider.preview)
+        assertFalse(slider.allowsTurn(before))
+        assertTrue(slider.allowsTurn(slider.revision))
+    }
+
+    @Test
+    fun keyboardAdjustmentsAlsoInvalidateThePreviousTimer() {
+        val slider = ReaderPageSlider()
+        val before = slider.revision
+        slider.change(2f)
+        slider.change(3f)
+        assertFalse(slider.allowsTurn(slider.revision))
+        slider.finishChange()
+        assertFalse(slider.allowsTurn(before))
+        assertTrue(slider.allowsTurn(slider.revision))
+    }
 
     @Test
     fun prefetchedNeighborsCannotStartTheCurrentTimer() {

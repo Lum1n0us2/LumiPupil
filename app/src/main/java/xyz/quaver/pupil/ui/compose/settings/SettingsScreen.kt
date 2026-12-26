@@ -55,6 +55,7 @@ import xyz.quaver.pupil.util.MultipageFit
 import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.NightMode
 import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.cleanCache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.getAvailableLanguages
 import xyz.quaver.pupil.util.updateTranslations
@@ -228,7 +229,10 @@ private fun SettingsScreen(
             entries = listOf(0, 1, 2, 4, 8, 16, 32).map {
                 it to if (it == 0) stringResource(R.string.unlimited) else "${it}G"
             },
-            onValueChange = { limit -> settings.update { it.copy(cacheLimitGigabytes = limit) } },
+            onValueChange = { limit ->
+                settings.update { it.copy(cacheLimitGigabytes = limit) }
+                cleanCache(context.applicationContext)
+            },
         )
         NoMediaPreference(current.downloadFolder)
 

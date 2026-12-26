@@ -35,6 +35,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
+import xyz.quaver.pupil.settings
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -47,7 +48,23 @@ data class GalleryListState(
     val firstVisibleItemIndex: Int = 0,
     val firstVisibleItemScrollOffset: Int = 0,
     val searchBarOffset: Int = 0,
-)
+    val pageSize: Int? = null,
+) {
+    /** Keep the same work in view when the page boundaries move. */
+    internal fun atPageSize(size: Int): GalleryListState {
+        require(size > 0)
+        val oldSize = pageSize?.takeIf { it > 0 } ?: return copy(pageSize = size)
+        if (oldSize == size) return this
+
+        val position = (page.coerceAtLeast(1) - 1L) * oldSize +
+            firstVisibleItemIndex.coerceIn(0, oldSize - 1)
+        return copy(
+            page = (position / size + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            firstVisibleItemIndex = (position % size).toInt(),
+            pageSize = size,
+        )
+    }
+}
 
 /**
  * One gallery list's place, persisted through DataStore.
@@ -78,6 +95,9 @@ class GalleryListStateStore(private val fileName: String) {
         )
 
         state = runBlocking { store.data.first() }
+        // Label older positions before settings can change while a tab is unopened.
+        if (state.pageSize == null && (state.page > 1 || state.firstVisibleItemIndex > 0))
+            set(state.atPageSize(settings.value.perPage.coerceAtLeast(1)))
     }
 
     fun set(newState: GalleryListState) {

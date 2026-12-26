@@ -358,6 +358,7 @@
     <string name="gallery_download_again">Unduh lagi</string>
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
     <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
+    <string name="download_remove_failed">Unduhan tidak dapat dihapus. Periksa berkas dan izin folder, lalu coba lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_remove_history">Hapus dari riwayat</string>
     <string name="gallery_remove_both">Hapus keduanya</string>

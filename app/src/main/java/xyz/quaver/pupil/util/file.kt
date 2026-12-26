@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.util.downloader.CacheUsage
 import xyz.quaver.pupil.util.downloader.clearIdleCache
 import xyz.quaver.pupil.util.downloader.imageCacheUsage
 
@@ -35,15 +36,28 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
     if (limit <= 0L || !eviction.tryLock()) return@launch
     try {
         val entries = runCatching { imageCacheUsage(context.cacheDir) }.getOrNull() ?: return@launch
-        var size = entries.sumOf { it.bytes }
-        if (size <= limit) return@launch
-        val byId = entries.associateBy { it.galleryID }
-        for (id in histories.items) {
-            val entry = byId[id] ?: continue
-            if (clearIdleCache(context, id)) size -= entry.bytes
-            if (size <= limit / 2) break
-        }
+        trimImageCache(entries, histories.items, limit) { clearIdleCache(context, it) }
     } finally {
         eviction.unlock()
+    }
+}
+
+// Reclaim unlisted works first, then follow reading history from oldest to newest.
+// A protected or unavailable work contributes to usage until its files are gone.
+internal fun trimImageCache(
+    entries: List<CacheUsage>,
+    history: List<Int>,
+    limit: Long,
+    clear: (Int) -> Boolean,
+) {
+    var size = entries.sumOf { it.bytes }
+    if (limit <= 0L || size <= limit) return
+    val byId = entries.associateBy { it.galleryID }
+    val listed = history.toSet()
+    val unlisted = byId.keys.asSequence().filterNot { it in listed }
+    for (id in unlisted + listed.asSequence()) {
+        val entry = byId[id] ?: continue
+        if (clear(id)) size -= entry.bytes
+        if (size <= limit / 2) break
     }
 }

@@ -119,7 +119,8 @@ class DownloadManagerTest {
         File(folder, ".metadata").writeText(Json.encodeToString(metadata))
         val page = File(folder, "0.webp").apply { writeText("keep") }
 
-        manager.deleteDownloadFolder(GALLERY_ID)
+        assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+        assertTrue(manager.isSaved(GALLERY_ID))
         assertEquals("keep", page.readText())
         assertTrue(File(folder, ".metadata").exists())
     }
@@ -137,11 +138,60 @@ class DownloadManagerTest {
         val sibling = File(workingFolder, "2.webp").apply { writeText("keep") }
 
         assertTrue(manager.addDownloadFolder(GALLERY_ID))
-        manager.deleteDownloadFolder(GALLERY_ID)
+        assertTrue(manager.deleteDownloadFolder(GALLERY_ID))
         assertFalse(manager.isSaved(GALLERY_ID))
         assertFalse(owned.exists())
         assertEquals("keep", nested.readText())
         assertEquals("keep", sibling.readText())
+    }
+
+    @Test
+    fun failureKeepsTheIndexAndRecordForRetry() {
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "book"))
+        val folder = File(workingFolder, "book").apply { mkdir() }
+        val metadata = Metadata(galleryBlock = block, imageList = mutableListOf("0.webp", "1.webp"))
+        val primary = File(folder, ".metadata").apply { writeText(Json.encodeToString(metadata)) }
+        val page = File(folder, "0.webp").apply { writeText("page") }
+        val obstruction = File(folder, "1.webp").apply { mkdir() }
+        val index = File(workingFolder, ".download").readText()
+
+        assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+        assertTrue(manager.isSaved(GALLERY_ID))
+        assertEquals(index, File(workingFolder, ".download").readText())
+        assertTrue(primary.isFile && page.isFile && obstruction.isDirectory)
+
+        assertTrue(obstruction.delete())
+        assertTrue(manager.deleteDownloadFolder(GALLERY_ID))
+        assertFalse(folder.exists())
+        assertFalse(manager.isSaved(GALLERY_ID))
+    }
+
+    @Test
+    fun damagedZipIsNotSilentlyRemovedFromTheList() {
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "book.zip"))
+        val zip = File(workingFolder, "book.zip").apply { writeText("incomplete") }
+        assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+        assertTrue(manager.isSaved(GALLERY_ID))
+        assertEquals("incomplete", zip.readText())
+        assertTrue(zip.delete())
+        assertTrue(manager.deleteDownloadFolder(GALLERY_ID))
+        assertFalse(manager.isSaved(GALLERY_ID))
+    }
+
+    @Test
+    fun cancellingAnUnpublishedArchiveRemovesOnlyItsReservation() {
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "pending.zip"))
+        val queue = manager.queue
+        queue.start(GALLERY_ID)
+        try {
+            assertTrue(manager.deleteDownloadFolder(GALLERY_ID))
+            assertFalse(manager.isSaved(GALLERY_ID))
+        } finally {
+            queue.remove(GALLERY_ID)
+        }
     }
 
     @Test

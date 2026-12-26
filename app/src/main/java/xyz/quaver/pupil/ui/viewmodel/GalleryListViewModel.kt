@@ -50,12 +50,13 @@ import xyz.quaver.pupil.util.GalleryListState
 import xyz.quaver.pupil.util.GalleryListStateStore
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.heapUsage
-import kotlin.math.ceil
-import kotlin.math.max
 import kotlin.math.min
 
 /** Scrolling moves the list every frame, so a burst settles before it is written. */
 private const val STATE_WRITE_DEBOUNCE_MS = 500L
+
+internal fun galleryPageCount(total: Int, size: Int): Int =
+    if (total == 0) 0 else 1 + (total - 1) / size
 
 /**
  * Shared backing for the gallery lists rendered by
@@ -100,8 +101,8 @@ abstract class GalleryListViewModel(
         private set
     var totalItems by mutableIntStateOf(0)
         private set
-    var maxPage by mutableIntStateOf(0)
-        private set
+    private var itemsPerPage by mutableIntStateOf(settings.value.perPage.coerceAtLeast(1))
+    val maxPage get() = galleryPageCount(totalItems, itemsPerPage)
 
     var loading by mutableStateOf(false)
         private set
@@ -124,14 +125,24 @@ abstract class GalleryListViewModel(
     val prevPageAvailable by derivedStateOf { currentPage > 1 }
     val nextPageAvailable by derivedStateOf { currentPage < maxPage }
 
-    private val itemsPerPage: Int
-        get() = settings.value.perPage.coerceAtLeast(1)
-
     private var loadJob: Job? = null
 
     private var loadedIDs: IntArray? = null
 
     init {
+        viewModelScope.launch {
+            snapshotFlow { settings.value.perPage.coerceAtLeast(1) }.collect { size ->
+                if (size == itemsPerPage) return@collect
+                val position = stateSnapshot()
+                itemsPerPage = size
+                restore(position)
+                scrollResets++
+                // The old page has different boundaries, even during a refresh.
+                refreshing = false
+                if (loadJob != null) load()
+            }
+        }
+
         // Read later is the one term a query answers out of local state, and the
         // card menu changes it from inside the results: a gallery unmarked there
         // has to leave the list it was unmarked from.
@@ -216,7 +227,8 @@ abstract class GalleryListViewModel(
      * Seeds the list without loading, for a subclass restoring what it stored.
      * [load] clamps a page the list has since shrunk past.
      */
-    protected fun restore(state: GalleryListState) {
+    protected fun restore(saved: GalleryListState) {
+        val state = saved.atPageSize(itemsPerPage)
         query = state.query
         currentPage = state.page.coerceAtLeast(1)
         firstVisibleItemIndex = state.firstVisibleItemIndex
@@ -228,6 +240,7 @@ abstract class GalleryListViewModel(
     protected fun stateSnapshot() = GalleryListState(
         query = query,
         page = currentPage,
+        pageSize = itemsPerPage,
         firstVisibleItemIndex = firstVisibleItemIndex,
         firstVisibleItemScrollOffset = firstVisibleItemScrollOffset,
         searchBarOffset = searchBarOffset,
@@ -254,6 +267,9 @@ abstract class GalleryListViewModel(
 
     fun load() {
         val previous = loadJob
+        // One load must use the same bounds even if preferences change mid-fetch.
+        val size = itemsPerPage
+        val requested = currentPage
         loadJob = viewModelScope.launch {
             previous?.cancelAndJoin()
 
@@ -275,29 +291,27 @@ abstract class GalleryListViewModel(
                 runCatching {
                     yield()
 
-                    Crashlytics.log("$listName: loading page $currentPage, ${heapUsage()}")
+                    Crashlytics.log("$listName: loading page $requested, ${heapUsage()}")
 
                     val ids =
                         if (replacing) withContext(Revalidate()) { galleryIDs() } else galleryIDs()
 
                     Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
 
-                    val pageCount = ceil(ids.size / itemsPerPage.toDouble()).toInt()
                     // The set backing a list can shrink under a page we are on.
-                    val page = currentPage.coerceIn(1, max(pageCount, 1))
+                    val page = requested.coerceIn(1, galleryPageCount(ids.size, size).coerceAtLeast(1))
 
                     withContext(Dispatchers.Main) {
                         loadedIDs = ids
                         totalItems = ids.size
-                        maxPage = pageCount
                         if (page != currentPage) {
                             currentPage = page
                             scrollToTop()
                         }
                     }
 
-                    val from = max((page - 1) * itemsPerPage, 0)
-                    val to = min(page * itemsPerPage, ids.size)
+                    val from = (page - 1) * size
+                    val to = from + min(size, ids.size - from)
 
                     val fetched = mutableListOf<GalleryBlock>()
 

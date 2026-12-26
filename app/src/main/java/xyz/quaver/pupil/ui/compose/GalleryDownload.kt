@@ -137,9 +137,8 @@ fun rememberSaveAction(galleryID: Int, priority: Boolean = false): () -> Unit {
 }
 
 /**
- * Asks before [galleryID]'s files go, and its history with them when
- * [removeHistory]: they are deleted the moment this is confirmed, and getting
- * them back costs the network again.
+ * When [removeHistory] is set, the service removes the history entry only
+ * after confirming the download was removed.
  */
 @Composable
 fun RemoveDownloadDialog(
@@ -172,8 +171,7 @@ fun RemoveDownloadDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    DownloadService.unsave(context, galleryID)
-                    if (removeHistory) removeFromHistory(galleryID)
+                    DownloadService.unsave(context, galleryID, removeHistory)
                     onDismiss()
                 }
             ) {

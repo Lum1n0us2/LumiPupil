@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -33,20 +34,23 @@ import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
-import xyz.quaver.pupil.util.resumePage
+import xyz.quaver.pupil.util.openingPage
 
 private const val GALLERY_INFO_POLL_INTERVAL = 1000L
+private const val READER_PAGE = "reader.lastDisplayedPage"
+private const val READER_FURTHEST = "reader.furthestPage"
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.reader.ReaderScreen].
  *
- * [startPage] is the one-based page the reader was opened at, or 0 to resume
- * where the gallery was left.
+ * [startPage] is the one-based page requested by Home, 0 for a normal open
+ * or null when Android is restoring this particular reading session.
  */
 class ReaderViewModel(
     application: Application,
     val galleryID: Int,
-    private var startPage: Int,
+    startPage: Int?,
+    private val savedState: SavedStateHandle,
 ) : AndroidViewModel(application) {
 
     val cache: Cache = Cache.getInstance(application, galleryID)
@@ -63,7 +67,9 @@ class ReaderViewModel(
     /** One-based; the downloader fetches the images nearest it first. */
     val currentPage: Int get() = visiblePages.first
 
-    private var furthestPage = 0
+    private val restoring = startPage == null
+    private var initialPage = startPage ?: savedState.get<Int>(READER_PAGE) ?: 0
+    private var furthestPage = if (restoring) savedState.get<Int>(READER_FURTHEST) ?: 0 else 0
     private var lastDisplayedPage = 0
 
     var cameraEnabled by mutableStateOf(false)
@@ -74,6 +80,9 @@ class ReaderViewModel(
     private var opened = false
 
     init {
+        // An explicit page can be restored even if the first image is still loading.
+        if (initialPage > 0) savedState[READER_PAGE] = initialPage
+
         viewModelScope.launch {
             while (galleryInfo == null) {
                 delay(GALLERY_INFO_POLL_INTERVAL)
@@ -96,14 +105,12 @@ class ReaderViewModel(
      * reader asked to start the first time, and where it is after that.
      */
     fun pageToShow(): Int {
-        if (opened) return currentPage
+        if (opened) return currentPage.takeIf { it > 0 } ?: initialPage
 
         opened = true
-
-        val page = startPage.takeIf { it in 1..pageCount } ?: readProgress[galleryID].resumePage(pageCount)
-        startPage = 0
-
-        return page
+        initialPage = readProgress[galleryID].openingPage(pageCount, initialPage, restoring)
+        savedState[READER_PAGE] = initialPage
+        return initialPage
     }
 
     /** The first page on screen and the last one fully shown, both one-based. */
@@ -113,20 +120,27 @@ class ReaderViewModel(
     }
 
     fun onSpreadDisplayed(first: Int, last: Int) {
-        furthestPage = maxOf(furthestPage, last)
-        if (lastDisplayedPage !in visiblePages || first < lastDisplayedPage)
+        // Keep the activity checkpoint independent of the asynchronous onPause
+        // write. Only a displayed spread counts, never a pending page turn.
+        if (last > furthestPage) {
+            furthestPage = last
+            savedState[READER_FURTHEST] = last
+        }
+        if (lastDisplayedPage !in visiblePages || first < lastDisplayedPage) {
             lastDisplayedPage = first
+            savedState[READER_PAGE] = first
+        }
     }
 
     fun recordProgress() {
-        if (furthestPage > 0 && pageCount > 0)
+        if (lastDisplayedPage > 0 && pageCount > 0)
             readProgress.record(galleryID, furthestPage, pageCount, lastDisplayedPage)
     }
 
     /** Where the downloader should start, including before the gallery info says how many pages there are. */
     fun focusPage(): Int? = when {
-        opened -> (currentPage - 1).takeIf { it >= 0 }
-        startPage > 0 -> startPage - 1
-        else -> readProgress[galleryID]?.let { it.resumePage(it.pageCount) - 1 }
+        opened && currentPage > 0 -> currentPage - 1
+        initialPage > 0 -> initialPage - 1
+        else -> readProgress[galleryID]?.let { it.openingPage(it.pageCount, 0, restoring) - 1 }
     }
 }

@@ -119,6 +119,11 @@ val downloadsState = GalleryListStateStore(fileName = "downloads_state.json")
 val listStyle = ListStyleStore(fileName = "list_style")
 val settings = SettingsStore(fileName = "settings.json")
 
+internal fun removeFromHistory(galleryID: Int) {
+    histories.remove(galleryID)
+    readProgress.remove(galleryID)
+}
+
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36"
 

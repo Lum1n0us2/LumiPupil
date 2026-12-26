@@ -120,11 +120,13 @@ internal fun ImageCacheScreen(
                                 !clearIdleCache(context, it.galleryID)
                             }
                         }
-                        deleting = false
-                        onRefresh()
-                        if (kept > 0) Toast.makeText(
-                            context, context.getString(R.string.cache_kept, kept), Toast.LENGTH_LONG
-                        ).show()
+                        withContext(Dispatchers.Main.immediate) {
+                            deleting = false
+                            onRefresh()
+                            if (kept > 0) Toast.makeText(
+                                context, context.getString(R.string.cache_kept, kept), Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }) { Text(stringResource(R.string.main_delete), color = MaterialTheme.colorScheme.error) }
             },

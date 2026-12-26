@@ -67,6 +67,31 @@ class ReadProgressTest {
     }
 
     @Test
+    fun `restoring keeps the activity checkpoint ahead of a pending progress write`() {
+        val progress = ReadProgress(18, 23, lastPage = 15)
+        assertEquals(7, progress.openingPage(23, requested = 7, restoring = true))
+        assertEquals(7, null.openingPage(23, requested = 7, restoring = true))
+        assertEquals(15, progress.openingPage(23, requested = 0, restoring = true))
+        assertEquals(18, progress.openingPage(23, requested = 0, restoring = false))
+    }
+
+    @Test
+    fun `a restored final spread does not restart the gallery`() {
+        val progress = ReadProgress(20, 20, lastPage = 19)
+        assertEquals(19, progress.openingPage(20, requested = 0, restoring = true))
+        assertEquals(20, ReadProgress(20, 20).openingPage(20, requested = 0, restoring = true))
+        assertEquals(1, progress.openingPage(20, requested = 0, restoring = false))
+        assertEquals(19, progress.openingPage(20, requested = 19, restoring = false))
+    }
+
+    @Test
+    fun `an invalid saved position never sends the reader past the end`() {
+        assertEquals(7, ReadProgress(18, 20, 7).openingPage(12, requested = 19, restoring = true))
+        assertEquals(1, ReadProgress(18, 20, 17).openingPage(12, requested = 19, restoring = true))
+        assertEquals(8, ReadProgress(8, 20, 14).openingPage(20, requested = 0, restoring = true))
+    }
+
+    @Test
     fun `most recent displayed work wins regardless of map order or failed opens`() {
         val progress = mapOf(3 to ReadProgress(8, 20), 4 to ReadProgress(1, 2))
         assertEquals(ReadingPosition(3, 8, 20), lastReadingPosition(listOf(4, 3, 5), progress))

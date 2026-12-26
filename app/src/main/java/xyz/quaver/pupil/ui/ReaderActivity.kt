@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import xyz.quaver.pupil.histories
@@ -56,10 +57,13 @@ class ReaderActivity : BaseActivity() {
             intent.getIntExtra("galleryID", 0)
     }
 
-    private var startPage = 0
+    // A restored activity must not reuse the original intent after the reader moved.
+    private var startPage: Int? = null
 
     private val model: ReaderViewModel by viewModels {
-        viewModelFactory { initializer { ReaderViewModel(application, galleryID, startPage) } }
+        viewModelFactory {
+            initializer { ReaderViewModel(application, galleryID, startPage, createSavedStateHandle()) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

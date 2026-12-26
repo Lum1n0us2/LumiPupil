@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.histories
-import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
 
 /**
@@ -48,9 +47,4 @@ fun HistoryScreen(
         emptyMessage = stringResource(R.string.history_empty),
         noMatchMessage = stringResource(R.string.history_no_match),
     )
-}
-
-fun removeFromHistory(galleryID: Int) {
-    histories.remove(galleryID)
-    readProgress.remove(galleryID)
 }

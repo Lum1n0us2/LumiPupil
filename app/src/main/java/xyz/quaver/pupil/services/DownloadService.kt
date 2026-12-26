@@ -281,12 +281,17 @@ class DownloadService : Service() {
     }
 
     @Synchronized
-    private fun runGallery(id: Int, save: Boolean = false, action: suspend () -> Unit) {
+    private fun runGallery(
+        id: Int,
+        save: Boolean = false,
+        onFolderChanged: () -> Unit = {},
+        action: suspend () -> Unit,
+    ) {
         val queue = manager.queue
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
             GalleryAccess.run(id) {
                 currentCoroutineContext().ensureActive()
-                if (manager.queue === queue) action()
+                if (manager.queue === queue) action() else onFolderChanged()
             }
         }
         // Recovery rechecks hasJobs() under this same lock before publishing
@@ -310,22 +315,28 @@ class DownloadService : Service() {
         job.start()
     }
 
+    private fun removalFailed() {
+        val app = applicationContext
+        ContextCompat.getMainExecutor(app).execute {
+            Toast.makeText(app, R.string.download_remove_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
     @Synchronized
-    private fun remove(id: Int, deleteCache: Boolean) {
+    private fun remove(id: Int, deleteCache: Boolean, removeHistory: Boolean) {
         downloadJobs[id]?.cancel()
         val queue = manager.queue
         clearNotification(id)
-        runGallery(id) {
-            // Removing a registered copy in B is allowed, but the shared loose
-            // pages may be the only copy of an unfinished archive in A.
-            manager.deleteDownloadFolder(id)
-            if (manager.isSaved(id)) {
-                Downloads.failed(id, DownloadFailure.STORAGE)
+        runGallery(id, onFolderChanged = ::removalFailed) {
+            if (!manager.deleteDownloadFolder(id, deleteCache)) {
+                removalFailed()
                 return@runGallery
             }
             queue.remove(id)
-            if (deleteCache && !manager.hasPendingSaveAnywhere(id)) Cache.delete(this@DownloadService, id)
             Downloads.forget(id)
+            if (removeHistory) {
+                ContextCompat.getMainExecutor(applicationContext).execute { removeFromHistory(id) }
+            }
         }
     }
 
@@ -434,9 +445,12 @@ class DownloadService : Service() {
             notification.remove(galleryID)
             notificationManager.cancel(galleryID)
 
-            manager.deleteDownloadFolder(galleryID)
+            if (folder != null && !manager.deleteDownloadFolder(galleryID)) {
+                Downloads.failed(galleryID, DownloadFailure.STORAGE)
+                removalFailed()
+                return
+            }
             if (!manager.hasPendingSaveElsewhere(galleryID)) Cache.delete(this, galleryID)
-
             Downloads.notFound(galleryID)
             return
         }
@@ -574,6 +588,8 @@ class DownloadService : Service() {
         const val KEY_ID = "ID"             // Int
         const val KEY_PRIORITY = "PRIORITY" // Boolean
         const val KEY_SAVE = "SAVE"         // Boolean
+        private const val KEY_REMOVE_HISTORY = "REMOVE_HISTORY"
+        private const val KEY_REMOVE_FOLDER = "REMOVE_FOLDER"
 
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
         const val COMMAND_CANCEL = "CANCEL"
@@ -682,10 +698,16 @@ class DownloadService : Service() {
             putExtra(KEY_COMMAND, COMMAND_RETRY_FAILED)
         }
 
-        fun unsave(context: Context, galleryID: Int) {
-            command(context) {
-                putExtra(KEY_COMMAND, COMMAND_UNSAVE)
-                putExtra(KEY_ID, galleryID)
+        fun unsave(context: Context, galleryID: Int, removeHistory: Boolean = false) {
+            try {
+                command(context) {
+                    putExtra(KEY_COMMAND, COMMAND_UNSAVE)
+                    putExtra(KEY_ID, galleryID)
+                    putExtra(KEY_REMOVE_HISTORY, removeHistory)
+                    putExtra(KEY_REMOVE_FOLDER, settings.value.downloadFolder)
+                }
+            } catch (_: RuntimeException) {
+                Toast.makeText(context, R.string.download_remove_failed, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -734,6 +756,14 @@ class DownloadService : Service() {
             command == COMMAND_CANCEL -> {
                 if (galleryID > 0) cancel(galleryID) else downloadJobs.keys.toList().forEach { cancel(it) }
             }
+            galleryID > 0 && (command == COMMAND_UNSAVE || command == COMMAND_DELETE) -> {
+                val folder = intent.getStringExtra(KEY_REMOVE_FOLDER)
+                if (!foreground || (folder != null && folder != settings.value.downloadFolder)) {
+                    removalFailed()
+                } else {
+                    remove(galleryID, command == COMMAND_DELETE, intent.getBooleanExtra(KEY_REMOVE_HISTORY, false))
+                }
+            }
             foreground && command == COMMAND_RETRY_FAILED -> {
                 for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, save = true)
             }
@@ -744,7 +774,6 @@ class DownloadService : Service() {
                     intent.getBooleanExtra(KEY_SAVE, false),
                 )
                 COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, save = true)
-                COMMAND_UNSAVE, COMMAND_DELETE -> remove(galleryID, deleteCache = command == COMMAND_DELETE)
             }
         }
         lastStartId = startId

@@ -27,6 +27,7 @@ class GalleryListStateSerializerTest {
             firstVisibleItemIndex = 11,
             firstVisibleItemScrollOffset = 240,
             searchBarOffset = -137,
+            pageSize = 25,
         )
 
         assertEquals(state, read(write(state)))

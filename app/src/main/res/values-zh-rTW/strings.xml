@@ -362,6 +362,7 @@
     <string name="gallery_download_again">重新下載</string>
     <string name="gallery_remove_download_title">要移除下載嗎？</string>
     <string name="gallery_remove_download_message">%1$s 將從此裝置刪除。它仍會留在歷史紀錄中，你可以再次下載。</string>
+    <string name="download_remove_failed">無法刪除下載內容。請檢查檔案和資料夾存取權限，然後重試。</string>
     <string name="gallery_remove_download_confirm">移除</string>
     <string name="gallery_remove_history">從歷史記錄移除</string>
     <string name="gallery_remove_both">全部移除</string>

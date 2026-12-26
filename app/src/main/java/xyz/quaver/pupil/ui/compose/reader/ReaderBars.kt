@@ -19,6 +19,8 @@
 package xyz.quaver.pupil.ui.compose.reader
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,10 +47,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -59,6 +60,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -135,18 +138,19 @@ fun ReaderTopBar(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderBottomBar(
+internal fun ReaderBottomBar(
     currentPage: Int,
     pageCount: Int,
     reversed: Boolean,
     downloadedPages: List<Boolean>,
+    slider: ReaderPageSlider,
     onPageSelected: (Int) -> Unit,
     onInteraction: () -> Unit,
     onPageGridClick: () -> Unit,
     onOptionsClick: () -> Unit,
 ) {
-    var dragged by remember { mutableStateOf<Float?>(null) }
-    val shownPage = dragged?.roundToInt() ?: currentPage
+    val interacted by rememberUpdatedState(onInteraction)
+    val shownPage = slider.preview?.roundToInt() ?: currentPage
 
     ReaderBar {
         Row(
@@ -164,23 +168,27 @@ fun ReaderBottomBar(
                 ) {
                     PageLabel(if (pageCount > 0) shownPage.toString() else "")
 
-                    if (pageCount > 1)
+                    if (pageCount > 1) {
+                        DisposableEffect(slider) { onDispose { slider.release() } }
                         Slider(
-                            value = dragged ?: currentPage.toFloat(),
+                            value = slider.preview ?: currentPage.toFloat(),
                             onValueChange = {
                                 onInteraction()
-                                if (it.roundToInt() != shownPage) onPageSelected(it.roundToInt())
-                                dragged = it
+                                val previous = slider.preview?.roundToInt() ?: currentPage
+                                slider.change(it)
+                                if (it.roundToInt() != previous) onPageSelected(it.roundToInt())
                             },
-                            onValueChangeFinished = { dragged = null },
+                            onValueChangeFinished = slider::finishChange,
                             valueRange = 1f..pageCount.toFloat(),
                             track = { state -> PageTrack(state, downloadedPages) },
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 8.dp),
+                                .padding(horizontal = 8.dp)
+                                .observeSliderTouch(slider) { interacted() },
                         )
-                    else
+                    } else {
                         Spacer(Modifier.weight(1f))
+                    }
 
                     PageLabel(if (pageCount > 0) pageCount.toString() else "")
                 }
@@ -206,6 +214,24 @@ fun ReaderBottomBar(
         }
     }
 }
+
+// The slider can be held still indefinitely before its first value change.
+// Observe without consuming its pointer events, including a cancelled drag.
+private fun Modifier.observeSliderTouch(slider: ReaderPageSlider, onPress: () -> Unit) =
+    pointerInput(slider) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            slider.press()
+            try {
+                onPress()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                slider.release()
+            }
+        }
+    }
 
 /**
  * The slider's own track, over the pages ahead of the thumb drawn by whether

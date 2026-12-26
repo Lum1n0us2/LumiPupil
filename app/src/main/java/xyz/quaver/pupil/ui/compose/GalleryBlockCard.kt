@@ -104,6 +104,7 @@ import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
+import xyz.quaver.pupil.removeFromHistory
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
