@@ -24,6 +24,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.snapshots.Snapshot
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -32,22 +34,32 @@ import kotlinx.serialization.json.Json
 import xyz.quaver.io.FileX
 import xyz.quaver.io.RawFileX
 import xyz.quaver.io.util.getChild
-import xyz.quaver.io.util.outputStream
 import xyz.quaver.io.util.readText
-import xyz.quaver.pupil.hitomi.json
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.downloadNameKey
 import xyz.quaver.pupil.util.formatDownloadFolder
 import xyz.quaver.pupil.util.isSafeDownloadName
-import java.io.File
-import java.io.IOException
 
 // Old indexes can point at the download root or assign the same folder to two
 // galleries. Neither entry can safely authorize a write or a deletion.
 internal fun Map<Int, String>.safeDownloadEntries(): Map<Int, String> {
     val counts = values.groupingBy { it.downloadNameKey() }.eachCount()
     return filterValues { isSafeDownloadName(it) && counts[it.downloadNameKey()] == 1 }
+}
+
+// Scanning cannot rediscover a reserved ZIP until its final rename.
+internal fun mergeRecoveredFolders(
+    original: Map<Int, String>,
+    recovered: Map<Int, String>,
+    pending: Set<Int>,
+): Map<Int, String> {
+    val reserved = original.filterKeys { it in pending }
+    val used = reserved.values.mapTo(hashSetOf()) { it.downloadNameKey() }
+    val found = recovered.safeDownloadEntries().filter { (id, name) ->
+        id !in reserved && name.downloadNameKey() !in used
+    }
+    return found + reserved
 }
 
 internal val imageName = Regex("""[0-9]+\.[a-zA-Z0-9]+""")
@@ -104,11 +116,29 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
     fun isPending(galleryID: Int): Boolean = galleryID in queue.items
 
+    @Synchronized
+    fun hasPendingSaveElsewhere(galleryID: Int): Boolean {
+        val selected = queue
+        return queuePrefs.all.keys.any { key ->
+            val other = queueFor(key)
+            other !== selected && galleryID in other.items
+        }
+    }
+
+    @Synchronized
+    fun ownsReservation(galleryID: Int, folder: String): Boolean {
+        val root = downloadFolder
+        if (downloadFolderMapState(root).value[galleryID] != folder) return false
+        val target = root.directChild(folder) ?: return false
+        return if (isArchiveName(folder)) !target.exists() || target.isFile
+            else target.isDirectory && (target.list()?.isEmpty() == true || target.ownedMetadata(galleryID, false) != null)
+    }
+
     // Cache paths are shared by all download locations, including locations
     // other than the one currently selected in Settings.
     @Synchronized
     fun hasPendingSaveAnywhere(galleryID: Int): Boolean =
-        isPending(galleryID) || queuePrefs.all.keys.any { galleryID in queueFor(it).items }
+        isPending(galleryID) || hasPendingSaveElsewhere(galleryID)
 
     private var prevDownloadFolder: FileX? = null
 
@@ -152,14 +182,25 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         val state = downloadFolderMapState(root)
         val folders = transform(state.value)
         val index = root.directChild(".download") ?: throw IOException("Invalid download index")
-        if (!index.exists() && !index.createNewFile()) throw IOException("Cannot create download index")
-        index.outputStream()?.use { it.write(Json.encodeToString(folders).encodeToByteArray()) }
-            ?: throw IOException("Cannot write download index")
+        index.writeRecord(Json.encodeToString(folders).encodeToByteArray())
         state.value = folders
     }
 
     /** Replaces every entry, for the settings screen rebuilding them from the folders. */
     fun replaceDownloadFolders(folders: Map<Int, String>) = update { folders.safeDownloadEntries() }
+
+    @Synchronized
+    internal fun replaceRecoveredFolders(root: FileX, original: Map<Int, String>, recovered: Map<Int, String>): Boolean {
+        if (DownloadService.hasJobs() || root.uri != downloadFolder.uri ||
+            original !== downloadFolderMapState(root).value) return false
+
+        val pending = queue.items
+        if (pending.values.any { it.status == TransferStatus.ACTIVE }) return false
+        val merged = mergeRecoveredFolders(original, recovered, pending.keys)
+        if (merged.isEmpty() && original.isNotEmpty()) return false
+        update(root) { merged }
+        return true
+    }
 
     /**
      * Reorders the downloads by when each folder was last modified, oldest first.
@@ -209,6 +250,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      * already has behind under a name nothing points at.
      */
     suspend fun addDownloadFolder(galleryID: Int): Boolean = withContext(Dispatchers.IO) {
+        if (hasPendingSaveElsewhere(galleryID)) return@withContext false
         val formatted = if (isSaved(galleryID)) null else
             Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()?.formatDownloadFolder()
 
@@ -219,16 +261,47 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     private fun register(galleryID: Int, formatted: String?): Boolean {
         val root = downloadFolder
         val folders = downloadFolderMapState(root).value
+        if (hasPendingSaveElsewhere(galleryID)) return false
+        var base = formatted
+        var archive = settings.value.downloadArchive
         folders[galleryID]?.let { name ->
             val target = root.directChild(name) ?: return false
-            val archive = isArchiveName(name)
+            archive = isArchiveName(name)
             if (!target.exists()) return archive || target.mkdir()
             if (!archive && target.isDirectory && target.list()?.isEmpty() == true) return true
-            return target.ownedMetadata(galleryID, archive) != null
+            if (target.ownedMetadata(galleryID, archive) != null) return true
+
+            // Pre-1.1.5 folders have no mirror. Retry a damaged record in a
+            // new folder, leaving every file in the unverified folder alone.
+            if (archive) {
+                if (!target.isFile || target.archivedMetadata() != null) return false
+                return registerNew(root, galleryID, name.dropLast(ARCHIVE_EXTENSION.length), archive = true)
+            }
+            if (!target.isDirectory) return false
+            val primary = target.directChild(".metadata") ?: return false
+            if (primary.readGalleryMetadata() != null) return false
+            val fallback = target.directChild(METADATA_BACKUP) ?: return false
+            if (fallback.readGalleryMetadata() != null) return false
+            base = name
         }
 
-        if (formatted == null || !isSafeDownloadName(formatted)) return false
-        val archive = settings.value.downloadArchive
+        val stem = base?.takeIf(::isSafeDownloadName) ?: return false
+        return registerNew(root, galleryID, stem, archive)
+    }
+
+    // Never overwrite an existing archive that could not be verified.
+    @Synchronized
+    fun reserveReplacementArchive(galleryID: Int, expectedName: String): String {
+        val root = downloadFolder
+        if (!isArchiveName(expectedName) || !ownsReservation(galleryID, expectedName) ||
+            hasPendingSaveElsewhere(galleryID) ||
+            !registerNew(root, galleryID, expectedName.dropLast(ARCHIVE_EXTENSION.length), archive = true)
+        ) throw IOException("Cannot reserve replacement ZIP")
+        return downloadFolderMapState(root).value.getValue(galleryID)
+    }
+
+    private fun registerNew(root: FileX, galleryID: Int, stem: String, archive: Boolean): Boolean {
+        val folders = downloadFolderMapState(root).value
         val extension = if (archive) ARCHIVE_EXTENSION else ""
         val taken = folders.values.mapTo(hashSetOf()) { it.downloadNameKey() }
         var attempt = 0
@@ -239,7 +312,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
                 else -> " ($galleryID-$attempt)"
             }
             attempt++
-            val name = formatted + suffix + extension
+            val name = stem + suffix + extension
             if (isArchiveName(name) != archive || name.downloadNameKey() in taken) continue
             val target = root.directChild(name) ?: return false
             if (target.exists()) continue
@@ -251,15 +324,13 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     }
 
     private fun FileX.ownedMetadata(galleryID: Int, archive: Boolean): Metadata? {
-        val serialized = when {
-            archive && isFile -> readArchiveEntry(this, ".metadata")?.decodeToString()
-            !archive && isDirectory -> directChild(".metadata")?.takeIf { it.isFile }?.readText()
+        val metadata = when {
+            archive && isFile -> archivedMetadata()
+            !archive && isDirectory -> directChild(".metadata")?.readGalleryMetadata()
+                ?: directChild(METADATA_BACKUP)?.readGalleryMetadata()
             else -> null
-        } ?: return null
-
-        val metadata = runCatching { json.decodeFromString<Metadata>(serialized) }.getOrNull() ?: return null
-        val owners = listOfNotNull(metadata.galleryBlock?.id, metadata.galleryInfo?.id?.toIntOrNull())
-        return metadata.takeIf { owners.isNotEmpty() && owners.all { it == galleryID } }
+        }
+        return metadata?.takeIf { it.belongsTo(galleryID) }
     }
 
     /**
@@ -275,7 +346,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
             val file = directChild(page) ?: continue
             if (file.isFile && !file.delete()) return false
         }
-        if (directChild(".metadata")?.delete() != true) return false
+        val mirror = directChild(METADATA_BACKUP)
+        if (mirror?.readGalleryMetadata()?.belongsTo(galleryID) == true && !mirror.delete()) return false
+        val primary = directChild(".metadata") ?: return false
+        if (primary.exists() && !primary.delete()) return false
         if (list()?.isEmpty() == true) delete()
         return true
     }

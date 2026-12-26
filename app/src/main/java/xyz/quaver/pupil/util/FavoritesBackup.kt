@@ -20,7 +20,10 @@ private val backupJson = Json {
 
 internal data class FavoritesBackup(val galleries: List<Int>, val tags: List<Tag>)
 
-// A query can use underscores for spaces, but the saved display names must round-trip exactly.
+// Normalize only the namespace. The label, including literal underscores, is
+// the saved display name, not a query string.
+internal fun List<Tag>.normalizedFavorites(): List<Tag> = map(Tag::namespaced).distinct()
+
 internal fun decodeFavoriteTags(entries: JsonArray): List<Tag> =
     entries.mapNotNull { entry ->
         when {
@@ -28,7 +31,7 @@ internal fun decodeFavoriteTags(entries: JsonArray): List<Tag> =
             entry is JsonObject -> runCatching { backupJson.decodeFromJsonElement<Tag>(entry) }.getOrNull()
             else -> null
         }?.takeIf { it.tag.isNotBlank() }
-    }.distinctBy { it.area to it.tag }
+    }.normalizedFavorites()
 
 internal fun decodeFavoritesBackup(data: JsonElement): FavoritesBackup {
     val backup = when (data) {

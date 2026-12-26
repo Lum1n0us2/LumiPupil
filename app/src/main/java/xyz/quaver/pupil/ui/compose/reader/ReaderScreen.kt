@@ -144,6 +144,7 @@ import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
 import xyz.quaver.pupil.util.copyImage
+import xyz.quaver.pupil.util.downloader.DownloadFailure
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
@@ -419,14 +420,16 @@ fun ReaderScreen(model: ReaderViewModel) {
 
         val result = snackbarHostState.showSnackbar(
             context.getString(failure.message()),
-            actionLabel = context.getString(R.string.reader_fab_retry),
+            actionLabel = if (failure == DownloadFailure.OTHER_DESTINATION) null
+                else context.getString(R.string.reader_fab_retry),
+            withDismissAction = failure == DownloadFailure.OTHER_DESTINATION,
             duration = SnackbarDuration.Indefinite,
         )
 
         if (result == SnackbarResult.ActionPerformed) {
-            if (DownloadManager.getInstance(context).isPending(galleryID))
-                DownloadService.resume(context, galleryID)
-            else DownloadService.download(context, galleryID)
+            val manager = DownloadManager.getInstance(context)
+            if (manager.isPending(galleryID)) DownloadService.resume(context, galleryID)
+            else DownloadService.download(context, galleryID, priority = true, save = manager.isSaved(galleryID))
         }
     }
 

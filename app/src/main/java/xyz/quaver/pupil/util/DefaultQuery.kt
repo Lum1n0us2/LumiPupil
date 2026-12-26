@@ -193,8 +193,9 @@ internal fun parseDefaultQuery(stored: String): DefaultQueryTerms {
         // Stored while the terms were joined by spaces, so it splits on them.
         .getOrElse { stored.split(' ') }
         .filter { it.isNotBlank() }
-        .map { Tag.parse(it) }
+        // Required and excluded terms differ by sign, unlike favorite tags.
         .distinct()
+        .map { Tag.parse(it) }
 
     return DefaultQueryTerms(
         languages = tags.filter { it.area == "language" && !it.isNegative }.map { it.tag },

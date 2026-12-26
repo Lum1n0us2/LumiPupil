@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.quaver.pupil.types.Tag
 import java.io.ByteArrayOutputStream
@@ -27,7 +29,10 @@ class FavoritesBackupTest {
         val output = ByteArrayOutputStream()
         serializer.writeTo(restored.tags, output)
 
-        assertEquals(tags, serializer.readFrom(output.toByteArray().inputStream()))
+        assertEquals(
+            tags.take(3) + Tag("tag", "_literal__underscores_"),
+            serializer.readFrom(output.toByteArray().inputStream()),
+        )
     }
 
     @Test
@@ -48,8 +53,49 @@ class FavoritesBackupTest {
 
         assertEquals(listOf(7, 2), restored.galleries)
         assertEquals(
-            listOf(Tag("artist", "one_two"), Tag("group", "three_four"), Tag(null, "no_area")),
+            listOf(Tag("artist", "one_two"), Tag("group", "three_four"), Tag("tag", "no_area")),
             restored.tags,
+        )
+    }
+
+    @Test
+    fun oneFavoriteForEverySpellingOfAnImplicitNamespace() {
+        val data = Json.parseToJsonElement(
+            """{"favorite_tags":[
+                {"area":null,"tag":"blue_sky"}, {"tag":"blue_sky"},
+                {"area":"","tag":"blue_sky"}, "blue_sky", "tag:blue_sky",
+                "female:blue_sky", "male:blue_sky", "tag:blue sky"
+            ]}"""
+        )
+        val restored = decodeFavoritesBackup(data).tags
+        assertEquals(
+            listOf(
+                Tag("tag", "blue_sky"), Tag("female", "blue_sky"),
+                Tag("male", "blue_sky"), Tag("tag", "blue sky"),
+            ),
+            restored,
+        )
+        val selected = Tag.parseNamespaced("blue_sky")
+        assertTrue(selected in restored)
+        assertFalse(selected in (restored - selected))
+    }
+
+    @Test
+    fun existingStoreMigratesOnceAndKeepsLiteralNamesAndOrder() = runTest {
+        val serializer = JsonListSerializer(ListSerializer(Tag.serializer()))
+        val old = serializer.readFrom(
+            """[{"area":null,"tag":"one_two"},{"area":"group","tag":"one_two"},
+                {"area":"tag","tag":"one_two"},{"tag":"two__three"}]""".byteInputStream()
+        )
+        val migration = NormalizeSetMigration(Tag::namespaced)
+        assertTrue(migration.shouldMigrate(old))
+        val migrated = migration.migrate(old)
+        assertFalse(migration.shouldMigrate(migrated))
+        val output = ByteArrayOutputStream()
+        serializer.writeTo(migrated, output)
+        assertEquals(
+            listOf(Tag("tag", "one_two"), Tag("group", "one_two"), Tag("tag", "two__three")),
+            serializer.readFrom(output.toByteArray().inputStream()),
         )
     }
 

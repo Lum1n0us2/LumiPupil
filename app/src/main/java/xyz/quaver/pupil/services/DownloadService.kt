@@ -29,10 +29,12 @@ import android.os.Build
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -49,6 +51,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import xyz.quaver.pupil.*
@@ -62,7 +65,14 @@ import xyz.quaver.pupil.util.*
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadFailure
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.DownloadQueue
 import xyz.quaver.pupil.util.downloader.DownloadState
+import xyz.quaver.pupil.util.downloader.PendingDownload
+import xyz.quaver.pupil.util.downloader.archivedMetadata
+import xyz.quaver.pupil.util.downloader.decodeMetadata
+import xyz.quaver.pupil.util.downloader.imageName
+import xyz.quaver.pupil.util.downloader.isArchiveName
+import xyz.quaver.pupil.util.downloader.isSavedArchive
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.GalleryAccess
@@ -271,19 +281,28 @@ class DownloadService : Service() {
     }
 
     @Synchronized
-    private fun runGallery(id: Int, action: suspend () -> Unit) {
+    private fun runGallery(id: Int, save: Boolean = false, action: suspend () -> Unit) {
+        val queue = manager.queue
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
             GalleryAccess.run(id) {
                 currentCoroutineContext().ensureActive()
-                action()
+                if (manager.queue === queue) action()
             }
         }
-        downloadJobs[id] = job
+        // Recovery rechecks hasJobs() under this same lock before publishing
+        // the index. Publish the reservation before dispatching any work.
+        synchronized(manager) { downloadJobs[id] = job }
+        if (save) queue.start(id)
         job.invokeOnCompletion {
             synchronized(this) {
-                if (downloadJobs.remove(id, job) && manager.queue.items[id]?.status == TransferStatus.PAUSED) {
-                    Downloads.paused(id)
-                    clearNotification(id)
+                if (downloadJobs[id] === job) {
+                    // Also retire interrupted work that never entered GalleryAccess.
+                    queue.finish(id, Downloads.state(id))
+                    if (queue.items[id]?.status == TransferStatus.PAUSED) {
+                        Downloads.paused(id)
+                        clearNotification(id)
+                    }
+                    downloadJobs.remove(id, job)
                 }
                 stopIfIdle()
             }
@@ -295,14 +314,36 @@ class DownloadService : Service() {
     private fun remove(id: Int, deleteCache: Boolean) {
         downloadJobs[id]?.cancel()
         val queue = manager.queue
-        queue.remove(id)
         clearNotification(id)
         runGallery(id) {
-            if (manager.queue !== queue) return@runGallery
+            // Removing a registered copy in B is allowed, but the shared loose
+            // pages may be the only copy of an unfinished archive in A.
             manager.deleteDownloadFolder(id)
-            if (deleteCache) Cache.delete(this@DownloadService, id)
+            if (manager.isSaved(id)) {
+                Downloads.failed(id, DownloadFailure.STORAGE)
+                return@runGallery
+            }
+            queue.remove(id)
+            if (deleteCache && !manager.hasPendingSaveAnywhere(id)) Cache.delete(this@DownloadService, id)
             Downloads.forget(id)
         }
+    }
+
+    /** Reading stopped work is strictly local. Do not unpack, promote or delete its pages. */
+    private suspend fun showAvailablePages(id: Int, task: PendingDownload) {
+        try {
+            val cache = Cache.getInstance(this, id)
+            val files = cache.metadata.imageList.orEmpty()
+            Downloads.begin(id, files.size, verifyDestination = true)
+            for (index in files.indices) {
+                currentCoroutineContext().ensureActive()
+                if (cache.getImage(index) != null) Downloads.complete(id, index)
+            }
+        } catch (failure: Exception) {
+            currentCoroutineContext().ensureActive()
+            Crashlytics.recordException(failure)
+        }
+        Downloads.restoreStopped(id, task)
     }
 
     @Synchronized
@@ -310,6 +351,15 @@ class DownloadService : Service() {
         val queue = manager.queue
         val pending = queue.items[galleryID]
         val previous = downloadJobs[galleryID]
+        if (manager.hasPendingSaveElsewhere(galleryID)) {
+            if (save) Toast.makeText(this, R.string.download_pending_elsewhere, Toast.LENGTH_LONG).show()
+            if (previous?.isActive != true) runGallery(galleryID) {
+                showAvailablePages(galleryID, PendingDownload(
+                    TransferStatus.FAILED, reason = DownloadFailure.OTHER_DESTINATION
+                ))
+            }
+            return
+        }
         if (previous?.isActive == true) {
             // Promote a cache fill to a save. Cancellation can take a moment,
             // so the new worker waits for GalleryAccess before touching files.
@@ -317,43 +367,24 @@ class DownloadService : Service() {
             previous.cancel()
         }
 
-        if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
-            // Opening a paused or failed save should not implicitly retry it. Restore
-            // enough per-image state to display pages already on disk offline.
-            runGallery(galleryID) {
-                try {
-                    val cache = Cache.getInstance(this@DownloadService, galleryID)
-                    val files = cache.metadata.imageList.orEmpty()
-                    Downloads.begin(galleryID, files.size)
-                    for (index in files.indices) {
-                        currentCoroutineContext().ensureActive()
-                        if (cache.getImage(index) != null) Downloads.complete(galleryID, index)
-                    }
-                } catch (failure: Exception) {
-                    currentCoroutineContext().ensureActive()
-                    Crashlytics.recordException(failure)
-                }
-                Downloads.restoreStopped(galleryID, pending)
-            }
-            return
-        }
-
-        val saving = save || manager.isSaved(galleryID)
         Downloads.preparing(galleryID)
-        if (saving) queue.start(galleryID)
-        runGallery(galleryID) {
+        runGallery(galleryID, save) {
             try {
+                if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
+                    // A 1.1.4 process could be killed while *reading* a complete
+                    // ZIP, leaving a spurious paused entry for that archive.
+                    retireCompleteZip(manager, queue, galleryID, pending, currentCoroutineContext()[Job]!!, opening = true)
+                    queue.items[galleryID]?.let {
+                        showAvailablePages(galleryID, it)
+                        return@runGallery
+                    }
+                }
+                currentCoroutineContext().ensureActive()
                 downloadGallery(galleryID, priority, save)
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 Downloads.failed(galleryID, storageFailure(failure))
                 notify(galleryID, requestedSave = save)
-            } finally {
-                val worker = currentCoroutineContext()[Job]
-                synchronized(this@DownloadService) {
-                    if (saving && downloadJobs[galleryID] === worker)
-                        queue.finish(galleryID, Downloads.state(galleryID))
-                }
             }
         }
     }
@@ -361,15 +392,32 @@ class DownloadService : Service() {
     private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
         cleanCache(this)
 
-        initNotification(galleryID, saving = save || manager.isSaved(galleryID))
-        if (save && !DownloadManager.getInstance(this).addDownloadFolder(galleryID))
+        // A reader reopening a saved folder or unpacking a ZIP is not a save.
+        // Only put it in the queue if missing pages actually need downloading.
+        if (save || !manager.isSaved(galleryID)) initNotification(galleryID, saving = save)
+        if (save && !manager.addDownloadFolder(galleryID))
             throw IOException("Unable to register download folder")
 
+        var folder = manager.downloadFolderMap[galleryID]
+        if (save && folder == null) throw IOException("Missing download reservation")
+        if (folder != null && !manager.ownsReservation(galleryID, folder))
+            throw IOException("Invalid download reservation")
+        val archive = folder != null && isArchiveName(folder)
         val cache = Cache.getInstance(this, galleryID)
-
-        // A gallery saved as an archive is read out of the cache like any other, so
-        // it is unpacked back into it before anything asks what is on disk.
-        val archived = cache.restoreFromArchive()
+        val archived = archive && cache.restoreFromArchive()
+        currentCoroutineContext().ensureActive()
+        if (folder != null && archive && !archived) {
+            val target = manager.getDownloadArchive(galleryID) ?: throw IOException("Lost ZIP destination")
+            if (target.exists()) {
+                // A reader cannot authorize replacing an existing archive.
+                // Even an explicit retry keeps the previous file untouched.
+                val worker = currentCoroutineContext()[Job]
+                if (!save || !target.isFile ||
+                    target.isSavedArchive(galleryID, cache.metadata, verifyContents = true) { worker?.ensureActive() }
+                ) throw IOException("Cannot restore saved ZIP")
+                folder = manager.reserveReplacementArchive(galleryID, folder)
+            }
+        }
 
         val galleryInfo = kotlin.runCatching { cache.getGalleryInfo() }.getOrElse { failure ->
             currentCoroutineContext().ensureActive()
@@ -386,42 +434,55 @@ class DownloadService : Service() {
             notification.remove(galleryID)
             notificationManager.cancel(galleryID)
 
-            DownloadManager.getInstance(this).deleteDownloadFolder(galleryID)
-            Cache.delete(this, galleryID)
+            manager.deleteDownloadFolder(galleryID)
+            if (!manager.hasPendingSaveElsewhere(galleryID)) Cache.delete(this, galleryID)
 
             Downloads.notFound(galleryID)
             return
         }
 
-        // Brings over anything cached before the gallery became a download, and
-        // answers which images are in the folder this job writes to.
+        // Compare against the captured name. A disappeared ZIP reservation
+        // must never turn a save into an apparently successful cache fill.
+        if (folder != null && !manager.ownsReservation(galleryID, folder))
+            throw IOException("Lost download reservation")
         val present = cache.reconcile()
-
-        val needsArchive = !archived && cache.downloadArchive != null
-        Downloads.begin(galleryID, galleryInfo.files.size, needsArchive)
+        val total = galleryInfo.files.size
+        val needsArchive = archive && !archived
+        if (!save && folder != null && (needsArchive || present.size < total)) {
+            val worker = currentCoroutineContext()[Job]
+            synchronized(this) {
+                if (downloadJobs[galleryID] !== worker || worker?.isActive != true) return
+                manager.queue.start(galleryID)
+            }
+            initNotification(galleryID, saving = true)
+        }
+        Downloads.begin(galleryID, total, needsArchive, verifyDestination = folder != null)
         present.forEach { index -> Downloads.complete(galleryID, index) }
-
-        if (Downloads.state(galleryID) is DownloadState.Complete) {
-            notificationManager.cancel(galleryID)
-            return
+        val state = Downloads.state(galleryID)
+        if (state is DownloadState.Downloading && state.completed < total) {
+            notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
+            notify(galleryID)
+            // Park other workers between images without replaying their commands.
+            if (priority) priorityGallery.value = galleryID
+            try {
+                downloadImages(galleryID, galleryInfo.getImageUrls())
+            } finally {
+                if (priority) priorityGallery.compareAndSet(galleryID, 0)
+            }
         }
 
-        notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
-        notify(galleryID)
+        currentCoroutineContext().ensureActive()
+        if (folder == null) {
+            if (Downloads.state(galleryID) is DownloadState.Complete) notificationManager.cancel(galleryID)
+            return
+        }
         if (Downloads.state(galleryID) is DownloadState.Packing) {
-            saveArchive(cache)
-            return
-        }
-
-        // Park other workers between images. Cancelling and replaying their
-        // commands would lose a manual pause or restart an unsaved gallery.
-        if (priority) priorityGallery.value = galleryID
-        try {
-            downloadImages(galleryID, galleryInfo.getImageUrls())
-            currentCoroutineContext().ensureActive()
-            if (Downloads.state(galleryID) is DownloadState.Packing) saveArchive(cache)
-        } finally {
-            if (priority) priorityGallery.compareAndSet(galleryID, 0)
+            saveArchive(cache, folder)
+        } else {
+            val valid = manager.ownsReservation(galleryID, folder) &&
+                (!archive || manager.getDownloadArchive(galleryID)?.exists() == true)
+            Downloads.finishFolder(galleryID, valid)
+            notify(galleryID)
         }
     }
 
@@ -430,10 +491,13 @@ class DownloadService : Service() {
         return if (failure.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE
     }
 
-    private suspend fun saveArchive(cache: Cache) {
+    private suspend fun saveArchive(cache: Cache, folder: String) {
         val id = cache.galleryID
         val failure = try {
-            if (cache.saveToArchive(keepImages = id == Downloads.reading)) null else DownloadFailure.STORAGE
+            if (manager.ownsReservation(id, folder) &&
+                cache.saveToArchive(keepImages = id == Downloads.reading) &&
+                manager.ownsReservation(id, folder) && manager.getDownloadArchive(id)?.exists() == true
+            ) null else DownloadFailure.STORAGE
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             storageFailure(e)
@@ -538,6 +602,58 @@ class DownloadService : Service() {
         internal fun tryWhileIdle(galleryID: Int, block: () -> Boolean) =
             GalleryAccess.tryRun(galleryID) { !isDownloading(galleryID) && block() }
 
+        private fun retireCompleteZip(
+            manager: DownloadManager,
+            queue: DownloadQueue,
+            id: Int,
+            task: PendingDownload,
+            worker: Job,
+            opening: Boolean = false,
+        ) {
+            if (task.status != TransferStatus.PAUSED || manager.queue !== queue || queue.items[id] !== task) return
+            val archive = manager.getDownloadArchive(id) ?: return
+            // A valid older edition of the same work can have fewer pages.
+            // It must not retire newer staged work or expose it to eviction.
+            val staged = File(manager.cacheDir, "imageCache/$id/.metadata")
+            val expected = if (!staged.isFile) Cache.instances[id]?.metadata
+            else decodeMetadata(staged.readText()) ?: run {
+                // Older versions unpacked .metadata directly. An interruption
+                // could leave it truncated, even before the first page landed.
+                if (!opening || task.total != 0) return
+                val contents = archive.archivedMetadata() ?: return
+                val pages = contents.imageList?.toSet() ?: return
+                val local = staged.parentFile?.list() ?: return
+                if (local.any { imageName.matches(it) && it !in pages }) return
+                contents
+            }
+            if (!archive.isSavedArchive(id, expected, verifyContents = true) { worker.ensureActive() }) return
+            worker.ensureActive()
+            synchronized(manager) {
+                if (manager.queue === queue && manager.getDownloadArchive(id)?.uri == archive.uri)
+                    queue.retireVerifiedArchive(id, task)
+            }
+        }
+
+        /** Reconcile old paused ZIPs without unpacking them, fetching metadata or starting a save. */
+        internal suspend fun recoverCompletedArchives(context: Context) = withContext(Dispatchers.IO) {
+            val manager = DownloadManager.getInstance(context.applicationContext)
+            val queue = manager.queue
+            val worker = currentCoroutineContext()[Job]!!
+            for ((id, task) in queue.items) {
+                worker.ensureActive()
+                if (task.status != TransferStatus.PAUSED) continue
+                try {
+                    tryWhileIdle(id) {
+                        retireCompleteZip(manager, queue, id, task, worker)
+                        true
+                    }
+                } catch (failure: Exception) {
+                    worker.ensureActive()
+                    Crashlytics.recordException(failure)
+                }
+            }
+        }
+
         private fun command(context: Context, extras: Intent.() -> Unit) {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).apply(extras))
         }
@@ -609,7 +725,6 @@ class DownloadService : Service() {
 
     @Synchronized
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        lastStartId = startId
         val command = intent?.getStringExtra(KEY_COMMAND)
         val galleryID = intent?.getIntExtra(KEY_ID, -1) ?: -1
 
@@ -632,6 +747,7 @@ class DownloadService : Service() {
                 COMMAND_UNSAVE, COMMAND_DELETE -> remove(galleryID, deleteCache = command == COMMAND_DELETE)
             }
         }
+        lastStartId = startId
         stopIfIdle()
         return START_NOT_STICKY
     }

@@ -40,6 +40,7 @@ import xyz.quaver.io.util.readBytes
 import xyz.quaver.io.util.writeBytes
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.ui.compose.settings.recoverDownloads
 
 private const val GALLERY_ID = 999999999
 
@@ -228,6 +229,81 @@ class ArchiveTest {
         assertFalse(reopened.cacheFolder.getChild("01.webp").exists())
         assertTrue(File(destination, ".metadata").isFile)
         assertFalse(Cache.hasPendingSave(context, GALLERY_ID))
+    }
+
+    @Test
+    fun recoveryRejectsActiveSaveAndPreservesPausedZipReservation(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "pending.zip"))
+        val queue = manager.queue
+        queue.start(GALLERY_ID)
+        try {
+            assertTrue(runCatching { recoverDownloads(context) }.exceptionOrNull() is IOException)
+            assertEquals("pending.zip", manager.downloadFolderMap[GALLERY_ID])
+            queue.pause(GALLERY_ID, DownloadState.Downloading(1, 2))
+            recoverDownloads(context)
+            assertEquals("pending.zip", manager.downloadFolderMap[GALLERY_ID])
+            assertFalse(manager.getDownloadArchive(GALLERY_ID)!!.exists())
+        } finally {
+            queue.remove(GALLERY_ID)
+        }
+    }
+
+    @Test
+    fun missingArchivePageProtectsLooseFiles(): Unit = runBlocking {
+        val cache = stagedGallery()
+        DownloadManager.getInstance(context).replaceDownloadFolders(mapOf(GALLERY_ID to "partial.zip"))
+        val archive = cache.downloadArchive!!
+        packArchive(archive, listOf(".metadata", "00.webp").map { cache.cacheFolder.getChild(it) })
+
+        assertFalse(archive.isSavedArchive(GALLERY_ID))
+        assertFalse(clearIdleCache(context, GALLERY_ID))
+        assertArrayEquals(byteArrayOf(4, 5, 6), cache.getImage(1)?.readBytes())
+    }
+
+    @Test
+    fun changingDestinationCannotPromotePagesOfAPausedZip(): Unit = runBlocking {
+        val cache = stagedGallery()
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "pending.zip"))
+        val queue = manager.queue
+        queue.start(GALLERY_ID)
+        queue.pause(GALLERY_ID, DownloadState.Downloading(1, 2))
+        try {
+            val other = File(workingFolder, "elsewhere").apply { mkdir() }
+            settings.update { it.copy(downloadFolder = other.toUri().toString()) }
+            assertFalse(manager.addDownloadFolder(GALLERY_ID))
+            assertTrue(runCatching { cache.reconcile() }.exceptionOrNull() is IOException)
+        } finally {
+            settings.update { it.copy(downloadFolder = workingFolder.toUri().toString()) }
+            queue.remove(GALLERY_ID)
+        }
+        assertArrayEquals(byteArrayOf(4, 5, 6), cache.getImage(1)?.readBytes())
+    }
+
+    @Test
+    fun retryRepairsBrokenMetadataAndLeavesUnverifiedLegacyFilesAlone(): Unit = runBlocking {
+        val cache = stagedGallery()
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "gallery"))
+        val destination = File(workingFolder, "gallery").apply { mkdir() }
+        assertEquals(setOf(0, 1), cache.reconcile())
+
+        val primary = File(destination, ".metadata")
+        primary.writeText("{")
+        Cache.instances.remove(GALLERY_ID)
+        assertTrue(manager.addDownloadFolder(GALLERY_ID))
+        assertEquals(setOf(0, 1), Cache.getInstance(context, GALLERY_ID).reconcile())
+        assertEquals(GALLERY_ID, decodeMetadata(primary.readText())?.galleryBlock?.id)
+
+        assertTrue(File(destination, METADATA_BACKUP).delete())
+        primary.writeText("{")
+        Cache.instances.remove(GALLERY_ID)
+        Cache.getInstance(context, GALLERY_ID).setMetadata { it.galleryBlock = cache.metadata.galleryBlock }
+        assertTrue(manager.addDownloadFolder(GALLERY_ID))
+        assertFalse(manager.downloadFolderMap[GALLERY_ID] == "gallery")
+        assertEquals("{", primary.readText())
+        assertArrayEquals(byteArrayOf(4, 5, 6), File(destination, "01.webp").readBytes())
     }
 
     private fun folder(name: String) =

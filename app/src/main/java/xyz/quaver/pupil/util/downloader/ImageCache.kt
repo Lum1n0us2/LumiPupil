@@ -17,7 +17,7 @@ internal data class CacheUsage(val galleryID: Int, val bytes: Long)
 
 // Android before Oreo lacks NIO. Desktop JVMs have NIO and report SDK 0 in tests.
 @ChecksSdkIntAtLeast(api = 26)
-private fun supportsNio() = Build.VERSION.SDK_INT >= 26 || Build.VERSION.SDK_INT == 0
+internal fun supportsNio() = Build.VERSION.SDK_INT >= 26 || Build.VERSION.SDK_INT == 0
 
 private fun File.isLocalDirectory(): Boolean {
     if (!isDirectory) return false
@@ -58,7 +58,7 @@ private fun Metadata.titleFor(id: Int) =
         ?: galleryBlock?.takeIf { it.id == id }?.displayTitle?.takeIf { it.isNotBlank() }
 
 internal fun FileX.archivedMetadata(): Metadata? = runCatching {
-    readArchiveEntry(this, ".metadata")?.let { json.decodeFromString<Metadata>(it.decodeToString()) }
+    readArchiveEntry(this, ".metadata")?.let { decodeMetadata(it.decodeToString()) }
 }.getOrNull()
 
 // Reading a title must neither fetch the work nor create a new cache directory.
@@ -73,16 +73,16 @@ internal fun cachedTitle(context: Context, galleryID: Int): String? = runCatchin
     json.decodeFromString<Metadata>(serialized).titleFor(galleryID)
 }.getOrNull()
 
-internal fun cacheInUse(context: Context, galleryID: Int): Boolean =
+internal fun cacheInUse(context: Context, galleryID: Int, verifyContents: Boolean = false): Boolean =
     Downloads.reading == galleryID || DownloadService.isDownloading(galleryID) ||
         DownloadManager.getInstance(context.applicationContext).hasPendingSaveAnywhere(galleryID) ||
-        Cache.hasPendingSave(context, galleryID)
+        Cache.hasPendingSave(context, galleryID, verifyContents)
 
 // A save can start after the confirmation dialog opens. Check again under the
 // same lock the service uses to start work for this gallery.
 internal fun clearIdleCache(context: Context, galleryID: Int): Boolean = runCatching {
     DownloadService.tryWhileIdle(galleryID) {
-        if (cacheInUse(context, galleryID)) return@tryWhileIdle false
+        if (cacheInUse(context, galleryID, verifyContents = true) || Downloads.reading == galleryID) return@tryWhileIdle false
         if (!Cache.delete(context, galleryID)) return@tryWhileIdle false
         if (!DownloadManager.getInstance(context).isSaved(galleryID)) Downloads.forget(galleryID)
         true

@@ -95,7 +95,7 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
         value = withContext(Dispatchers.IO) {
             val cache = Cache.getInstance(context, galleryID)
             val archive = cache.downloadArchive
-            if (archive != null) return@withContext if (archive.isSavedArchive())
+            if (archive != null) return@withContext if (archive.isSavedArchive(galleryID, cache.metadata))
                 GalleryDownload.Saved else GalleryDownload.Missing
 
             val images = cache.metadata.imageList.orEmpty()

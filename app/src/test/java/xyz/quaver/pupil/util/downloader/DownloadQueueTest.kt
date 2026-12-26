@@ -58,6 +58,74 @@ class DownloadQueueTest {
         assertTrue(queue.items.isEmpty())
     }
 
+    @Test fun readingACompletedArchiveNeverCreatesAResumableTransfer() {
+        val queue = load()
+        queue.finish(8, DownloadState.Preparing)
+        queue.finish(9, DownloadState.Downloading(1, 20))
+        queue.finish(10, DownloadState.Complete(20))
+        assertTrue(load().items.isEmpty())
+    }
+
+    @Test fun verifiedArchiveRetiresInterruptedLegacyEntryOnly() {
+        val original = load()
+        original.start(11)
+        original.start(12)
+        original.finish(12, DownloadState.Failed(DownloadFailure.STORAGE, 2, 4))
+        val queue = load()
+        assertTrue(queue.retireVerifiedArchive(11, queue.items.getValue(11)))
+        assertFalse(queue.retireVerifiedArchive(12, queue.items.getValue(12)))
+        assertEquals(setOf(12), load().items.keys)
+    }
+
+    @Test fun lateArchiveCheckCannotRetireNewWorkEvenIfPausedAgain() {
+        val queue = load()
+        queue.start(13)
+        queue.pause(13, DownloadState.Preparing)
+        val previous = queue.items.getValue(13)
+        queue.start(13)
+        assertFalse(queue.retireVerifiedArchive(13, previous))
+        queue.pause(13, DownloadState.Preparing)
+        assertFalse(queue.retireVerifiedArchive(13, previous))
+        assertEquals(setOf(13), load().ids(TransferStatus.PAUSED))
+    }
+
+    @Test fun lastPageAloneCannotCompleteASaveWhoseReservationIsGone() {
+        val id = 717
+        try {
+            Downloads.begin(id, total = 1, verifyDestination = true)
+            Downloads.complete(id, 0)
+            assertEquals(DownloadState.Downloading(1, 1), Downloads.state(id))
+            Downloads.finishFolder(id, verified = false)
+            assertEquals(DownloadState.Failed(DownloadFailure.STORAGE, 1, 1), Downloads.state(id))
+            assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 0))
+
+            Downloads.begin(id, total = 1, verifyDestination = true)
+            Downloads.complete(id, 0)
+            Downloads.finishFolder(id, verified = true)
+            assertEquals(DownloadState.Complete(1), Downloads.state(id))
+        } finally {
+            Downloads.forget(id)
+        }
+    }
+
+    @Test fun crossDestinationReadCanShowExistingPagesWithoutCreatingASave() {
+        val id = 718
+        val queue = load()
+        try {
+            Downloads.begin(id, total = 2, verifyDestination = true)
+            Downloads.complete(id, 0)
+            Downloads.restoreStopped(id, PendingDownload(
+                TransferStatus.FAILED, reason = DownloadFailure.OTHER_DESTINATION
+            ))
+            assertEquals(DownloadState.Failed(DownloadFailure.OTHER_DESTINATION, 0, 0), Downloads.state(id))
+            assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 0))
+            queue.finish(id, Downloads.state(id))
+            assertTrue(load().items.isEmpty())
+        } finally {
+            Downloads.forget(id)
+        }
+    }
+
     @Test fun cacheDeletionAndResumeCannotRaceInflightWrites() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()

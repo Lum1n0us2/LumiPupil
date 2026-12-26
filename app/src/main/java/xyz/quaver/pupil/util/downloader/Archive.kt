@@ -18,6 +18,8 @@
 
 package xyz.quaver.pupil.util.downloader
 
+import android.os.ParcelFileDescriptor
+import java.io.ByteArrayOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.util.zip.Deflater
@@ -27,7 +29,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import xyz.quaver.io.FileX
 import xyz.quaver.io.RawFileX
-import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.inputStream
 import xyz.quaver.io.util.outputStream
 
@@ -80,47 +81,48 @@ fun packArchive(target: FileX, files: List<FileX>, checkActive: () -> Unit = {})
     if (target.length() != counted.size) throw IOException("Incomplete ZIP")
 }
 
-/** Older releases could leave a truncated ZIP under its final name. */
-internal fun FileX.isSavedArchive(): Boolean = runCatching {
-    if (!isFile || length() == 0L) return false
-    if (this is RawFileX) ZipFile(this).use { it.getEntry(".metadata") != null }
-    else true
-}.getOrDefault(false)
-
-/**
- * Writes every entry of [source] into [into], and answers the names it wrote.
- *
- * An archive cut short by a process that died while writing it reads as the
- * entries that did land: the caller is left to fill in the rest.
- */
-fun unpackArchive(source: FileX, into: FileX, checkActive: () -> Unit = {}): Set<String> {
-    val stream = source.inputStream() ?: return emptySet()
-
-    val written = mutableSetOf<String>()
-
-    ZipInputStream(stream.buffered()).use { zip ->
-        while (true) {
-            checkActive()
-            val entry = zip.nextEntry ?: break
-
-            // A gallery is a flat archive, and a path is how an archive from
-            // elsewhere would write outside the folder it is unpacked into.
-            val name = entry.name.substringAfterLast('/')
-
-            if (entry.isDirectory || name.isEmpty()) continue
-
-            val file = into.getChild(name)
-
-            if (!file.exists()) file.createNewFile()
-
-            val target = file.outputStream() ?: continue
-            target.use { zip.copyTo(it) }
-
-            written.add(name)
+// ZipInputStream alone accepts a ZIP cut short before its central directory.
+// SAF providers may expose a seekable file descriptor or only a pipe.
+private inline fun <T> FileX.withZip(checkActive: () -> Unit, block: (ZipFile) -> T): T {
+    checkActive()
+    if (this is RawFileX) return ZipFile(this).use(block)
+    val stream = inputStream() ?: throw IOException("Unreadable ZIP")
+    stream.use { input ->
+        val descriptor = runCatching {
+            if (input.channel.size() > 0) ParcelFileDescriptor.dup(input.fd) else null
+        }.getOrNull()
+        descriptor?.use { fd ->
+            val zip = runCatching { ZipFile("/proc/self/fd/${fd.fd}") }.getOrNull()
+            if (zip != null) return zip.use(block)
         }
+        return input.withTemporaryZip(checkActive, block)
     }
+}
 
-    return written
+/** Fast checks inspect the directory and metadata. Freeing a source copy requires every CRC. */
+internal fun FileX.isSavedArchive(
+    galleryID: Int? = null,
+    expected: Metadata? = null,
+    verifyContents: Boolean = false,
+    checkActive: () -> Unit = {},
+): Boolean = archiveCheck {
+    isFile && withZip(checkActive) { it.verifyGallery(galleryID, expected, verifyContents, checkActive = checkActive) }
+}
+
+internal fun FileX.restoreArchive(
+    into: FileX,
+    galleryID: Int,
+    expected: Metadata?,
+    checkActive: () -> Unit = {},
+): Boolean = archiveCheck {
+    isFile && into is RawFileX && withZip(checkActive) {
+        it.verifyGallery(galleryID, expected, verifyContents = true, into = into, checkActive = checkActive)
+    }
+}
+
+fun unpackArchive(source: FileX, into: FileX, checkActive: () -> Unit = {}): Set<String> {
+    require(into is RawFileX)
+    return source.withZip(checkActive) { it.unpackFlatFiles(into, checkActive) }
 }
 
 /** Reads one entry out of [source], or null when it holds no entry by that name. */
@@ -131,7 +133,18 @@ fun readArchiveEntry(source: FileX, name: String): ByteArray? {
         var entry = zip.nextEntry
 
         while (entry != null) {
-            if (entry.name == name) return@use zip.readBytes()
+            if (entry.name == name) {
+                if (name != ".metadata") return@use zip.readBytes()
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    if (out.size() + count > MAX_METADATA_BYTES) return@use null
+                    out.write(buffer, 0, count)
+                }
+                return@use out.toByteArray()
+            }
 
             entry = zip.nextEntry
         }

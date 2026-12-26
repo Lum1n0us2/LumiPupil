@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,6 +100,7 @@ internal fun DownloadControls() {
     val queue = manager.queue
     val tasks = queue.items
     if (tasks.isEmpty()) return
+    LaunchedEffect(queue) { DownloadService.recoverCompletedArchives(context.applicationContext) }
 
     var expanded by rememberSaveable { mutableStateOf(false) }
     val failed = queue.ids(TransferStatus.FAILED).size

@@ -463,11 +463,14 @@
     <string name="save_full_backup">Save full backup</string>
     <string name="full_backup_privacy">Save the unencrypted JSON file somewhere private. Images, download location, lock, security and proxy settings are excluded.</string>
     <string name="restore_full_backup">Restore full backup</string>
-    <string name="full_restore_summary">Merge lists and history. Use the settings and last reading positions from the backup.</string>
+    <string name="full_restore_summary">Merge lists and history. Use the settings and last reading positions from the backup. If the backup has fewer pages, the current reading position is kept.</string>
     <string name="favorites_restore_preview">Add %1$d favorites and %2$d tags to your existing lists?</string>
     <string name="full_restore_preview">Favorites  %1$d\nFavorite tags  %2$d\nRead later  %3$d\nReading history  %4$d\nReading positions  %5$d</string>
     <string name="backup_restore_action">Restore</string>
     <string name="backup_save_failed">Could not save the backup. Check free space and the save location.</string>
     <string name="backup_invalid_file">Cannot read this file. Choose a valid backup up to 16 MB.</string>
     <string name="full_restore_success">Lists, reading history and settings restored.</string>
+    <string name="download_pending_elsewhere">A download for this work is pending in another folder. Resume or cancel it there first.</string>
+    <string name="recovery_wait">Wait for downloads to finish or pause them, then try recovery again.</string>
+    <string name="storage_scan_failed">Could not update the download list. Check the folder and available space.</string>
 </resources>

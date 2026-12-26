@@ -36,22 +36,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.io.FileX
-import xyz.quaver.io.util.readText
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.histories
-import xyz.quaver.pupil.hitomi.json
 import xyz.quaver.pupil.readProgress
+import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.byteToString
 import xyz.quaver.pupil.util.downloader.CacheUsage
 import xyz.quaver.pupil.util.downloader.DownloadManager
-import xyz.quaver.pupil.util.downloader.Metadata
+import xyz.quaver.pupil.util.downloader.METADATA_BACKUP
+import xyz.quaver.pupil.util.downloader.TransferStatus
+import xyz.quaver.pupil.util.downloader.archivedMetadata
+import xyz.quaver.pupil.util.downloader.belongsTo
 import xyz.quaver.pupil.util.downloader.imageCacheUsage
 import xyz.quaver.pupil.util.downloader.isArchiveName
-import xyz.quaver.pupil.util.downloader.readArchiveEntry
+import xyz.quaver.pupil.util.downloader.readGalleryMetadata
 
 private enum class StorageTask { RECOVER_DOWNLOADS, RESTORE_DOWNLOAD_ORDER }
 
@@ -84,9 +88,19 @@ fun ManageStorageScreen(onBack: () -> Unit) {
     val run = { task: StorageTask, work: suspend () -> Unit ->
         running = task
         scope.launch {
-            work()
-            running = null
-            Toast.makeText(context, android.R.string.ok, Toast.LENGTH_SHORT).show()
+            val message = try {
+                work()
+                android.R.string.ok
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: RecoveryBusy) {
+                R.string.recovery_wait
+            } catch (_: Exception) {
+                R.string.storage_scan_failed
+            } finally {
+                running = null
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -141,35 +155,36 @@ private fun progressWhile(running: Boolean): (@Composable () -> Unit)? =
         { LinearProgressIndicator(modifier = Modifier.size(48.dp, 4.dp)) }
     } else null
 
-private suspend fun recoverDownloads(context: Context) {
-    val downloadManager = DownloadManager.getInstance(context)
+private class RecoveryBusy : IOException()
 
-    val folders = withContext(Dispatchers.IO) {
-        downloadManager.downloadFolder.listFiles().orEmpty().mapNotNull { entry ->
-            val serialized = when {
-                entry.isDirectory ->
-                    FileX(context, entry, ".metadata")
-                        .takeIf { it.exists() }
-                        ?.readText()
+internal suspend fun recoverDownloads(context: Context): Unit = withContext(Dispatchers.IO) {
+    val manager = DownloadManager.getInstance(context.applicationContext)
+    if (DownloadService.hasJobs() || manager.queue.items.values.any { it.status == TransferStatus.ACTIVE })
+        throw RecoveryBusy()
 
-                isArchiveName(entry.name) ->
-                    readArchiveEntry(FileX(context, entry), ".metadata")
-                        ?.decodeToString()
-
-                else -> null
-            } ?: return@mapNotNull null
-
-            val metadata = runCatching {
-                json.decodeFromString<Metadata>(serialized)
-            }.getOrNull() ?: return@mapNotNull null
-
-            val galleryID = metadata.galleryBlock?.id
-                ?: metadata.galleryInfo?.id?.toIntOrNull()
-                ?: return@mapNotNull null
-
-            galleryID to entry.name
-        }.toMap()
+    val root = manager.downloadFolder
+    val original = manager.downloadFolderMap
+    val entries = root.listFiles() ?: throw IOException("Cannot list download folder")
+    val recovered = mutableMapOf<Int, String>()
+    for (entry in entries) {
+        val metadata = when {
+            entry.isDirectory -> FileX(context, entry, ".metadata").readGalleryMetadata()
+                ?: FileX(context, entry, METADATA_BACKUP).readGalleryMetadata()
+            isArchiveName(entry.name) -> FileX(context, entry).archivedMetadata()
+            else -> continue
+        } ?: continue
+        val id = metadata.galleryBlock?.id ?: metadata.galleryInfo?.id?.toIntOrNull() ?: continue
+        if (id <= 0 || !metadata.belongsTo(id)) continue
+        if (id !in recovered || original[id] == entry.name) recovered[id] = entry.name
     }
 
-    downloadManager.replaceDownloadFolders(folders)
+    // A failed or incomplete scan must not erase registered downloads. Missing
+    // files are normal for paused ZIPs, which are published only after packing.
+    val names = entries.mapTo(hashSetOf()) { it.name }
+    if (original.any { (id, name) ->
+            id !in recovered && !manager.isPending(id) && (name in names || recovered.isEmpty())
+        })
+        throw IOException("Incomplete scan of download folder")
+
+    if (!manager.replaceRecoveredFolders(root, original, recovered)) throw RecoveryBusy()
 }

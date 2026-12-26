@@ -31,7 +31,14 @@ internal fun mergeBackupProgress(
     current: Map<Int, ReadProgress>,
     saved: Map<Int, ReadProgress>,
 ): Map<Int, ReadProgress> = current + saved.mapValues { (id, position) ->
-    current[id].advancedTo(position.page, position.pageCount, position.lastPage)
+    val local = current[id]
+    // An older, shorter edition must not make a longer work look finished or
+    // move its resume point. Still keep any additional pages read there.
+    if (local != null && local.pageCount > position.pageCount) {
+        local.copy(page = maxOf(local.page, position.page))
+    } else {
+        local.advancedTo(position.page, position.pageCount, position.lastPage)
+    }
 }
 
 // The app has separate DataStores. Await each commit before announcing success

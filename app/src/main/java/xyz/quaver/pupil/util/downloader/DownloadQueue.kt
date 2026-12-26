@@ -71,6 +71,18 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
         }
     }
 
+    /**
+     * 1.1.4 also queued an already-saved ZIP while it was being opened. Confirm
+     * that the same stopped entry is still current after checking the archive
+     * on disk. A resume or another pause requested in the meantime wins.
+     */
+    @Synchronized
+    fun retireVerifiedArchive(id: Int, checked: PendingDownload): Boolean {
+        if (checked.status != TransferStatus.PAUSED || items[id] !== checked) return false
+        remove(id)
+        return true
+    }
+
     @Synchronized
     fun remove(id: Int) = update(id, null)
 }

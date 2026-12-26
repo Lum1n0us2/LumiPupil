@@ -89,6 +89,7 @@ val favorites = SetStore(
 val favoriteTags = SetStore(
     fileName = "favorite_tags.json",
     elementSerializer = Tag.serializer(),
+    normalize = Tag::namespaced,
     legacyFileName = "favorites_tags.json",
     readLegacy = { decodeFavoriteTags(Json.parseToJsonElement(it).jsonArray) },
 )

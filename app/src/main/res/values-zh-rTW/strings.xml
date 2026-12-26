@@ -434,11 +434,14 @@
     <string name="save_full_backup">儲存完整備份</string>
     <string name="full_backup_privacy">JSON 檔案未經加密，請妥善保管。備份不包含圖片、下載路徑、應用程式鎖、安全和代理伺服器設定。</string>
     <string name="restore_full_backup">還原完整備份</string>
-    <string name="full_restore_summary">合併清單和閱讀紀錄。應用程式設定和上次閱讀位置將採用備份內容。</string>
+    <string name="full_restore_summary">合併清單和閱讀紀錄。應用程式設定和上次閱讀位置將採用備份內容。如果備份的總頁數較少，將保留目前閱讀位置。</string>
     <string name="favorites_restore_preview">將 %1$d 個收藏和 %2$d 個標籤新增至現有清單嗎？</string>
     <string name="full_restore_preview">收藏 %1$d 項\n收藏標籤 %2$d 項\n稍後閱讀 %3$d 項\n閱讀紀錄 %4$d 項\n閱讀位置 %5$d 項</string>
     <string name="backup_restore_action">還原</string>
     <string name="backup_save_failed">無法儲存備份。請檢查儲存位置和可用空間。</string>
     <string name="backup_invalid_file">無法讀取檔案。請選取不超過 16 MB 的有效備份。</string>
     <string name="full_restore_success">已還原清單、閱讀紀錄和設定。</string>
+    <string name="download_pending_elsewhere">此作品在其他資料夾中有未完成的下載。請先在該處繼續或取消下載。</string>
+    <string name="recovery_wait">請等待下載完成或暫停後再復原。</string>
+    <string name="storage_scan_failed">無法更新下載清單。請檢查資料夾權限和儲存空間。</string>
 </resources>

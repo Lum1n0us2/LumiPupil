@@ -21,7 +21,7 @@ package xyz.quaver.pupil.types
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Tag(val area: String?, val tag: String, val isNegative: Boolean = false) {
+data class Tag(val area: String? = null, val tag: String, val isNegative: Boolean = false) {
     companion object {
         fun parse(tag: String) : Tag {
             if (tag.firstOrNull() == '-') {
@@ -41,9 +41,10 @@ data class Tag(val area: String?, val tag: String, val isNegative: Boolean = fal
         }
 
         /** [parse], with the implicit "tag" namespace spelled out. */
-        fun parseNamespaced(tag: String): Tag =
-            parse(tag).let { if (it.area == null) it.copy(area = "tag") else it }
+        fun parseNamespaced(tag: String): Tag = parse(tag).namespaced()
     }
+
+    fun namespaced(): Tag = if (area.isNullOrBlank()) copy(area = "tag") else this
 
     override fun toString(): String {
         return (if (isNegative) "-" else "") + when(area) {
@@ -66,7 +67,8 @@ data class Tag(val area: String?, val tag: String, val isNegative: Boolean = fal
         return false
     }
 
-    override fun hashCode() = toString().hashCode()
+    // Query negation is not part of the identity compared by equals().
+    override fun hashCode() = 31 * area.hashCode() + tag.hashCode()
 }
 
 class Tags(val tags: MutableSet<Tag> = mutableSetOf()) : MutableSet<Tag> by tags {

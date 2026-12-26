@@ -6,6 +6,15 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 
 class DefaultQueryStorageTest {
 
+    @Test
+    fun filterRestorePreservesBothSignsOfTheSameTag() {
+        val tag = SearchQuery.Tag("artist", "blue sky")
+        assertEquals(
+            DefaultQueryTerms(requiredTags = listOf(tag), bannedTags = listOf(tag)),
+            parseDefaultQuery("""["artist:blue sky","-artist:blue sky","artist:blue sky"]"""),
+        )
+    }
+
     private fun roundTrip(stored: DefaultQueryTerms) = parseDefaultQuery(
         encodeDefaultQuery(
             languages = stored.languages,

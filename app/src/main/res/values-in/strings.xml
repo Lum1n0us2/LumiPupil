@@ -430,11 +430,14 @@
     <string name="save_full_backup">Simpan cadangan lengkap</string>
     <string name="full_backup_privacy">Simpan berkas JSON yang tidak terenkripsi ini di tempat aman. Gambar, lokasi unduhan, kunci, keamanan, dan setelan proksi tidak disertakan.</string>
     <string name="restore_full_backup">Pulihkan cadangan lengkap</string>
-    <string name="full_restore_summary">Gabungkan daftar dan riwayat. Gunakan setelan dan posisi baca terakhir dari cadangan.</string>
+    <string name="full_restore_summary">Gabungkan daftar dan riwayat. Gunakan setelan dan posisi baca terakhir dari cadangan. Jika jumlah halaman cadangan lebih sedikit, posisi baca saat ini dipertahankan.</string>
     <string name="favorites_restore_preview">Tambahkan %1$d favorit dan %2$d tag ke daftar yang ada?</string>
     <string name="full_restore_preview">Favorit %1$d\nTag favorit %2$d\nBaca nanti %3$d\nRiwayat baca %4$d\nPosisi baca %5$d</string>
     <string name="backup_restore_action">Pulihkan</string>
     <string name="backup_save_failed">Gagal menyimpan cadangan. Periksa lokasi dan ruang penyimpanan.</string>
     <string name="backup_invalid_file">Berkas tidak dapat dibaca. Pilih cadangan yang valid hingga 16 MB.</string>
     <string name="full_restore_success">Daftar, riwayat baca, dan setelan dipulihkan.</string>
+    <string name="download_pending_elsewhere">Ada unduhan karya ini di folder lain. Lanjutkan atau batalkan di sana terlebih dahulu.</string>
+    <string name="recovery_wait">Tunggu unduhan selesai atau jeda unduhan sebelum memulihkan daftar.</string>
+    <string name="storage_scan_failed">Daftar unduhan gagal diperbarui. Periksa izin folder dan ruang penyimpanan.</string>
 </resources>

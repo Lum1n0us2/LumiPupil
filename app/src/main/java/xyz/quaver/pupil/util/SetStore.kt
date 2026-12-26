@@ -60,6 +60,8 @@ class SetStore<T : Any>(
     // How to read that file when what it holds is not already [T]: 5.x kept the
     // search history as the query lines the reader typed, not as queries.
     private val readLegacy: ((String) -> List<T>)? = null,
+    // Apply the same identity to the stored list and to later lookups and writes.
+    private val normalize: ((T) -> T)? = null,
 ) {
     private val serializer = ListSerializer(elementSerializer)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -78,14 +80,15 @@ class SetStore<T : Any>(
                 Crashlytics.recordException(it)
                 emptyList()
             },
-            migrations = legacyFileName?.let {
-                listOf(
-                    SavedSetMigration(
-                        File(ContextCompat.getDataDir(context), it),
+            migrations = buildList {
+                legacyFileName?.let { name ->
+                    add(SavedSetMigration(
+                        File(ContextCompat.getDataDir(context), name),
                         readLegacy ?: { text -> Json.decodeFromString(serializer, text) },
-                    )
-                )
-            } ?: emptyList(),
+                    ))
+                }
+                normalize?.let { add(NormalizeSetMigration(it)) }
+            },
             scope = scope,
             produceFile = { context.dataStoreFile(fileName) },
         )
@@ -95,22 +98,30 @@ class SetStore<T : Any>(
         scope.launch { store.data.collect { items = it } }
     }
 
-    fun contains(item: T) = items.contains(item)
+    private fun key(item: T) = normalize?.invoke(item) ?: item
 
-    fun add(item: T) = update { it - item + item }
+    fun contains(item: T) = items.contains(key(item))
 
-    fun remove(item: T) = update { it - item }
+    fun add(item: T) {
+        val value = key(item)
+        update { it - value + value }
+    }
+
+    fun remove(item: T) = update { it - key(item) }
 
     fun toggle(item: T) = if (contains(item)) remove(item) else add(item)
 
-    fun addAll(newItems: Collection<T>) = update { it - newItems.toSet() + newItems }
+    fun addAll(newItems: Collection<T>) {
+        val values = normalize?.let { newItems.map(it).distinct() } ?: newItems
+        update { it - values.toSet() + values }
+    }
 
-    fun removeAll(oldItems: Collection<T>) = update { it - oldItems.toSet() }
+    fun removeAll(oldItems: Collection<T>) = update { it - oldItems.map(::key).toSet() }
 
     fun clear() = update { emptyList() }
 
     internal suspend fun restore(value: List<T>) {
-        this.items = store.updateData { value }
+        items = store.updateData { normalize?.let { value.map(it).distinct() } ?: value }
     }
 
     // Applied to the mirror first: the reader's menu reads the set back the
@@ -122,6 +133,18 @@ class SetStore<T : Any>(
 
         scope.launch { store.updateData(transform) }
     }
+}
+
+/** Also handles duplicates introduced by merging an older saved set. */
+internal class NormalizeSetMigration<T>(private val normalize: (T) -> T) : DataMigration<List<T>> {
+    override suspend fun shouldMigrate(currentData: List<T>): Boolean {
+        val seen = HashSet<T>()
+        return currentData.any { it != normalize(it) || !seen.add(it) }
+    }
+
+    override suspend fun migrate(currentData: List<T>) = currentData.map(normalize).distinct()
+
+    override suspend fun cleanUp() = Unit
 }
 
 internal class JsonListSerializer<T>(

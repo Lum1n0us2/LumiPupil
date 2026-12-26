@@ -40,6 +40,9 @@ enum class DownloadFailure {
 
     /** Hitomi could not be reached, or gave up part way through. */
     NETWORK,
+
+    /** The loose pages belong to a paused or failed save in another folder. */
+    OTHER_DESTINATION,
 }
 
 /** What to put in front of the user for a [DownloadFailure]. */
@@ -48,6 +51,7 @@ fun DownloadFailure.message(): Int = when (this) {
     DownloadFailure.OUT_OF_SPACE -> R.string.download_failed_out_of_space
     DownloadFailure.STORAGE -> R.string.download_failed_storage
     DownloadFailure.NETWORK -> R.string.download_failed_network
+    DownloadFailure.OTHER_DESTINATION -> R.string.download_pending_elsewhere
 }
 
 /** How far a gallery's download has got. */
@@ -180,9 +184,14 @@ object Downloads {
         states[galleryID] = DownloadState.NotFound
     }
 
-    /** Tracks [total] images for [galleryID], none of them on disk yet. */
-    internal fun begin(galleryID: Int, total: Int, needsArchive: Boolean = false) {
-        val download = GalleryDownload(total, needsArchive)
+    /** A save is not complete until its destination has been checked again. */
+    internal fun begin(
+        galleryID: Int,
+        total: Int,
+        needsArchive: Boolean = false,
+        verifyDestination: Boolean = false,
+    ) {
+        val download = GalleryDownload(total, needsArchive, verifyDestination)
 
         galleries[galleryID] = download
         synchronized(download) { states[galleryID] = download.state() }
@@ -218,6 +227,13 @@ object Downloads {
         states[galleryID] = DownloadState.Failed(reason, 0, 0)
     }
 
+    internal fun finishFolder(galleryID: Int, verified: Boolean) {
+        val state = states[galleryID] as? DownloadState.Downloading ?: return
+        if (state.completed != state.total) return
+        states[galleryID] = if (verified) DownloadState.Complete(state.total)
+            else DownloadState.Failed(DownloadFailure.STORAGE, state.total, state.total)
+    }
+
     internal fun finishArchive(galleryID: Int, failure: DownloadFailure? = null) {
         val packing = states[galleryID] as? DownloadState.Packing ?: return
         states[galleryID] = if (failure == null) DownloadState.Complete(packing.total)
@@ -242,7 +258,11 @@ object Downloads {
  * [advance] is the byte callback of a single download coroutine writing the index
  * it owns, which nothing reads but a progress bar.
  */
-private class GalleryDownload(private val total: Int, private val needsArchive: Boolean) {
+private class GalleryDownload(
+    private val total: Int,
+    private val needsArchive: Boolean,
+    private val verifyDestination: Boolean,
+) {
 
     private val fractions = FloatArray(total)
     private val done = BooleanArray(total)
@@ -281,6 +301,7 @@ private class GalleryDownload(private val total: Int, private val needsArchive: 
      */
     fun state(): DownloadState = when {
         completed == total && needsArchive -> DownloadState.Packing(total)
+        completed == total && verifyDestination -> DownloadState.Downloading(total, total)
         completed == total -> DownloadState.Complete(total)
         completed + failed < total -> DownloadState.Downloading(completed, total)
         else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total)

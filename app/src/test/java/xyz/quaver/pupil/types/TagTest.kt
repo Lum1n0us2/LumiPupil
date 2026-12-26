@@ -6,6 +6,15 @@ import org.junit.Test
 class TagTest {
 
     @Test
+    fun negatedQueryAndPositiveTagShareOneFavoriteKey() {
+        val negative = Tag.parseNamespaced("-one_two")
+        val positive = Tag.parseNamespaced("tag:one_two")
+        assertEquals(positive, negative)
+        assertEquals(positive.hashCode(), negative.hashCode())
+        assertEquals(1, setOf(negative, positive).size)
+    }
+
+    @Test
     fun `parses a bare tag`() {
         assertEquals(Tag(null, "guro", false), Tag.parse("guro"))
     }

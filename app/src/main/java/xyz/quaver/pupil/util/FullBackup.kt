@@ -82,8 +82,8 @@ internal data class FullBackup(
             progress: Map<Int, ReadProgress>, readLater: List<Int>, settings: Settings,
             nightMode: NightMode, listStyle: ListStyle, defaultQuery: List<String>,
         ) = FullBackup(
-            favorites, favoriteTags, history, progress, readLater, settings.portableSettings(),
-            nightMode, listStyle, defaultQuery, FORMAT, VERSION,
+            favorites, favoriteTags.normalizedFavorites(), history, progress, readLater,
+            settings.portableSettings(), nightMode, listStyle, defaultQuery, FORMAT, VERSION,
         )
     }
 }
@@ -106,8 +106,9 @@ internal fun readBackup(input: InputStream, favoritesOnly: Boolean = false): Bac
     if (!favoritesOnly && json is JsonObject &&
         json.keys.any { it in listOf("format", "version", "history", "progress", "settings") }
     ) {
-        val data = backupFormat.decodeFromJsonElement<FullBackup>(json)
-        data.validate()
+        val decoded = backupFormat.decodeFromJsonElement<FullBackup>(json)
+        decoded.validate()
+        val data = decoded.copy(favoriteTags = decoded.favoriteTags.normalizedFavorites())
         return BackupPreview(FavoritesBackup(data.favorites, data.favoriteTags), data)
     }
     val entries = decodeFavoritesBackup(json)

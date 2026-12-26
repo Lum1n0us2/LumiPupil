@@ -92,6 +92,37 @@ class FullBackupTest {
     }
 
     @Test
+    fun aShorterBackupDoesNotDiscardLocalProgressOrMoveTheResumePoint() {
+        val local = ReadProgress(18, 23, 16)
+        val saved = ReadProgress(10, 10)
+        val merged = mergeBackupProgress(mapOf(2 to local), mapOf(2 to saved))
+        assertEquals(local, merged[2])
+        assertEquals(ReadingPosition(2, 16, 23), lastReadingPosition(listOf(2), merged))
+        assertEquals(merged, mergeBackupProgress(merged, mapOf(2 to saved)))
+    }
+
+    @Test
+    fun mergeUsesFurthestReadAcrossEditionsAndResumePointFromTheLongerOne() {
+        val early = ReadProgress(10, 10, 7)
+        val expanded = ReadProgress(6, 23, 4)
+        val expected = ReadProgress(10, 23, 4)
+        assertEquals(expected, mergeBackupProgress(mapOf(2 to early), mapOf(2 to expanded))[2])
+        assertEquals(expected, mergeBackupProgress(mapOf(2 to expanded), mapOf(2 to early))[2])
+    }
+
+    @Test
+    fun fullAndFavoritesOnlyRestoreAgreeOnOldImplicitTags() {
+        val bytes = backup().copy(
+            favoriteTags = listOf(Tag(null, "a_b"), Tag("tag", "a_b"), Tag("artist", "a_b")),
+        ).encode()
+        val expected = listOf(Tag("tag", "a_b"), Tag("artist", "a_b"))
+        val preview = readBackup(bytes.inputStream())
+        assertEquals(expected, preview.full?.favoriteTags)
+        assertEquals(expected, preview.entries.tags)
+        assertEquals(expected, readBackup(bytes.inputStream(), favoritesOnly = true).entries.tags)
+    }
+
+    @Test
     fun unsupportedAndIncompleteBackupsAreNotTreatedAsFavorites() {
         val valid = backup().encode().decodeToString()
         val bad = listOf(
