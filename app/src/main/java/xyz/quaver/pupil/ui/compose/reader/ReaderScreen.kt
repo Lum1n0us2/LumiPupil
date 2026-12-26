@@ -81,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +103,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -202,6 +204,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     val snap = paged || settings.readerSnap
     val paperEnabled = !vertical && settings.readerPaperTurn
     val fitToScreen = paperEnabled || paged || settings.readerPadding
+    val webtoon = vertical && !fitToScreen && !multipage
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -217,7 +220,11 @@ fun ReaderScreen(model: ReaderViewModel) {
         galleryInfo?.files?.let { buildSpreads(it, multipage, settings.multipageCover) }.orEmpty()
     }
 
-    val listState = rememberLazyListState(prefetchStrategy = remember { NeighbourPrefetchStrategy() })
+    // ReaderActivity handles screen-size changes without recreation. Start with a
+    // fresh measurement so a rotation never interprets old pixels at the new width.
+    val listState = key(if (webtoon) LocalWindowInfo.current.containerSize.width else 0) {
+        rememberLazyListState(prefetchStrategy = remember { NeighbourPrefetchStrategy() })
+    }
     val paper = if (paperEnabled && spreads.isNotEmpty()) rememberPaperPager(spreads, model::onPagesShown) else null
     val reversed = !vertical && reverse
 
@@ -327,22 +334,26 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     val currentOnTap by rememberUpdatedState(onTap)
 
-    LaunchedEffect(spreads, vertical, paper) {
+    LaunchedEffect(spreads, vertical, paper, webtoon, listState) {
         if (spreads.isEmpty()) return@LaunchedEffect
 
-        val spread = spreadOf(model.pageToShow())
+        val page = model.pageToShow(webtoon)
+        val spread = spreadOf(page)
         if (paper != null) {
             paper.jump(spread.coerceAtLeast(0))
             return@LaunchedEffect
         }
-        if (spread >= 0) listState.scrollToItem(spread)
+        if (spread >= 0) {
+            val offset = if (webtoon) model.verticalOffsetFor(page) else null
+            listState.restoreReaderPosition(spread, offset)
+        }
 
-        snapshotFlow { listState.shownSpreads() }
+        snapshotFlow { listState.shownSpreads(webtoon) }
             .filterNotNull()
             .distinctUntilChanged()
-            .collect { (first, last) ->
+            .collect { (first, last, offset) ->
                 if (last < spreads.size)
-                    model.onPagesShown(spreads[first].first() + 1, spreads[last].last() + 1)
+                    model.onPagesShown(spreads[first].first() + 1, spreads[last].last() + 1, offset)
             }
     }
 
@@ -934,8 +945,27 @@ private fun spreadSize(viewport: IntSize, ratio: Float, padding: Boolean, vertic
     )
 }
 
+internal fun verticalFraction(offset: Int, height: Int): Double? =
+    if (height > 0) (offset.toDouble() / height).coerceIn(0.0, 1.0) else null
+
+internal fun verticalPixels(fraction: Double?, height: Int): Int =
+    if (fraction != null && fraction in 0.0..1.0 && height > 0) (fraction * height).roundToInt()
+    else 0
+
+internal suspend fun LazyListState.restoreReaderPosition(index: Int, fraction: Double?) {
+    // First measure this image at the new viewport width. The previous page can
+    // have a completely different height, even for adjacent images in one work.
+    scrollToItem(index)
+    if (fraction == null || fraction <= 0.0) return
+    val page = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val offset = verticalPixels(fraction, page.size)
+    if (offset > 0) scrollToItem(index, offset)
+}
+
+internal data class ShownSpreads(val first: Int, val last: Int, val verticalOffset: Double?)
+
 /** The first spread on screen and the last one fully shown. */
-private fun LazyListState.shownSpreads(): Pair<Int, Int>? {
+internal fun LazyListState.shownSpreads(webtoon: Boolean): ShownSpreads? {
     val info: LazyListLayoutInfo = layoutInfo
     if (info.visibleItemsInfo.isEmpty()) return null
 
@@ -944,5 +974,9 @@ private fun LazyListState.shownSpreads(): Pair<Int, Int>? {
         .lastOrNull { it.offset + it.size <= info.viewportEndOffset }
         ?.index ?: first
 
-    return first to maxOf(first, lastFullyShown)
+    val offset = if (webtoon) {
+        val height = info.visibleItemsInfo.firstOrNull { it.index == first }?.size ?: return null
+        verticalFraction(firstVisibleItemScrollOffset, height)
+    } else null
+    return ShownSpreads(first, maxOf(first, lastFullyShown), offset)
 }

@@ -65,7 +65,10 @@ internal data class FullBackup(
         require(format == FORMAT && version == VERSION)
         require(listOf(favorites, history, readLater).all { ids -> ids.all { it > 0 } })
         require(favoriteTags.all { it.tag.isNotBlank() })
-        require(progress.all { (id, p) -> id > 0 && p.page in 1..p.pageCount && p.lastPage in 1..p.page })
+        require(progress.all { (id, p) ->
+            id > 0 && p.page in 1..p.pageCount && p.lastPage in 1..p.page &&
+                (p.verticalOffset == null || p.verticalOffset in 0.0..1.0)
+        })
         Settings().withBackupSettings(settings)
     }
 

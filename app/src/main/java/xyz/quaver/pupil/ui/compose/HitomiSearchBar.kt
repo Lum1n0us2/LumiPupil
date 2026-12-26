@@ -738,6 +738,7 @@ fun HitomiSearchBar(
     onStateChange: (HitomiSearchBarState) -> Unit,
     onOpenGallery: (Int) -> Unit,
     actions: @Composable RowScope.() -> Unit,
+    selectionBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val isFocused = state != HitomiSearchBarState.NORMAL
@@ -797,7 +798,11 @@ fun HitomiSearchBar(
         val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
         val width = if (isFocused) min(maxWidth, 1000.dp) else maxWidth
-        val height = if (isFocused) maxHeight - statusBarHeight else galleryHeaderHeight()
+        val height = when {
+            selectionBar != null -> SelectionBarHeight
+            isFocused -> maxHeight - statusBarHeight
+            else -> galleryHeaderHeight()
+        }
 
         content()
 
@@ -818,7 +823,7 @@ fun HitomiSearchBar(
             color = MaterialTheme.colorScheme.surface,
             border = if (isFocused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         ) {
-            when (state) {
+            if (selectionBar != null) selectionBar() else when (state) {
                 HitomiSearchBarState.NORMAL -> GalleryHeader(
                     title = title,
                     query = query,

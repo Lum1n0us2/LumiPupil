@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_backup">Pencadangan otomatis</string>
+    <string name="auto_backup_enable">Jadwalkan pencadangan lengkap</string>
+    <string name="auto_backup_summary">Cadangan tidak dienkripsi. Pilih folder pribadi. Hanya cadangan otomatis lama yang dibuat oleh aplikasi di perangkat ini yang akan dihapus.</string>
+    <string name="auto_backup_folder">Folder cadangan</string>
+    <string name="auto_backup_folder_error">Folder ini tidak dapat digunakan. Pilih folder dengan akses baca dan tulis.</string>
+    <string name="auto_backup_interval">Frekuensi</string>
+    <string name="auto_backup_daily">Setiap hari</string>
+    <plurals name="auto_backup_days">
+        <item quantity="other">Setiap %1$d hari</item>
+    </plurals>
+    <string name="auto_backup_retention">Jumlah cadangan yang disimpan</string>
+    <plurals name="auto_backup_keep">
+        <item quantity="other">%1$d cadangan terbaru</item>
+    </plurals>
+    <string name="auto_backup_now">Cadangkan sekarang</string>
+    <string name="auto_backup_last">Cadangan terakhir · %1$s</string>
+    <string name="auto_backup_waiting">Menunggu pencadangan pertama</string>
+    <string name="auto_backup_cleanup_error">Cadangan disimpan. Beberapa cadangan lama tidak dapat dihapus.</string>
+</resources>

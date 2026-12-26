@@ -50,15 +50,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
 import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.hitomiClient
+import xyz.quaver.pupil.hitomi.imageUrlFromImage
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.ReaderActivity
 import xyz.quaver.pupil.util.*
@@ -67,17 +70,23 @@ import xyz.quaver.pupil.util.downloader.DownloadFailure
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadQueue
 import xyz.quaver.pupil.util.downloader.DownloadState
+import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.GalleryAccess
+import xyz.quaver.pupil.util.downloader.ImageProgress
+import xyz.quaver.pupil.util.downloader.InvalidDownload
 import xyz.quaver.pupil.util.downloader.PendingDownload
+import xyz.quaver.pupil.util.downloader.RepairNetworkFailure
+import xyz.quaver.pupil.util.downloader.SpaceShortage
+import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.archivedMetadata
+import xyz.quaver.pupil.util.downloader.checkBeforeDownload
 import xyz.quaver.pupil.util.downloader.decodeMetadata
 import xyz.quaver.pupil.util.downloader.imageName
 import xyz.quaver.pupil.util.downloader.isArchiveName
+import xyz.quaver.pupil.util.downloader.isReadablePage
 import xyz.quaver.pupil.util.downloader.isSavedArchive
-import xyz.quaver.pupil.util.downloader.Downloads
-import xyz.quaver.pupil.util.downloader.ImageProgress
-import xyz.quaver.pupil.util.downloader.GalleryAccess
-import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.message
+import xyz.quaver.pupil.util.downloader.verifyDownload
 
 class DownloadService : Service() {
 
@@ -139,7 +148,10 @@ class DownloadService : Service() {
         when (val state = Downloads.state(galleryID)) {
             is DownloadState.Complete -> {
                 notification
-                    .setContentText(getString(R.string.reader_notification_complete))
+                    .setContentText(manager.queue.lastChecks[galleryID]?.takeIf {
+                        manager.queue.items[galleryID]?.verifying == true
+                    }?.let { getString(R.string.download_verified, 1, it) }
+                        ?: getString(R.string.reader_notification_complete))
                     .setProgress(0, 0, false)
                     .setOngoing(false)
                     .mActions.clear()
@@ -223,7 +235,10 @@ class DownloadService : Service() {
             throw ImageFailure(DownloadFailure.NETWORK, e)
         }
 
-        currentCoroutineContext().ensureActive()
+        val worker = currentCoroutineContext()
+        worker.ensureActive()
+        if (!image.isReadablePage { worker.ensureActive() })
+            throw ImageFailure(DownloadFailure.NETWORK, IOException("Invalid page image"))
         val padding = ceil(log10(total.toFloat())).toInt()
         val ext = url.substringBefore('?').substringAfterLast('.')
 
@@ -247,6 +262,8 @@ class DownloadService : Service() {
     private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val manager by lazy { DownloadManager.getInstance(applicationContext) }
+    // Bulk commands should not allocate an image worker pool for every selected book.
+    private val saveSlots = Semaphore(2)
     private val priorityGallery = MutableStateFlow(0)
     private var lastStartId = 0
 
@@ -271,6 +288,17 @@ class DownloadService : Service() {
     }
 
     @Synchronized
+    private fun cancelVerification(id: Int) {
+        val queue = manager.queue
+        if (queue.items[id]?.verifying != true) return
+        // Cancel the inspection only. The saved work is still owned by the library.
+        queue.remove(id)
+        downloadJobs[id]?.cancel()
+        clearNotification(id)
+        Downloads.forget(id)
+    }
+
+    @Synchronized
     private fun cancel(id: Int) {
         // A reader may have closed while an explicit save was still waiting
         // for a folder. Its stale cache-cancel command must not cancel that save.
@@ -284,6 +312,7 @@ class DownloadService : Service() {
     private fun runGallery(
         id: Int,
         save: Boolean = false,
+        verifying: Boolean = false,
         onFolderChanged: () -> Unit = {},
         action: suspend () -> Unit,
     ) {
@@ -297,7 +326,7 @@ class DownloadService : Service() {
         // Recovery rechecks hasJobs() under this same lock before publishing
         // the index. Publish the reservation before dispatching any work.
         synchronized(manager) { downloadJobs[id] = job }
-        if (save) queue.start(id)
+        if (save) queue.start(id, verifying)
         job.invokeOnCompletion {
             synchronized(this) {
                 if (downloadJobs[id] === job) {
@@ -340,10 +369,12 @@ class DownloadService : Service() {
         }
     }
 
-    /** Reading stopped work is strictly local. Do not unpack, promote or delete its pages. */
+    /** Opening stopped work is strictly local. A paused check can still have a valid saved ZIP. */
     private suspend fun showAvailablePages(id: Int, task: PendingDownload) {
         try {
             val cache = Cache.getInstance(this, id)
+            if (task.verifying && cache.downloadArchive != null && !manager.hasPendingSaveElsewhere(id))
+                cache.restoreFromArchive()
             val files = cache.metadata.imageList.orEmpty()
             Downloads.begin(id, files.size, verifyDestination = true)
             for (index in files.indices) {
@@ -358,10 +389,21 @@ class DownloadService : Service() {
     }
 
     @Synchronized
-    private fun download(galleryID: Int, priority: Boolean = false, save: Boolean = false) {
+    private fun download(
+        galleryID: Int,
+        priority: Boolean = false,
+        save: Boolean = false,
+        verify: Boolean = false,
+    ) {
         val queue = manager.queue
         val pending = queue.items[galleryID]
         val previous = downloadJobs[galleryID]
+        val checking = verify || (save && pending?.verifying == true)
+        if (verify && (!manager.isSaved(galleryID) || pending?.status == TransferStatus.PAUSED ||
+                previous?.isActive == true)) {
+            Toast.makeText(this, R.string.download_verify_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (manager.hasPendingSaveElsewhere(galleryID)) {
             if (save) Toast.makeText(this, R.string.download_pending_elsewhere, Toast.LENGTH_LONG).show()
             if (previous?.isActive != true) runGallery(galleryID) {
@@ -379,7 +421,7 @@ class DownloadService : Service() {
         }
 
         Downloads.preparing(galleryID)
-        runGallery(galleryID, save) {
+        runGallery(galleryID, save, checking) {
             try {
                 if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
                     // A 1.1.4 process could be killed while *reading* a complete
@@ -391,13 +433,67 @@ class DownloadService : Service() {
                     }
                 }
                 currentCoroutineContext().ensureActive()
-                downloadGallery(galleryID, priority, save)
+                if (save && !priority) {
+                    saveSlots.withPermit {
+                        if (manager.queue !== queue) return@withPermit
+                        if (checking) verifyGallery(galleryID, queue)
+                        else downloadGallery(galleryID, false, true)
+                    }
+                } else if (checking) verifyGallery(galleryID, queue)
+                else downloadGallery(galleryID, priority, save)
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 Downloads.failed(galleryID, storageFailure(failure))
                 notify(galleryID, requestedSave = save)
             }
         }
+    }
+
+    private suspend fun verifyGallery(id: Int, queue: DownloadQueue) {
+        initNotification(id, saving = true)
+        val cache = Cache.getInstance(this, id)
+        notification[id]?.setContentTitle(getString(R.string.download_verifying))
+        val missing = manager.getDownloadArchive(id) ?: manager.getDownloadFolder(id)
+        if (missing == null) throw InvalidDownload()
+        if (!missing.exists()) {
+            // The entire registered file or directory was removed externally.
+            val name = manager.downloadFolderMap[id] ?: throw InvalidDownload()
+            if (manager.downloadFolder.list()?.contains(name) != false) throw InvalidDownload()
+            downloadGallery(id, priority = false, save = true)
+            (Downloads.state(id) as? DownloadState.Complete)?.let { queue.checked(id, it.total) }
+            return
+        }
+        var total = 0
+        val repaired = cache.verifyDownload(
+            onStart = { count ->
+                total = count
+                Downloads.begin(id, count, verifyDestination = true)
+            },
+            onPage = { page ->
+                Downloads.complete(id, page)
+                if (page % 10 == 0 || page + 1 == total) notify(id)
+            },
+            onPacking = {
+                notification[id]?.setContentText(getString(R.string.download_packing))?.setProgress(0, 0, true)
+                notification[id]?.let { postProgress(id, it) }
+            },
+            fetch = { index, file ->
+                fetchImage(id, index, hitomiClient.imageUrlFromImage(id, file, false))
+            },
+        )
+        currentCoroutineContext().ensureActive()
+        if (queue !== manager.queue || !manager.isSaved(id)) throw InvalidDownload()
+        if (Downloads.reading == id && cache.downloadArchive != null && !cache.restoreFromArchive())
+            throw InvalidDownload()
+        Downloads.finishFolder(id, true)
+        queue.checked(id, repaired)
+        notification[id]?.setContentTitle(getString(R.string.download_verify))
+        notify(id, requestedSave = true)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun postProgress(id: Int, builder: NotificationCompat.Builder) {
+        if (checkNotificationEnabled(this)) notificationManager.notify(id, builder.build())
     }
 
     private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
@@ -474,6 +570,7 @@ class DownloadService : Service() {
         present.forEach { index -> Downloads.complete(galleryID, index) }
         val state = Downloads.state(galleryID)
         if (state is DownloadState.Downloading && state.completed < total) {
+            if (folder != null) cache.checkBeforeDownload(galleryInfo.files, present, needsArchive)
             notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
             notify(galleryID)
             // Park other workers between images without replaying their commands.
@@ -501,6 +598,17 @@ class DownloadService : Service() {
     }
 
     private fun storageFailure(failure: Exception): DownloadFailure {
+        if (failure is SpaceShortage) {
+            val text = getString(
+                if (failure.packing) R.string.download_space_zip else R.string.download_space_pages,
+                byteToString(failure.required), byteToString(failure.available),
+            )
+            val app = applicationContext
+            ContextCompat.getMainExecutor(app).execute { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }
+            return DownloadFailure.OUT_OF_SPACE
+        }
+        if (failure is InvalidDownload || failure is java.util.zip.ZipException) return DownloadFailure.INTEGRITY
+        if (failure is RepairNetworkFailure) return DownloadFailure.NETWORK
         Crashlytics.recordException(failure)
         return if (failure.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE
     }
@@ -589,9 +697,11 @@ class DownloadService : Service() {
         const val KEY_PRIORITY = "PRIORITY" // Boolean
         const val KEY_SAVE = "SAVE"         // Boolean
         private const val KEY_REMOVE_HISTORY = "REMOVE_HISTORY"
-        private const val KEY_REMOVE_FOLDER = "REMOVE_FOLDER"
+        private const val KEY_DESTINATION = "DESTINATION"
 
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
+        private const val COMMAND_VERIFY = "VERIFY"
+        private const val COMMAND_CANCEL_VERIFY = "CANCEL_VERIFY"
         const val COMMAND_CANCEL = "CANCEL"
         private const val COMMAND_PAUSE = "PAUSE"
         private const val COMMAND_RETRY_FAILED = "RETRY_FAILED"
@@ -626,7 +736,7 @@ class DownloadService : Service() {
             worker: Job,
             opening: Boolean = false,
         ) {
-            if (task.status != TransferStatus.PAUSED || manager.queue !== queue || queue.items[id] !== task) return
+            if (task.verifying || task.status != TransferStatus.PAUSED || manager.queue !== queue || queue.items[id] !== task) return
             val archive = manager.getDownloadArchive(id) ?: return
             // A valid older edition of the same work can have fewer pages.
             // It must not retire newer staged work or expose it to eviction.
@@ -684,6 +794,18 @@ class DownloadService : Service() {
             }
         }
 
+        fun verify(context: Context, galleryID: Int) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_VERIFY)
+            putExtra(KEY_ID, galleryID)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+        }
+
+        fun cancelVerification(context: Context, galleryID: Int) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_CANCEL_VERIFY)
+            putExtra(KEY_ID, galleryID)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+        }
+
         fun pause(context: Context, galleryID: Int) = command(context) {
             putExtra(KEY_COMMAND, COMMAND_PAUSE)
             putExtra(KEY_ID, galleryID)
@@ -704,7 +826,7 @@ class DownloadService : Service() {
                     putExtra(KEY_COMMAND, COMMAND_UNSAVE)
                     putExtra(KEY_ID, galleryID)
                     putExtra(KEY_REMOVE_HISTORY, removeHistory)
-                    putExtra(KEY_REMOVE_FOLDER, settings.value.downloadFolder)
+                    putExtra(KEY_DESTINATION, settings.value.downloadFolder)
                 }
             } catch (_: RuntimeException) {
                 Toast.makeText(context, R.string.download_remove_failed, Toast.LENGTH_LONG).show()
@@ -753,11 +875,15 @@ class DownloadService : Service() {
         val foreground = promoteToForeground()
         when {
             command == COMMAND_PAUSE && galleryID > 0 -> pause(galleryID)
+            command == COMMAND_CANCEL_VERIFY && galleryID > 0 -> {
+                if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder)
+                    cancelVerification(galleryID)
+            }
             command == COMMAND_CANCEL -> {
                 if (galleryID > 0) cancel(galleryID) else downloadJobs.keys.toList().forEach { cancel(it) }
             }
             galleryID > 0 && (command == COMMAND_UNSAVE || command == COMMAND_DELETE) -> {
-                val folder = intent.getStringExtra(KEY_REMOVE_FOLDER)
+                val folder = intent.getStringExtra(KEY_DESTINATION)
                 if (!foreground || (folder != null && folder != settings.value.downloadFolder)) {
                     removalFailed()
                 } else {
@@ -773,6 +899,9 @@ class DownloadService : Service() {
                     intent.getBooleanExtra(KEY_PRIORITY, false),
                     intent.getBooleanExtra(KEY_SAVE, false),
                 )
+                COMMAND_VERIFY -> if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder) {
+                    download(galleryID, save = true, verify = true)
+                }
                 COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, save = true)
             }
         }

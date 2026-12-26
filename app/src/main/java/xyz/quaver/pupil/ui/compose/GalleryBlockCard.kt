@@ -39,9 +39,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HistoryToggleOff
@@ -106,6 +108,7 @@ import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.removeFromHistory
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.types.Tag
@@ -135,6 +138,7 @@ fun GalleryBlockCard(
     onClick: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
+    onSelect: (() -> Unit)? = null,
 ) {
     val languageNames = rememberLanguageNames()
 
@@ -207,6 +211,7 @@ fun GalleryBlockCard(
                                 onDismissRequest = { menuExpanded = false },
                                 onShowDetail = onShowDetail,
                                 onTagClick = onTagClick,
+                                onSelect = onSelect,
                             )
                         }
                     }
@@ -618,10 +623,14 @@ internal fun GalleryBlockMenu(
     onDismissRequest: () -> Unit,
     onShowDetail: () -> Unit,
     onTagClick: (SearchQuery.Tag) -> Unit,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-
+    val manager = DownloadManager.getInstance(context.applicationContext)
     val save = rememberSaveAction(galleryBlock.id)
+    val verify = rememberDownloadPermission {
+        if (manager.canVerify(galleryBlock.id)) DownloadService.verify(context, galleryBlock.id)
+    }
 
     val isReadLater = readLater.contains(galleryBlock.id)
 
@@ -634,6 +643,15 @@ internal fun GalleryBlockMenu(
             onClick = {
                 onDismissRequest()
                 onShowDetail()
+            },
+        )
+
+        if (onSelect != null) MenuItem(
+            text = stringResource(R.string.selection_start),
+            icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                onSelect()
             },
         )
 
@@ -676,12 +694,14 @@ internal fun GalleryBlockMenu(
                         if (download.paused) save() else DownloadService.pause(context, galleryBlock.id)
                     },
                 )
+                val verifying = manager.queue.items[galleryBlock.id]?.verifying == true
                 MenuItem(
-                    text = stringResource(R.string.gallery_cancel_download),
+                    text = stringResource(if (verifying) R.string.download_cancel_verify else R.string.gallery_cancel_download),
                     icon = { Icon(painterResource(R.drawable.cancel), contentDescription = null) },
                     onClick = {
                         onDismissRequest()
-                        confirmRemove = true
+                        if (verifying) DownloadService.cancelVerification(context, galleryBlock.id)
+                        else confirmRemove = true
                     },
                 )
             }
@@ -718,6 +738,15 @@ internal fun GalleryBlockMenu(
                 )
             }
         }
+
+        if (manager.canVerify(galleryBlock.id)) MenuItem(
+            text = stringResource(R.string.download_verify),
+            icon = { Icon(Icons.AutoMirrored.Filled.FactCheck, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                verify()
+            },
+        )
 
         if (histories.contains(galleryBlock.id))
             MenuItem(

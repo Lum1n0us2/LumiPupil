@@ -83,6 +83,14 @@ class MainComposeActivity : BaseActivity() {
                                     .putExtra("page", page)
                             )
                         },
+                        onContinueReading = { galleryID, page ->
+                            startActivity(
+                                Intent(this, ReaderActivity::class.java)
+                                    .putExtra("galleryID", galleryID)
+                                    .putExtra("page", page)
+                                    .putExtra(ReaderActivity.CONTINUE_READING, true)
+                            )
+                        },
                         onSettingsClick = {
                             startActivity(Intent(this, SettingsActivity::class.java))
                         },

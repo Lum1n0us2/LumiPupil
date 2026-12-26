@@ -1,0 +1,10 @@
+<resources>
+    <string name="download_verify">Periksa dan perbaiki</string>
+    <string name="download_cancel_verify">Batalkan pemeriksaan</string>
+    <string name="download_verifying">Memeriksa halaman…</string>
+    <string name="download_verified">%1$d karya diperiksa · %2$d halaman diperbaiki</string>
+    <string name="download_verify_failed">Gagal memeriksa berkas. Periksa folder dan informasi karya.</string>
+    <string name="download_verify_busy">Pilih unduhan yang sudah selesai.</string>
+    <string name="download_space_pages">Unduhan memerlukan sekitar %1$s. Tersedia %2$s. Kosongkan ruang lalu coba lagi.</string>
+    <string name="download_space_zip">ZIP memerlukan sekitar %1$s. Tersedia %2$s. Kosongkan ruang lalu coba lagi.</string>
+</resources>

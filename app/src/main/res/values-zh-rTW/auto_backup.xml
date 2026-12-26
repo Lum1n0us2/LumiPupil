@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_backup">自動備份</string>
+    <string name="auto_backup_enable">定期完整備份</string>
+    <string name="auto_backup_summary">備份檔案未加密，請選擇安全的資料夾。只會清理本機應用程式建立的舊自動備份。</string>
+    <string name="auto_backup_folder">備份資料夾</string>
+    <string name="auto_backup_folder_error">無法使用此資料夾。請選擇可讀寫的資料夾。</string>
+    <string name="auto_backup_interval">備份頻率</string>
+    <string name="auto_backup_daily">每天</string>
+    <plurals name="auto_backup_days">
+        <item quantity="other">每 %1$d 天</item>
+    </plurals>
+    <string name="auto_backup_retention">保留備份數</string>
+    <plurals name="auto_backup_keep">
+        <item quantity="other">最近 %1$d 份</item>
+    </plurals>
+    <string name="auto_backup_now">立即備份</string>
+    <string name="auto_backup_last">上次備份 · %1$s</string>
+    <string name="auto_backup_waiting">等待首次備份</string>
+    <string name="auto_backup_cleanup_error">已儲存備份，但無法刪除部分舊檔案。</string>
+</resources>

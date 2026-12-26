@@ -1,0 +1,10 @@
+<resources>
+    <string name="download_verify">檢查並修復</string>
+    <string name="download_cancel_verify">取消檢查</string>
+    <string name="download_verifying">正在檢查頁面…</string>
+    <string name="download_verified">已檢查 %1$d 部作品 · 已修復 %2$d 頁</string>
+    <string name="download_verify_failed">無法檢查檔案。請檢查資料夾與作品資訊。</string>
+    <string name="download_verify_busy">請選擇已下載完成的作品。</string>
+    <string name="download_space_pages">下載約需 %1$s，僅剩 %2$s。請釋放空間後重試。</string>
+    <string name="download_space_zip">儲存 ZIP 約需 %1$s，僅剩 %2$s。請釋放空間後重試。</string>
+</resources>

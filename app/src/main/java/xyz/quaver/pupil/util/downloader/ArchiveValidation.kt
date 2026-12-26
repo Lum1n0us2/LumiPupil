@@ -64,7 +64,7 @@ private fun Metadata.matches(id: Int, pages: List<String>): Boolean {
 
 private fun manifestMatches(
     bytes: ByteArray,
-    names: Set<String>,
+    files: Map<String, ZipEntry>,
     galleryID: Int?,
     expected: Metadata?,
 ): Boolean {
@@ -73,15 +73,20 @@ private fun manifestMatches(
     val id = stored.galleryBlock?.id ?: stored.galleryInfo?.id?.toIntOrNull() ?: return false
     if (id <= 0 || (galleryID != null && id != galleryID)) return false
     val pages = stored.imageList?.map { it ?: return false } ?: return false
+    val names = files.keys
     if (pages.isEmpty() || pages.size + 1 != names.size || pages.toSet().size != pages.size) return false
     if (pages.any { it == MANIFEST || it !in names }) return false
+    if (pages.indices.any { i ->
+            val checksum = stored.pageChecksums[i] ?: expected?.pageChecksums?.get(i)
+            checksum != null && checksum != files[pages[i]]?.crc
+        }) return false
     if (!stored.matches(id, pages) || expected?.matches(id, pages) == false) return false
     val cached = expected?.galleryInfo?.files
     val archived = stored.galleryInfo?.files
     return cached == null || archived == null || cached.indices.all { cached[it].hash == archived[it].hash }
 }
 
-private fun InputStream.copyChecked(
+internal fun InputStream.copyChecked(
     entry: ZipEntry,
     output: OutputStream?,
     buffer: ByteArray,
@@ -115,7 +120,7 @@ internal fun ZipFile.verifyGallery(
     val bytes = ByteArrayOutputStream()
     getInputStream(manifest).use { it.copyChecked(manifest, bytes, buffer, checkActive) }
     val metadata = bytes.toByteArray()
-    if (!manifestMatches(metadata, files.keys, galleryID, expected)) return false
+    if (!manifestMatches(metadata, files, galleryID, expected)) return false
     if (into != null) {
         extractChecked(into, files, buffer, checkActive, metadata)
     } else if (verifyContents) {

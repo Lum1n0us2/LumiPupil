@@ -390,6 +390,7 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         DownloadManager.getInstance(this)
 
         WatchlistWorker.sync(this)
+        xyz.quaver.pupil.services.AutoBackupWorker.sync(this)
 
         /*
         if (BuildConfig.DEBUG)

@@ -118,21 +118,20 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
 @Composable
 fun rememberSaveAction(galleryID: Int, priority: Boolean = false): () -> Unit {
     val context = LocalContext.current
-    val activity = context.findActivity()
+    return rememberDownloadPermission { DownloadService.download(context, galleryID, priority, save = true) }
+}
 
+/** The same permission prompt covers a single command or the entire selection. */
+@Composable
+internal fun rememberDownloadPermission(onGranted: () -> Unit): () -> Unit {
+    val activity = LocalContext.current.findActivity()
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) DownloadService.download(context, galleryID, priority, save = true)
-    }
+    ) { granted -> if (granted) onGranted() }
 
     return {
-        if (activity == null)
-            DownloadService.download(context, galleryID, priority, save = true)
-        else
-            requestNotificationPermission(activity, launcher) {
-                DownloadService.download(context, galleryID, priority, save = true)
-            }
+        if (activity == null) onGranted()
+        else requestNotificationPermission(activity, launcher, ifGranted = onGranted)
     }
 }
 

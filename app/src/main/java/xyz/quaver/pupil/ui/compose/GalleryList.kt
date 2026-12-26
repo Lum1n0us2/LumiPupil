@@ -127,11 +127,28 @@ fun GalleryList(
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    var selection by rememberSaveable(viewModel.currentPage, viewModel.query) {
+        mutableStateOf<IntArray?>(null)
+    }
+    val selecting = selection != null
+    val page = if (selecting) viewModel.galleries.mapTo(linkedSetOf()) { it.id } else emptySet()
+    val selected = selection?.filterTo(linkedSetOf()) { it in page }.orEmpty()
+
+    // A refreshed local list may lose works while a menu is open. Never act
+    // on a selection that is no longer on this page.
+    LaunchedEffect(selecting, page, viewModel.loading, viewModel.exception) {
+        if (selecting && !viewModel.loading) {
+            if (page.isEmpty() || viewModel.exception != null) selection = null
+            else if (selection?.size != selected.size) selection = selected.toIntArray()
+        }
+    }
+
     val density = LocalDensity.current
     val searchBarSpace = galleryHeaderHeight()
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var leadingHeight by remember { mutableIntStateOf(0) }
-    val contentInset = statusBarHeight + searchBarSpace + with(density) { leadingHeight.toDp() }
+    val contentInset = if (selecting) 0.dp else
+        statusBarHeight + searchBarSpace + with(density) { leadingHeight.toDp() }
     val searchBarTravelPx = with(density) { contentInset.roundToPx() }
 
     // Slides the search bar away as the list scrolls down, mirroring the
@@ -225,7 +242,7 @@ fun GalleryList(
         maxPage = viewModel.maxPage,
         query = viewModel.query,
         onQueryChange = viewModel::onQueryChange,
-        topOffset = viewModel.searchBarOffset,
+        topOffset = if (selecting) 0 else viewModel.searchBarOffset,
         onTopOffsetChange = { viewModel.searchBarOffset = it },
         state = searchBarState,
         onStateChange = { searchBarState = it },
@@ -242,13 +259,24 @@ fun GalleryList(
                 onPageChange = viewModel::goToPage,
                 randomAvailable = !viewModel.loading && viewModel.totalItems > 0,
                 onOpenRandom = { viewModel.randomGalleryID()?.let(onShowDetail) },
+                onStartSelection = if (listShown) ({ selection = intArrayOf() }) else null,
                 menuActions = menuActions,
             )
         },
+        selectionBar = if (!selecting) null else ({
+            GallerySelectionBar(
+                page = page,
+                selected = selected,
+                loading = viewModel.loading,
+                onChange = { selection = it?.toIntArray() },
+            )
+        }),
     ) {
         // Turning while a page is still loading would race the fetch.
-        val canTurnPrev = viewModel.prevPageAvailable && !viewModel.loading
-        val canTurnNext = viewModel.nextPageAvailable && !viewModel.loading
+        val canTurnPrev = !selecting && viewModel.prevPageAvailable && !viewModel.loading
+        val canTurnNext = !selecting && viewModel.nextPageAvailable && !viewModel.loading
+
+        BackHandler(selecting && !LocalScreenCovered.current) { selection = null }
 
         // Composed under the search bar, so it is offered back before the bar's
         // own handler and has to leave the expanded bar the first thing back
@@ -274,7 +302,8 @@ fun GalleryList(
             canTurnPrev = canTurnPrev,
             canTurnNext = canTurnNext,
             onPageTurn = viewModel::goToPage,
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize()
+                .padding(top = if (selecting) statusBarHeight + SelectionBarHeight else 0.dp),
             topInset = contentInset,
         ) {
             Box(
@@ -285,7 +314,7 @@ fun GalleryList(
                         state = pullToRefreshState,
                         // The first page is the one page a pull from the top is
                         // free on; anywhere else it turns back a page.
-                        enabled = !viewModel.prevPageAvailable,
+                        enabled = !selecting && !viewModel.prevPageAvailable,
                         onRefresh = viewModel::refresh,
                     ),
             ) {
@@ -347,11 +376,16 @@ fun GalleryList(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             gridItems(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                                GalleryGridCard(
+                                if (selecting) {
+                                    GalleryChoice(galleryBlock, grid = true, checked = galleryBlock.id in selected) {
+                                        selection = selected.toggleItem(galleryBlock.id).toIntArray()
+                                    }
+                                } else GalleryGridCard(
                                     galleryBlock = galleryBlock,
                                     onClick = { onGalleryClick(galleryBlock.id) },
                                     onShowDetail = { onShowDetail(galleryBlock.id) },
                                     onTagClick = viewModel::onQueryChange,
+                                    onSelect = { selection = intArrayOf(galleryBlock.id) },
                                 )
                             }
                         }
@@ -382,11 +416,16 @@ fun GalleryList(
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 items(viewModel.galleries, key = { it.id }) { galleryBlock ->
-                                    GalleryBlockCard(
+                                    if (selecting) {
+                                        GalleryChoice(galleryBlock, grid = false, checked = galleryBlock.id in selected) {
+                                            selection = selected.toggleItem(galleryBlock.id).toIntArray()
+                                        }
+                                    } else GalleryBlockCard(
                                         galleryBlock = galleryBlock,
                                         onClick = { onGalleryClick(galleryBlock.id) },
                                         onShowDetail = { onShowDetail(galleryBlock.id) },
                                         onTagClick = viewModel::onQueryChange,
+                                        onSelect = { selection = intArrayOf(galleryBlock.id) },
                                     )
                                 }
                             }
@@ -417,7 +456,7 @@ fun GalleryList(
             }
         }
 
-        Box(
+        if (!selecting) Box(
             Modifier
                 .offset { IntOffset(0, viewModel.searchBarOffset) }
                 .padding(top = statusBarHeight + searchBarSpace)

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_backup">자동 백업</string>
+    <string name="auto_backup_enable">주기적으로 전체 백업</string>
+    <string name="auto_backup_summary">백업 파일은 암호화되지 않습니다. 안전한 폴더를 선택하세요. 이 기기에서 앱이 만든 자동 백업만 정리합니다.</string>
+    <string name="auto_backup_folder">백업 폴더</string>
+    <string name="auto_backup_folder_error">이 폴더를 사용할 수 없습니다. 읽기와 쓰기가 가능한 폴더를 선택하세요.</string>
+    <string name="auto_backup_interval">백업 주기</string>
+    <string name="auto_backup_daily">매일</string>
+    <plurals name="auto_backup_days">
+        <item quantity="other">%1$d일마다</item>
+    </plurals>
+    <string name="auto_backup_retention">보관할 백업 수</string>
+    <plurals name="auto_backup_keep">
+        <item quantity="other">최근 %1$d개</item>
+    </plurals>
+    <string name="auto_backup_now">지금 백업</string>
+    <string name="auto_backup_last">마지막 백업 · %1$s</string>
+    <string name="auto_backup_waiting">첫 백업 대기 중</string>
+    <string name="auto_backup_cleanup_error">백업을 저장했지만 이전 파일 일부를 삭제하지 못했습니다.</string>
+</resources>

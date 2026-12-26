@@ -1,0 +1,283 @@
+package xyz.quaver.pupil.util.downloader
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import xyz.quaver.io.FileX
+import xyz.quaver.io.RawFileX
+import xyz.quaver.io.util.getChild
+import xyz.quaver.io.util.inputStream
+import xyz.quaver.io.util.outputStream
+import xyz.quaver.pupil.hitomi.GalleryFiles
+import xyz.quaver.pupil.hitomi.getGalleryInfo
+import xyz.quaver.pupil.hitomi.hitomiClient
+
+private fun ZipFile.record(check: () -> Unit): Metadata {
+    val entry = getEntry(".metadata") ?: throw InvalidDownload()
+    if (entry.size !in 1L..MAX_METADATA_BYTES.toLong()) throw InvalidDownload()
+    val output = ByteArrayOutputStream()
+    getInputStream(entry).use { it.copyChecked(entry, output, ByteArray(8192), check) }
+    return decodeMetadata(output.toByteArray().decodeToString()) ?: throw InvalidDownload()
+}
+
+private fun FileX.inspect(sum: Long?, check: () -> Unit): PageDigest? {
+    if (!exists()) return null
+    if (!isFile) throw InvalidDownload()
+    if (this is RawFileX && canonicalFile != File(parentFile!!.canonicalFile, name)) throw InvalidDownload()
+    return inspectPage(length(), sum, check) { inputStream() }
+}
+
+private fun ZipFile.inspect(name: String, sum: Long?, check: () -> Unit): PageDigest? {
+    val entry = getEntry(name) ?: return null
+    if (entry.size <= 0L || entry.crc < 0) return null
+    return try {
+        inspectPage(entry.size, sum, check) { getInputStream(entry) }?.takeIf { it.crc == entry.crc }
+    } catch (_: IOException) {
+        // A damaged compressed entry must not discard readable neighbors.
+        null
+    }
+}
+
+private fun Metadata.validatePages(id: Int): MutableList<String?> {
+    val pages = imageList ?: throw InvalidDownload()
+    if (!belongsTo(id) || pages.isEmpty() || (galleryInfo != null && galleryInfo?.files?.size != pages.size))
+        throw InvalidDownload()
+    val seen = hashSetOf<String>()
+    for (name in pages.filterNotNull()) {
+        if (!imageName.matches(name) || !seen.add(name)) throw InvalidDownload()
+    }
+    return pages
+}
+
+/**
+ * Run under GalleryAccess. A healthy ZIP is checked in place. When it needs
+ * repair only the replacements need staging, even for a very large book.
+ */
+internal suspend fun Cache.verifyDownload(
+    onStart: (Int) -> Unit,
+    onPage: (Int) -> Unit,
+    onPacking: () -> Unit,
+    fetch: suspend (Int, GalleryFiles) -> ByteArray,
+): Int {
+    val context = currentCoroutineContext()
+    val check = { context.ensureActive() }
+    val manager = DownloadManager.getInstance(this)
+    if (manager.hasPendingSaveElsewhere(galleryID)) throw InvalidDownload()
+    val archive = downloadArchive
+    if (archive != null) {
+        return archive.withZip(check) { zip ->
+            val record = zip.record(check)
+            val names = record.validatePages(galleryID).filterNotNull().toSet()
+            val seen = hashSetOf<String>()
+            for (entry in zip.entries()) {
+                check()
+                if (entry.name != ".metadata" && entry.name !in names || !seen.add(entry.name))
+                    throw InvalidDownload()
+            }
+            verifyPages(manager, archive, record, zip, check, onStart, onPage, onPacking, fetch)
+        }
+    }
+    val folder = downloadFolder ?: throw InvalidDownload()
+    val record = folder.getChild(".metadata").readGalleryMetadata()
+        ?: folder.getChild(METADATA_BACKUP).readGalleryMetadata() ?: throw InvalidDownload()
+    return verifyPages(manager, folder, record, null, check, onStart, onPage, onPacking, fetch)
+}
+
+private suspend fun Cache.verifyPages(
+    manager: DownloadManager,
+    target: FileX,
+    record: Metadata,
+    zip: ZipFile?,
+    check: () -> Unit,
+    onStart: (Int) -> Unit,
+    onPage: (Int) -> Unit,
+    onPacking: () -> Unit,
+    fetch: suspend (Int, GalleryFiles) -> ByteArray,
+): Int {
+    val pages = record.validatePages(galleryID)
+    val local = cacheFolder
+    val info = record.galleryInfo
+    val staged = local.getChild(".metadata").readGalleryMetadata()
+    if (staged?.galleryBlock?.id?.let { it != galleryID } == true ||
+        staged?.galleryInfo?.id?.toIntOrNull()?.let { it != galleryID } == true) throw InvalidDownload()
+    if (staged?.galleryInfo != null && info != null &&
+        staged.galleryInfo!!.files.map { it.hash } != info.files.map { it.hash }) throw InvalidDownload()
+    fun requireCurrent() {
+        check()
+        if (manager.hasPendingSaveElsewhere(galleryID) ||
+            (if (zip == null) downloadFolder else downloadArchive)?.uri != target.uri)
+            throw InvalidDownload()
+    }
+    requireCurrent()
+    onStart(pages.size)
+    val broken = mutableListOf<Int>()
+    var bytes = 0L
+    var updated = false
+    for ((i, name) in pages.withIndex()) {
+        check()
+        val sum = record.pageChecksums[i]
+        val digest = when {
+            name == null -> null
+            zip != null -> zip.inspect(name, sum, check)
+            else -> target.getChild(name).inspect(sum, check)
+        }
+        if (digest == null) {
+            broken.add(i)
+        } else {
+            bytes += digest.bytes
+            if (sum == null) {
+                updated = true
+                record.pageChecksums[i] = digest.crc
+            }
+            onPage(i)
+        }
+    }
+    requireCurrent()
+    if (broken.isNotEmpty()) {
+        val gallery = info ?: try {
+            hitomiClient.getGalleryInfo(galleryID)
+        } catch (e: Exception) {
+            check()
+            throw RepairNetworkFailure(e)
+        }
+        if (gallery.files.size != pages.size || gallery.id.toIntOrNull() != galleryID) throw InvalidDownload()
+        record.galleryInfo = gallery
+        val destination = manager.downloadFolder
+        val missing = broken.sumOf { estimatedPageBytes(gallery.files[it]) }
+        checkDownloadSpace(if (zip != null) spaceAt(local) else null, spaceAt(destination), missing,
+            if (zip != null) zipSpace(bytes + missing, pages.size + 1) else 0L)
+        val names = pages.filterNotNull().toMutableSet()
+        for (i in broken) {
+            requireCurrent()
+            val name = pages[i] ?: (i.toString().padStart((pages.size - 1).toString().length, '0') + ".webp").also {
+                if (!names.add(it) || (zip == null && target.getChild(it).exists())) throw InvalidDownload()
+            }
+            val file = (if (zip == null) target else local).getChild(name)
+            // A retry can reuse a page already staged for this ZIP. A healthy
+            // loose copy also avoids a network request after a broken save.
+            val sum = record.pageChecksums[i]
+            val cached = local.getChild(name)
+            val reusable = if (sum != null) cached.inspect(sum, check) else null
+            val digest = if (reusable != null && zip != null) reusable else {
+                val body = if (reusable != null) {
+                    cached.inputStream()?.use { it.readBytes() } ?: throw InvalidDownload()
+                } else try {
+                    fetch(i, gallery.files[i]).also { if (!it.isReadablePage(check)) throw IOException("Invalid image") }
+                } catch (failure: Exception) {
+                    check()
+                    throw RepairNetworkFailure(failure)
+                }
+                requireCurrent()
+                if (file is RawFileX && file.canonicalFile != File(file.parentFile!!.canonicalFile, file.name))
+                    throw InvalidDownload()
+                file.writeRecord(body)
+                file.inspect(body.pageChecksum(), check) ?: throw InvalidDownload()
+            }
+            pages[i] = name
+            record.pageChecksums[i] = digest.crc
+            bytes += digest.bytes
+            if (zip == null) target.writeGalleryMetadata(record, savedFolder = true)
+            onPage(i)
+        }
+        requireCurrent()
+        if (zip != null) {
+            onPacking()
+            writeRepairedZip(manager, target, zip, record, broken.toSet(), bytes, ::requireCurrent)
+            local.writeGalleryMetadata(record, savedFolder = false)
+        }
+    } else if (updated && zip == null) {
+        target.writeGalleryMetadata(record, savedFolder = true)
+    }
+
+    // A bad loose page can mask its verified saved copy and prevent ZIP extraction.
+    // Only discard a matching cache entry when we know the saved copy is intact.
+    var invalidated = false
+    if (staged != null && staged.belongsTo(galleryID) && local.uri != target.uri) {
+        for ((i, name) in pages.withIndex()) {
+            if (name == null || staged.imageList?.getOrNull(i) != name) continue
+            val file = local.getChild(name)
+            if (!file.isFile) continue
+            val expected = record.pageChecksums[i] ?: continue
+            if (file.inspect(expected, check) != null) continue
+            val previous = staged.pageChecksums[i]
+            if (previous != expected && file.inspect(previous, check) != null) throw InvalidDownload()
+            check()
+            if (manager.hasPendingSaveElsewhere(galleryID) || !file.delete()) throw InvalidDownload()
+            invalidated = true
+        }
+    }
+    if (broken.isNotEmpty() || invalidated) {
+        // Avoid reusing a previously merged spread after one side changed.
+        File(cacheDir, "imageCache/$galleryID").listFiles()?.filter {
+            it.name.startsWith("spread-") && it.name.endsWith(".webp") && it.isFile
+        }?.forEach { it.delete() }
+    }
+    metadata = record
+    return broken.size
+}
+
+private fun Cache.writeRepairedZip(
+    manager: DownloadManager,
+    target: FileX,
+    original: ZipFile,
+    record: Metadata,
+    replacements: Set<Int>,
+    bytes: Long,
+    check: () -> Unit,
+) {
+    val pages = record.imageList!!.map { it ?: throw InvalidDownload() }
+    val manifest = Json.encodeToString(record).encodeToByteArray()
+    checkSpace(spaceAt(manager.downloadFolder), zipSpace(bytes + manifest.size, pages.size + 1), packing = true)
+    val token = UUID.randomUUID()
+    val part = manager.downloadFolderChild("LumiPupil-$token.part")
+    if (!part.createNewFile()) throw IOException("Cannot create repaired archive")
+    try {
+        val stream = part.outputStream() ?: throw IOException("Cannot write repaired archive")
+        ZipOutputStream(stream.buffered()).use { output ->
+            output.setLevel(Deflater.NO_COMPRESSION)
+            output.putNextEntry(ZipEntry(".metadata"))
+            output.write(manifest)
+            output.closeEntry()
+            val buffer = ByteArray(64 * 1024)
+            for ((index, name) in pages.withIndex()) {
+                check()
+                output.putNextEntry(ZipEntry(name))
+                if (index in replacements) {
+                    val file = cacheFolder.getChild(name)
+                    file.inputStream()?.use { it.copyTo(output) } ?: throw IOException("Cannot read replacement")
+                } else {
+                    val entry = original.getEntry(name) ?: throw InvalidDownload()
+                    original.getInputStream(entry).use { it.copyChecked(entry, output, buffer, check) }
+                }
+                output.closeEntry()
+            }
+        }
+        part.invalidate()
+        if (!part.isSavedArchive(galleryID, record, verifyContents = true, checkActive = check))
+            throw InvalidDownload()
+        check()
+        if (part is RawFileX && target is RawFileX) {
+            original.close()
+            part.publishTo(target)
+            target.invalidate()
+        } else {
+            val replacement = manager.downloadFolderChild("LumiPupil-$galleryID-$token.zip")
+            if (replacement.exists() || !part.renameTo(replacement)) throw IOException("Cannot publish repaired ZIP")
+            replacement.invalidate()
+            if (!replacement.isSavedArchive(galleryID, record, verifyContents = true, checkActive = check))
+                throw InvalidDownload()
+            manager.useRepairedArchive(galleryID, target, replacement)
+        }
+    } finally {
+        runCatching { if (part.exists()) part.delete() }
+    }
+}

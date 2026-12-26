@@ -33,6 +33,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -42,14 +44,27 @@ import java.io.OutputStream
 
 /** The progress bar tracks the furthest page. Home reopens the spread the reader actually left. */
 @Serializable
-data class ReadProgress(val page: Int, val pageCount: Int, val lastPage: Int = page) {
+data class ReadProgress(
+    val page: Int,
+    val pageCount: Int,
+    val lastPage: Int = page,
+    // Fraction of the displayed page above the viewport. It scales with the image
+    // when the reader width or screen density changes.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val verticalOffset: Double? = null,
+) {
     val fraction: Float
         get() = if (pageCount > 0) (page.toFloat() / pageCount).coerceIn(0f, 1f) else 0f
 }
 
-fun ReadProgress?.advancedTo(page: Int, pageCount: Int, lastPage: Int? = null): ReadProgress {
+fun ReadProgress?.advancedTo(
+    page: Int, pageCount: Int, lastPage: Int? = null, verticalOffset: Double? = null,
+): ReadProgress {
     val furthest = maxOf(page, this?.page ?: 0).coerceAtMost(pageCount)
-    return ReadProgress(furthest, pageCount, lastPage?.takeIf { it in 1..furthest } ?: furthest)
+    val displayed = lastPage?.takeIf { it in 1..furthest }
+    val offset = verticalOffset?.takeIf { displayed != null && it in 0.0..1.0 }
+    return ReadProgress(furthest, pageCount, displayed ?: furthest, offset)
 }
 
 internal data class ReadingPosition(val galleryID: Int, val page: Int, val pageCount: Int)
@@ -69,9 +84,12 @@ fun ReadProgress?.resumePage(pageCount: Int) =
     if (this == null || page !in 1 until pageCount) 1 else page
 
 /** A revived reader stays on its last spread, including at the end of a work. */
-internal fun ReadProgress?.openingPage(pageCount: Int, requested: Int, restoring: Boolean): Int = when {
+internal fun ReadProgress?.openingPage(
+    pageCount: Int, requested: Int, restoring: Boolean, webtoon: Boolean = false,
+): Int = when {
     requested in 1..pageCount -> requested
-    restoring && this != null && lastPage in 1..pageCount && lastPage <= page -> lastPage
+    this != null && (restoring || webtoon && verticalOffset != null) &&
+        lastPage in 1..pageCount && lastPage <= page -> lastPage
     else -> resumePage(pageCount)
 }
 
@@ -103,8 +121,10 @@ class ReadProgressStore(private val fileName: String) {
 
     operator fun get(galleryID: Int) = progress[galleryID]
 
-    fun record(galleryID: Int, page: Int, pageCount: Int, lastPage: Int = page) = update {
-        it + (galleryID to it[galleryID].advancedTo(page, pageCount, lastPage))
+    fun record(
+        galleryID: Int, page: Int, pageCount: Int, lastPage: Int = page, verticalOffset: Double? = null,
+    ) = update {
+        it + (galleryID to it[galleryID].advancedTo(page, pageCount, lastPage, verticalOffset))
     }
 
     fun remove(galleryID: Int) = update { it - galleryID }

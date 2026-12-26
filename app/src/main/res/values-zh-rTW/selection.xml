@@ -1,0 +1,11 @@
+<resources>
+    <string name="selection_start">多選作品</string>
+    <string name="selection_count">已選 %1$d 項</string>
+    <string name="selection_page">全選此頁</string>
+    <string name="selection_clear">取消選取</string>
+    <string name="selection_actions">操作</string>
+    <string name="selection_add_favorites">加入收藏</string>
+    <string name="selection_remove_favorites">從收藏中移除</string>
+    <string name="selection_delete_title">刪除 %1$d 個下載項目？</string>
+    <string name="selection_delete_message">所選作品尚未完成的下載將停止。閱讀紀錄和收藏會保留。</string>
+</resources>

@@ -51,6 +51,25 @@ class FullBackupTest {
     }
 
     @Test
+    fun verticalPositionFollowsTheRestoredPageAndRejectsOutOfBoundsValues() {
+        assertFalse("verticalOffset" in backup().encode().decodeToString())
+        val position = ReadProgress(15, 23, 4, 0.625)
+        val source = backup().copy(progress = mapOf(2 to position))
+        val restored = requireNotNull(readBackup(source.encode().inputStream()).full)
+        assertEquals(position, restored.progress[2])
+        val current = ReadProgress(18, 23, 8, 0.25)
+        assertEquals(position.copy(page = 18), mergeBackupProgress(mapOf(2 to current), restored.progress)[2])
+        val shorter = mapOf(2 to ReadProgress(4, 5, 4, 0.125))
+        assertEquals(current, mergeBackupProgress(mapOf(2 to current), shorter)[2])
+        val json = source.encode().decodeToString()
+        val legacy = json.replace(""","verticalOffset":0.625""", "")
+        assertNull(readBackup(legacy.byteInputStream()).full?.progress?.get(2)?.verticalOffset)
+        for (value in listOf("-0.01", "1.01")) {
+            assertTrue(runCatching { readBackup(json.replace("0.625", value).byteInputStream()) }.isFailure)
+        }
+    }
+
+    @Test
     fun privateDeviceStateNeverLeavesTheDevice() {
         val saved = backup().encode().decodeToString()
         for (forbidden in listOf("private", "proxy", "lockFingerprint", "lockTimeout", "securityMode")) {

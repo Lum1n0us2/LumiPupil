@@ -17,6 +17,7 @@ internal data class PendingDownload(
     val completed: Int = 0,
     val total: Int = 0,
     val reason: DownloadFailure? = null,
+    val verifying: Boolean = false,
 )
 
 /**
@@ -45,7 +46,22 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
     }
 
     @Synchronized
-    fun start(id: Int) = update(id, PendingDownload(TransferStatus.ACTIVE))
+    fun start(id: Int, verifying: Boolean = false) {
+        if (verifying && items.values.none { it.verifying && it.status == TransferStatus.ACTIVE })
+            lastChecks = emptyMap()
+        update(id, PendingDownload(TransferStatus.ACTIVE, verifying = verifying))
+    }
+
+    var lastChecks by mutableStateOf(emptyMap<Int, Int>())
+        private set
+
+    @Synchronized
+    fun checked(id: Int, repaired: Int) {
+        lastChecks = lastChecks + (id to repaired)
+    }
+
+    @Synchronized
+    fun dismissChecks() { lastChecks = emptyMap() }
 
     @Synchronized
     fun pause(id: Int, state: DownloadState?): Boolean {
@@ -55,7 +71,8 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
             return false
         val pages = state as? DownloadState.Downloading
         val total = pages?.total ?: (state as? DownloadState.Packing)?.total ?: 0
-        update(id, PendingDownload(TransferStatus.PAUSED, pages?.completed ?: total, total))
+        update(id, PendingDownload(TransferStatus.PAUSED, pages?.completed ?: total, total,
+            verifying = items[id]?.verifying == true))
         return true
     }
 
@@ -64,7 +81,7 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
         if (items[id]?.status != TransferStatus.ACTIVE) return
         when (state) {
             is DownloadState.Failed -> update(id, PendingDownload(
-                TransferStatus.FAILED, state.completed, state.total, state.reason
+                TransferStatus.FAILED, state.completed, state.total, state.reason, items[id]?.verifying == true
             ))
             is DownloadState.Complete, DownloadState.NotFound -> update(id, null)
             else -> pause(id, state)
@@ -78,7 +95,7 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
      */
     @Synchronized
     fun retireVerifiedArchive(id: Int, checked: PendingDownload): Boolean {
-        if (checked.status != TransferStatus.PAUSED || items[id] !== checked) return false
+        if (checked.verifying || checked.status != TransferStatus.PAUSED || items[id] !== checked) return false
         remove(id)
         return true
     }

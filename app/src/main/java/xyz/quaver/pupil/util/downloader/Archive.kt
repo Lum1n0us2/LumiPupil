@@ -83,7 +83,7 @@ fun packArchive(target: FileX, files: List<FileX>, checkActive: () -> Unit = {})
 
 // ZipInputStream alone accepts a ZIP cut short before its central directory.
 // SAF providers may expose a seekable file descriptor or only a pipe.
-private inline fun <T> FileX.withZip(checkActive: () -> Unit, block: (ZipFile) -> T): T {
+internal inline fun <T> FileX.withZip(checkActive: () -> Unit, block: (ZipFile) -> T): T {
     checkActive()
     if (this is RawFileX) return ZipFile(this).use(block)
     val stream = inputStream() ?: throw IOException("Unreadable ZIP")

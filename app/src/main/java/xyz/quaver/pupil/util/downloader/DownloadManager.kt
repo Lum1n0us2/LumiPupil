@@ -300,6 +300,21 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         return downloadFolderMapState(root).value.getValue(galleryID)
     }
 
+    // Document providers do not guarantee an atomic replacement. Switch the
+    // index only after the new file was verified, retaining the original ZIP.
+    @Synchronized
+    internal fun useRepairedArchive(id: Int, original: FileX, replacement: FileX) {
+        val root = downloadFolder
+        val name = replacement.name
+        if (!isSafeDownloadName(name) || !isArchiveName(name) ||
+            root.directChild(name)?.uri != replacement.uri || getDownloadArchive(id)?.uri != original.uri ||
+            hasPendingSaveElsewhere(id)) throw InvalidDownload()
+        update(root) { existing ->
+            if (existing.values.any { it.downloadNameKey() == name.downloadNameKey() }) throw InvalidDownload()
+            existing + (id to name)
+        }
+    }
+
     private fun registerNew(root: FileX, galleryID: Int, stem: String, archive: Boolean): Boolean {
         val folders = downloadFolderMapState(root).value
         val extension = if (archive) ARCHIVE_EXTENSION else ""

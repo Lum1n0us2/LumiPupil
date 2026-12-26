@@ -1,0 +1,10 @@
+<resources>
+    <string name="download_verify">무결성 검사 및 복구</string>
+    <string name="download_cancel_verify">검사 취소</string>
+    <string name="download_verifying">페이지 검사 중…</string>
+    <string name="download_verified">%1$d개 작품 검사 완료 · %2$d쪽 복구</string>
+    <string name="download_verify_failed">저장한 파일을 검사하지 못했습니다. 폴더와 작품 정보를 확인하세요.</string>
+    <string name="download_verify_busy">다운로드가 끝난 작품만 검사할 수 있습니다.</string>
+    <string name="download_space_pages">다운로드에 약 %1$s가 필요합니다. 남은 공간은 %2$s입니다. 공간을 확보한 뒤 재시도하세요.</string>
+    <string name="download_space_zip">ZIP 저장에 약 %1$s가 필요합니다. 남은 공간은 %2$s입니다. 공간을 확보한 뒤 재시도하세요.</string>
+</resources>

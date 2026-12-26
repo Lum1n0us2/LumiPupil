@@ -99,6 +99,22 @@ internal fun DownloadControls() {
     val manager = DownloadManager.getInstance(context.applicationContext)
     val queue = manager.queue
     val tasks = queue.items
+    val results = queue.lastChecks
+    if (results.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.download_verified, results.size, results.values.sum()),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            IconButton(onClick = queue::dismissChecks) {
+                Icon(Icons.Default.Close, stringResource(R.string.close))
+            }
+        }
+    }
     if (tasks.isEmpty()) return
     LaunchedEffect(queue) { DownloadService.recoverCompletedArchives(context.applicationContext) }
 
@@ -167,7 +183,11 @@ private fun DownloadRow(id: Int, title: String, item: PendingDownload) {
         TransferStatus.PAUSED -> stringResource(R.string.download_paused)
         TransferStatus.FAILED -> stringResource(item.reason?.message() ?: R.string.download_save_failed)
         TransferStatus.ACTIVE -> stringResource(
-            if (state is DownloadState.Packing) R.string.download_packing else R.string.reader_notification_text
+            when {
+                state is DownloadState.Packing -> R.string.download_packing
+                item.verifying -> R.string.download_verifying
+                else -> R.string.reader_notification_text
+            }
         )
     }
     var confirmRemove by rememberSaveable(id) { mutableStateOf(false) }
@@ -195,10 +215,14 @@ private fun DownloadRow(id: Int, title: String, item: PendingDownload) {
                 Icon(Icons.Default.Refresh, stringResource(R.string.reader_fab_retry))
             }
         }
-        IconButton(onClick = { confirmRemove = true }) {
-            Icon(Icons.Default.Close, stringResource(R.string.gallery_cancel_download))
+        IconButton(onClick = {
+            if (item.verifying) DownloadService.cancelVerification(context, id) else confirmRemove = true
+        }) {
+            Icon(Icons.Default.Close, stringResource(
+                if (item.verifying) R.string.download_cancel_verify else R.string.gallery_cancel_download
+            ))
         }
     }
 
-    if (confirmRemove) RemoveDownloadDialog(id, title, onDismiss = { confirmRemove = false })
+    if (confirmRemove && !item.verifying) RemoveDownloadDialog(id, title, onDismiss = { confirmRemove = false })
 }

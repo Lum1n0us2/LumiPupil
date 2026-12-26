@@ -1,0 +1,11 @@
+<resources>
+    <string name="selection_start">여러 작품 선택</string>
+    <string name="selection_count">%1$d개 선택</string>
+    <string name="selection_page">이 페이지 전체 선택</string>
+    <string name="selection_clear">선택 해제</string>
+    <string name="selection_actions">작업</string>
+    <string name="selection_add_favorites">즐겨찾기에 추가</string>
+    <string name="selection_remove_favorites">즐겨찾기에서 삭제</string>
+    <string name="selection_delete_title">다운로드 %1$d개를 삭제할까요?</string>
+    <string name="selection_delete_message">선택한 작품 중 다운로드 중인 작품은 저장을 중단합니다. 읽기 기록과 즐겨찾기는 유지됩니다.</string>
+</resources>

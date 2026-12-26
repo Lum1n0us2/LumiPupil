@@ -44,6 +44,10 @@ private val galleryIDInLink = Regex("""(\d+)(?:\.html)?$""")
 
 class ReaderActivity : BaseActivity() {
 
+    companion object {
+        internal const val CONTINUE_READING = "continueReading"
+    }
+
     private val volumePageTurn = VolumePageTurnDispatcher()
 
     private val turningKeys = mutableSetOf<Int>()
@@ -62,7 +66,12 @@ class ReaderActivity : BaseActivity() {
 
     private val model: ReaderViewModel by viewModels {
         viewModelFactory {
-            initializer { ReaderViewModel(application, galleryID, startPage, createSavedStateHandle()) }
+            initializer {
+                ReaderViewModel(
+                    application, galleryID, startPage, createSavedStateHandle(),
+                    continueReading = intent.getBooleanExtra(CONTINUE_READING, false),
+                )
+            }
         }
     }
 

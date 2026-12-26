@@ -93,6 +93,7 @@ fun PupilApp(
     onGalleryClick: (Int) -> Unit = {},
     onGalleryPageClick: (galleryID: Int, page: Int) -> Unit = { galleryID, _ -> onGalleryClick(galleryID) },
     onSettingsClick: () -> Unit = {},
+    onContinueReading: (galleryID: Int, page: Int) -> Unit = onGalleryPageClick,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -210,7 +211,7 @@ fun PupilApp(
                     composable(Destination.Home.route) {
                         SearchScreen(
                             onGalleryClick = onGalleryClick,
-                            onGalleryPageClick = onGalleryPageClick,
+                            onGalleryPageClick = onContinueReading,
                             onShowDetail = { detailStack.add(it) },
                             viewModel = searchViewModel,
                         )

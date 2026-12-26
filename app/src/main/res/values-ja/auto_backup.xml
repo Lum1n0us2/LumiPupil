@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_backup">自動バックアップ</string>
+    <string name="auto_backup_enable">定期的に全体をバックアップ</string>
+    <string name="auto_backup_summary">ファイルは暗号化されません。安全なフォルダーを選んでください。このアプリが端末上で作成した古い自動バックアップだけを削除します。</string>
+    <string name="auto_backup_folder">保存先フォルダー</string>
+    <string name="auto_backup_folder_error">このフォルダーは使用できません。読み書きできるフォルダーを選択してください。</string>
+    <string name="auto_backup_interval">バックアップの間隔</string>
+    <string name="auto_backup_daily">毎日</string>
+    <plurals name="auto_backup_days">
+        <item quantity="other">%1$d 日ごと</item>
+    </plurals>
+    <string name="auto_backup_retention">保管するバックアップ数</string>
+    <plurals name="auto_backup_keep">
+        <item quantity="other">最新の %1$d 件</item>
+    </plurals>
+    <string name="auto_backup_now">今すぐバックアップ</string>
+    <string name="auto_backup_last">前回のバックアップ · %1$s</string>
+    <string name="auto_backup_waiting">初回のバックアップを待っています</string>
+    <string name="auto_backup_cleanup_error">バックアップは保存されましたが、古いファイルの一部を削除できませんでした。</string>
+</resources>

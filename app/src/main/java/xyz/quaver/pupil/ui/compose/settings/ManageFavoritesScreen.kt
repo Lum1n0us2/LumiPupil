@@ -32,10 +32,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -44,7 +48,13 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.ui.viewmodel.BackupViewModel
+import xyz.quaver.pupil.util.AutoBackupState
+import xyz.quaver.pupil.util.BackupIssue
+import xyz.quaver.pupil.util.backupCounts
+import xyz.quaver.pupil.util.backupIntervals
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun ManageFavoritesScreen(onBack: () -> Unit) {
@@ -92,6 +102,8 @@ fun ManageFavoritesScreen(onBack: () -> Unit) {
             },
         )
 
+        AutomaticBackupPreferences(model)
+
         PreferenceCategory(stringResource(R.string.settings_manage_favorites))
         Preference(
             title = stringResource(R.string.settings_backup_title),
@@ -134,6 +146,76 @@ fun ManageFavoritesScreen(onBack: () -> Unit) {
             },
         )
     }
+}
+
+@Composable
+private fun AutomaticBackupPreferences(model: BackupViewModel) {
+    val context = LocalContext.current
+    val state by model.automaticState.collectAsState(initial = AutoBackupState())
+    val plan = state.plan
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) model.selectFolder(uri)
+    }
+    fun choose() {
+        try {
+            folder.launch(plan.folder.takeIf { it.isNotBlank() }?.toUri())
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.auto_backup_folder_error, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    PreferenceCategory(stringResource(R.string.auto_backup))
+    SwitchPreference(
+        title = stringResource(R.string.auto_backup_enable),
+        summary = stringResource(R.string.auto_backup_summary),
+        checked = plan.enabled,
+        enabled = !model.busy,
+        onCheckedChange = { enabled ->
+            if (enabled && plan.folder.isEmpty()) choose()
+            else model.configureBackup { it.copy(enabled = enabled) }
+        },
+    )
+    if (!plan.enabled) return
+
+    Preference(
+        title = stringResource(R.string.auto_backup_folder),
+        summary = plan.label,
+        enabled = !model.busy,
+        onClick = ::choose,
+    )
+    ListPreference(
+        title = stringResource(R.string.auto_backup_interval),
+        value = plan.days,
+        entries = backupIntervals.map { days ->
+            days to if (days == 1) stringResource(R.string.auto_backup_daily)
+            else pluralStringResource(R.plurals.auto_backup_days, days, days)
+        },
+        enabled = !model.busy,
+        onValueChange = { days -> model.configureBackup { it.copy(days = days) } },
+    )
+    ListPreference(
+        title = stringResource(R.string.auto_backup_retention),
+        value = plan.keep,
+        entries = backupCounts.map { it to pluralStringResource(R.plurals.auto_backup_keep, it, it) },
+        enabled = !model.busy,
+        onValueChange = { count -> model.configureBackup { it.copy(keep = count) } },
+    )
+    val last = state.recent.firstOrNull()?.savedAt?.let {
+        val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        stringResource(R.string.auto_backup_last, date.format(Date(it)))
+    }
+    val warning = when (state.issue) {
+        BackupIssue.NONE -> null
+        BackupIssue.SAVE -> stringResource(R.string.backup_save_failed)
+        BackupIssue.CLEANUP -> stringResource(R.string.auto_backup_cleanup_error)
+    }
+    Preference(
+        title = stringResource(R.string.auto_backup_now),
+        summary = if (warning == null && last == null) stringResource(R.string.auto_backup_waiting)
+            else listOfNotNull(last, warning).joinToString("\n"),
+        enabled = !model.busy,
+        onClick = model::backupNow,
+    )
 }
 
 private fun shareFavoritesBackup(context: Context) {

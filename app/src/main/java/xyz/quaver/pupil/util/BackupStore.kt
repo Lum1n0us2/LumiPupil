@@ -2,6 +2,8 @@ package xyz.quaver.pupil.util
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.favoriteTags
@@ -15,10 +17,15 @@ import xyz.quaver.pupil.settings
 
 private fun defaultFilters() = Json.decodeFromString<List<String>>(DefaultQuery.signature)
 
-internal suspend fun currentBackup() = FullBackup.create(
-    favorites.items, favoriteTags.items, histories.items, readProgress.snapshot(),
-    readLater.items, settings.value, nightMode.mode, listStyle.style, defaultFilters(),
-)
+// A scheduled backup must never capture half of a multi-store restore.
+private val backupAccess = Mutex()
+
+internal suspend fun currentBackup() = backupAccess.withLock {
+    FullBackup.create(
+        favorites.items, favoriteTags.items, histories.items, readProgress.snapshot(),
+        readLater.items, settings.value, nightMode.mode, listStyle.style, defaultFilters(),
+    )
+}
 
 // History is oldest first. Imported items keep their order and the last entry
 // remains the one offered on Home. Local-only items always survive a restore.
@@ -37,7 +44,7 @@ internal fun mergeBackupProgress(
     if (local != null && local.pageCount > position.pageCount) {
         local.copy(page = maxOf(local.page, position.page))
     } else {
-        local.advancedTo(position.page, position.pageCount, position.lastPage)
+        local.advancedTo(position.page, position.pageCount, position.lastPage, position.verticalOffset)
     }
 }
 
@@ -69,6 +76,10 @@ internal class BackupWrites {
 }
 
 internal suspend fun restoreBackup(backup: BackupPreview) = withContext(Dispatchers.IO + NonCancellable) {
+    backupAccess.withLock { applyBackup(backup) }
+}
+
+private suspend fun applyBackup(backup: BackupPreview) {
     val data = backup.full
     val mergedSettings = data?.let { settings.value.withBackupSettings(it.settings) }
     BackupWrites().commit {

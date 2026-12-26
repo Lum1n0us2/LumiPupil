@@ -31,6 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.readProgress
+import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.util.ReaderLayout
+import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
@@ -39,11 +42,12 @@ import xyz.quaver.pupil.util.openingPage
 private const val GALLERY_INFO_POLL_INTERVAL = 1000L
 private const val READER_PAGE = "reader.lastDisplayedPage"
 private const val READER_FURTHEST = "reader.furthestPage"
+private const val READER_OFFSET = "reader.verticalOffset"
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.reader.ReaderScreen].
  *
- * [startPage] is the one-based page requested by Home, 0 for a normal open
+ * [startPage] is a one-based page requested by Home or the grid, 0 for a normal open
  * or null when Android is restoring this particular reading session.
  */
 class ReaderViewModel(
@@ -51,6 +55,7 @@ class ReaderViewModel(
     val galleryID: Int,
     startPage: Int?,
     private val savedState: SavedStateHandle,
+    continueReading: Boolean = false,
 ) : AndroidViewModel(application) {
 
     val cache: Cache = Cache.getInstance(application, galleryID)
@@ -68,6 +73,8 @@ class ReaderViewModel(
     val currentPage: Int get() = visiblePages.first
 
     private val restoring = startPage == null
+    private val directJump = startPage != null && startPage > 0 && !continueReading
+    private var visibleOffset: Double? = null
     private var initialPage = startPage ?: savedState.get<Int>(READER_PAGE) ?: 0
     private var furthestPage = if (restoring) savedState.get<Int>(READER_FURTHEST) ?: 0 else 0
     private var lastDisplayedPage = 0
@@ -81,7 +88,10 @@ class ReaderViewModel(
 
     init {
         // An explicit page can be restored even if the first image is still loading.
-        if (initialPage > 0) savedState[READER_PAGE] = initialPage
+        if (initialPage > 0 && !restoring) {
+            val home = readProgress[galleryID]?.takeIf { continueReading && it.lastPage == initialPage }
+            checkpoint(initialPage, home?.verticalOffset)
+        }
 
         viewModelScope.launch {
             while (galleryInfo == null) {
@@ -104,19 +114,39 @@ class ReaderViewModel(
      * The page to bring on screen when the pages are laid out again: where the
      * reader asked to start the first time, and where it is after that.
      */
-    fun pageToShow(): Int {
+    fun pageToShow(webtoon: Boolean = false): Int {
         if (opened) return currentPage.takeIf { it > 0 } ?: initialPage
 
         opened = true
-        initialPage = readProgress[galleryID].openingPage(pageCount, initialPage, restoring)
-        savedState[READER_PAGE] = initialPage
+        val progress = readProgress[galleryID]
+        val requested = initialPage
+        initialPage = progress.openingPage(pageCount, requested, restoring, webtoon)
+        val offset = when {
+            !webtoon || directJump -> null
+            restoring && requested == initialPage -> verticalOffsetFor(initialPage)
+            progress?.lastPage == initialPage -> progress.verticalOffset
+            else -> null
+        }
+        checkpoint(initialPage, offset)
         return initialPage
     }
 
+    fun verticalOffsetFor(page: Int): Double? =
+        if (savedState.get<Int>(READER_PAGE) == page) savedState[READER_OFFSET] else null
+
+    private fun checkpoint(page: Int, offset: Double?) {
+        savedState[READER_PAGE] = page
+        if (offset == null) savedState.remove<Double>(READER_OFFSET)
+        else savedState[READER_OFFSET] = offset
+    }
+
     /** The first page on screen and the last one fully shown, both one-based. */
-    fun onPagesShown(first: Int, last: Int) {
+    fun onPagesShown(first: Int, last: Int, verticalOffset: Double? = null) {
         if (first != currentPage) Downloads.focus(galleryID, first - 1)
         visiblePages = first..last
+        visibleOffset = verticalOffset
+        // Scrolling inside a tall page need not trigger another image callback.
+        if (first == lastDisplayedPage) checkpoint(first, visibleOffset)
     }
 
     fun onSpreadDisplayed(first: Int, last: Int) {
@@ -128,19 +158,26 @@ class ReaderViewModel(
         }
         if (lastDisplayedPage !in visiblePages || first < lastDisplayedPage) {
             lastDisplayedPage = first
-            savedState[READER_PAGE] = first
+            checkpoint(first, visibleOffset.takeIf { first == currentPage })
         }
     }
 
     fun recordProgress() {
         if (lastDisplayedPage > 0 && pageCount > 0)
-            readProgress.record(galleryID, furthestPage, pageCount, lastDisplayedPage)
+            readProgress.record(
+                galleryID, furthestPage, pageCount, lastDisplayedPage, verticalOffsetFor(lastDisplayedPage),
+            )
     }
 
     /** Where the downloader should start, including before the gallery info says how many pages there are. */
     fun focusPage(): Int? = when {
         opened && currentPage > 0 -> currentPage - 1
         initialPage > 0 -> initialPage - 1
-        else -> readProgress[galleryID]?.let { it.openingPage(it.pageCount, 0, restoring) - 1 }
+        else -> readProgress[galleryID]?.let {
+            val options = settings.value
+            val webtoon = options.readerOrientation == ReaderOrientation.VERTICAL &&
+                !options.readerPadding && options.readerLayout != ReaderLayout.DOUBLE
+            it.openingPage(it.pageCount, 0, restoring, webtoon) - 1
+        }
     }
 }

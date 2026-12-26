@@ -81,7 +81,8 @@ data class Metadata(
     var galleryBlock: GalleryBlock? = null,
     var galleryInfo: GalleryInfo? = null,
     var imageList: MutableList<String?>? = null,
-    var galleryBlockFetchedAt: Long? = null
+    var galleryBlockFetchedAt: Long? = null,
+    val pageChecksums: MutableMap<Int, Long> = mutableMapOf(),
 ) {
     constructor(old: OldMetadata) : this(
         old.galleryBlock,
@@ -113,7 +114,8 @@ data class Metadata(
         galleryBlock,
         galleryInfo,
         imageList?.let { MutableList(it.size) { i -> it[i] } },
-        galleryBlockFetchedAt
+        galleryBlockFetchedAt,
+        pageChecksums.toMutableMap(),
     )
 }
 
@@ -307,15 +309,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     suspend fun putImage(index: Int, fileName: String, data: ByteArray) = coroutineScope {
         checkDestination()
         require(imageName.matches(fileName))
-        val file = folder.getChild(fileName)
-
-        if (!file.exists())
-            file.createNewFile()
-
-        file.outputStream()?.use { it.write(data) } ?: throw IOException("Cannot write image")
-        file.invalidate()
-        if (data.isEmpty() || file.length() != data.size.toLong()) throw IOException("Incomplete image")
+        val destination = folder
+        if (data.isEmpty()) throw IOException("Empty image")
+        val checksum = data.pageChecksum()
+        destination.getChild(fileName).writeRecord(data)
         synchronized(this@Cache) {
+            metadata.pageChecksums[index] = checksum
             metadata.imageList!![index] = fileName
             writeMetadata(folder)
         }
@@ -371,8 +370,9 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val source = cacheFolder
         writeMetadata(source)
         val files = listOf(source.getChild(".metadata")) + names.map { source.getChild(it) }
-        val part = DownloadManager.getInstance(this@Cache)
-            .downloadFolderChild("LumiPupil-${UUID.randomUUID()}.part")
+        val manager = DownloadManager.getInstance(this@Cache)
+        checkSpace(spaceAt(manager.downloadFolder), zipSpace(files.sumOf { it.length() }, files.size), packing = true)
+        val part = manager.downloadFolderChild("LumiPupil-${UUID.randomUUID()}.part")
 
         // A full disk can fail even on close, while writing the ZIP directory.
         // Never expose such a file under the name used to reopen the gallery.
@@ -410,6 +410,13 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         if (!destination.exists() && !destination.mkdirs()) throw IOException("Cannot create download folder")
         val present = mutableSetOf<Int>()
         val transferred = mutableListOf<FileX>()
+        if (saved != null) {
+            val stagedBytes = imageList.filterNotNull().filter(imageName::matches).sumOf { name ->
+                val staged = source.getChild(name)
+                if (staged.isFile && saved.getChild(name).length() != staged.length()) staged.length() else 0L
+            }
+            if (stagedBytes > 0) checkSpace(spaceAt(DownloadManager.getInstance(this@Cache).downloadFolder), stagedBytes)
+        }
         // A retry needs to identify the destination even if the first copy fails.
         if (saved != null && !saved.getChild(".metadata").exists()) writeMetadata(saved)
 

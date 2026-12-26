@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -71,6 +72,7 @@ fun GalleryListMenu(
     onPageChange: (Int) -> Unit,
     randomAvailable: Boolean,
     onOpenRandom: () -> Unit,
+    onStartSelection: (() -> Unit)? = null,
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -85,6 +87,15 @@ fun GalleryListMenu(
         }
 
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.selection_start)) },
+                leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                enabled = onStartSelection != null,
+                onClick = {
+                    expanded = false
+                    onStartSelection?.invoke()
+                },
+            )
             menuActions { expanded = false }
 
             DropdownMenuItem(

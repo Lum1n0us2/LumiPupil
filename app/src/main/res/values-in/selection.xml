@@ -1,0 +1,11 @@
+<resources>
+    <string name="selection_start">Pilih karya</string>
+    <string name="selection_count">%1$d dipilih</string>
+    <string name="selection_page">Pilih semua di halaman ini</string>
+    <string name="selection_clear">Batalkan pilihan</string>
+    <string name="selection_actions">Aksi</string>
+    <string name="selection_add_favorites">Tambahkan ke favorit</string>
+    <string name="selection_remove_favorites">Hapus dari favorit</string>
+    <string name="selection_delete_title">Hapus %1$d unduhan?</string>
+    <string name="selection_delete_message">Unduhan yang belum selesai dari karya terpilih akan dihentikan. Riwayat baca dan favorit tetap tersimpan.</string>
+</resources>

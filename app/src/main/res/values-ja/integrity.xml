@@ -1,0 +1,10 @@
+<resources>
+    <string name="download_verify">整合性を確認して修復</string>
+    <string name="download_cancel_verify">検査をキャンセル</string>
+    <string name="download_verifying">ページを確認中…</string>
+    <string name="download_verified">%1$d 作品を確認 · %2$d ページを修復</string>
+    <string name="download_verify_failed">保存したファイルを確認できません。フォルダーと作品情報を確認してください。</string>
+    <string name="download_verify_busy">保存が完了した作品を選択してください。</string>
+    <string name="download_space_pages">ダウンロードに約 %1$s 必要です。空き容量は %2$s です。容量を確保して再試行してください。</string>
+    <string name="download_space_zip">ZIP の保存に約 %1$s 必要です。空き容量は %2$s です。容量を確保して再試行してください。</string>
+</resources>

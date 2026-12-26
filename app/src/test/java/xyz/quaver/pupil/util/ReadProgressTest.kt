@@ -115,6 +115,27 @@ class ReadProgressTest {
     }
 
     @Test
+    fun verticalResumeTracksTheTopPageEvenWhenMorePagesWereRead() = runTest {
+        val progress = ReadProgress(20, 20).advancedTo(9, 20, 8, 0.375)
+        assertEquals(ReadProgress(20, 20, 8, 0.375), read(write(mapOf(1 to progress)))[1])
+        assertEquals(8, progress.openingPage(20, 0, restoring = false, webtoon = true))
+        assertEquals(1, progress.openingPage(20, 0, restoring = false, webtoon = false))
+        assertEquals(12, progress.openingPage(20, 12, restoring = false, webtoon = true))
+        assertEquals(1, progress.openingPage(6, 0, restoring = true, webtoon = true))
+    }
+
+    @Test
+    fun legacyProgressAndNewHorizontalReadsHaveNoVerticalOffset() = runTest {
+        val old = read("""{"1":{"page":12,"pageCount":15,"lastPage":10}}""").getValue(1)
+        assertNull(old.verticalOffset)
+        assertEquals(12, old.openingPage(15, 0, false, webtoon = true))
+        val scroll = old.advancedTo(11, 15, 11, 0.25)
+        assertNull(scroll.advancedTo(13, 15, 13).verticalOffset)
+        assertNull(scroll.advancedTo(12, 15, 20, 0.7).verticalOffset)
+        assertNull(scroll.advancedTo(12, 15, 11, Double.NaN).verticalOffset)
+    }
+
+    @Test
     fun `the first read starts the progress`() {
         assertEquals(ReadProgress(5, 20), null.advancedTo(5, 20))
     }

@@ -11,15 +11,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.setMaxConcurrentRequests
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.util.AutoBackupPlan
+import xyz.quaver.pupil.util.AutoBackupState
+import xyz.quaver.pupil.util.AutoBackups
+import xyz.quaver.pupil.util.BackupIssue
 import xyz.quaver.pupil.util.BackupPreview
 import xyz.quaver.pupil.util.currentBackup
 import xyz.quaver.pupil.util.readBackup
 import xyz.quaver.pupil.util.restoreBackup
+import xyz.quaver.pupil.util.selectBackupFolder
 import xyz.quaver.pupil.util.updateTranslations
 
 internal class BackupViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -27,6 +33,29 @@ internal class BackupViewModel(private val app: Application) : AndroidViewModel(
         private set
     var busy by mutableStateOf(false)
         private set
+
+    private val automatic = AutoBackups.get(app)
+    val automaticState = automatic.state.catch { emit(AutoBackupState(issue = BackupIssue.SAVE)) }
+
+    fun selectFolder(uri: Uri) = runTask(R.string.auto_backup_folder_error) {
+        withContext(Dispatchers.IO) {
+            val label = app.contentResolver.selectBackupFolder(uri)
+            automatic.configure { it.copy(enabled = true, folder = uri.toString(), label = label) }
+        }
+    }
+
+    fun configureBackup(change: (AutoBackupPlan) -> AutoBackupPlan) = runTask(R.string.auto_backup_folder_error) {
+        withContext(Dispatchers.IO) { automatic.configure(change) }
+    }
+
+    fun backupNow() = runTask(R.string.backup_save_failed) {
+        val message = when (automatic.save()) {
+            BackupIssue.NONE -> R.string.settings_backup_file_created
+            BackupIssue.SAVE -> R.string.backup_save_failed
+            BackupIssue.CLEANUP -> R.string.auto_backup_cleanup_error
+        }
+        Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+    }
 
     fun export(uri: Uri) = runTask(R.string.backup_save_failed) {
         withContext(Dispatchers.IO) {

@@ -43,6 +43,8 @@ enum class DownloadFailure {
 
     /** The loose pages belong to a paused or failed save in another folder. */
     OTHER_DESTINATION,
+
+    INTEGRITY,
 }
 
 /** What to put in front of the user for a [DownloadFailure]. */
@@ -52,6 +54,7 @@ fun DownloadFailure.message(): Int = when (this) {
     DownloadFailure.STORAGE -> R.string.download_failed_storage
     DownloadFailure.NETWORK -> R.string.download_failed_network
     DownloadFailure.OTHER_DESTINATION -> R.string.download_pending_elsewhere
+    DownloadFailure.INTEGRITY -> R.string.download_verify_failed
 }
 
 /** How far a gallery's download has got. */
