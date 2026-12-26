@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
@@ -85,6 +86,13 @@ internal class PaperPagerState(
         return true
     }
 
+    fun beginDrag(change: PointerInputChange, dx: Float, reversed: Boolean): Int {
+        // An outward drag at either end must cancel the tap at the finger's release position.
+        change.consume()
+        val side = if (dx > 0f) 1 else -1
+        return if (begin(if (reversed) -side else side)) side else 0
+    }
+
     fun drag(fraction: Float) {
         if (effectsEnabled) progress = fraction
     }
@@ -132,11 +140,12 @@ private fun Modifier.paperGestures(state: PaperPagerState, reversed: Boolean) = 
                     val dy = abs(change.position.y - down.position.y)
                     if (!change.pressed || dy > slop && dy > abs(dx)) break
                     if (abs(dx) <= slop || abs(dx) <= dy * 1.5f) continue
-                    side = if (dx > 0f) 1 else -1
-                    if (!state.begin(if (reversed) -side else side)) break
+                    side = state.beginDrag(change, dx, reversed)
+                    if (side == 0) break
+                } else {
+                    change.consume()
                 }
 
-                change.consume()
                 val gap = if (side > 0) width - down.position.x else down.position.x
                 val travel = side * dx
                 state.drag(paperProgress(travel / width, gap / width, 40.dp.toPx() / width))

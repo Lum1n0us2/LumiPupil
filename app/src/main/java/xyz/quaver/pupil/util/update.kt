@@ -49,12 +49,16 @@ import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.network.pupilClient
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.ui.MainComposeActivity
 import java.io.File
+import java.io.IOException
+import java.lang.ref.WeakReference
 import java.util.*
 import java.util.concurrent.TimeUnit
 
 const val UPDATE_DOWNLOAD_ID = "update_download_id"
 const val UPDATE_DOWNLOAD_VERSION = "update_download_version"
+internal const val UPDATE_DOWNLOAD_URL = "update_download_url"
 const val LAST_UPDATE_CHECK = "last_github_update_success"
 internal const val LAST_UPDATE_ATTEMPT = "last_github_update_attempt"
 const val UPDATE_IGNORED_AT = "update_ignored_at"
@@ -81,7 +85,7 @@ suspend fun getReleases(url: String): JsonArray = try {
 suspend fun checkUpdate(url: String): JsonObject? =
     selectUpdate(getReleases(url), BuildConfig.VERSION_NAME, settings.value.beta)
 
-private fun ComponentActivity.openReleases() {
+private fun Activity.openReleases() {
     val path = if (settings.value.beta) "releases" else "releases/latest"
     val url = Uri.parse("${getString(R.string.github)}/$path")
     try {
@@ -96,12 +100,18 @@ private fun ComponentActivity.showUpdateStatus(message: Int) {
         .setTitle("${getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}")
         .setMessage(message)
         .setNeutralButton(R.string.update_open_releases) { _, _ -> openReleases() }
-        .setPositiveButton(android.R.string.ok, null)
+        .apply {
+            if (message == R.string.update_check_failed) {
+                setPositiveButton(R.string.reader_fab_retry) { _, _ -> checkUpdate(this@showUpdateStatus, force = true) }
+                setNegativeButton(android.R.string.cancel, null)
+            } else setPositiveButton(android.R.string.ok, null)
+        }
         .show()
 }
 
 fun checkUpdate(context: ComponentActivity, force: Boolean = false): Job = context.lifecycleScope.launch {
-    if (!force && offerFinishedDownload(context)) return@launch
+    val queued = Preferences.get<Long>(UPDATE_DOWNLOAD_ID)
+    if (queued != -1L && offerUpdateDownload(context, queued, force)) return@launch
     val now = System.currentTimeMillis()
     if (!force && !isUpdateCheckDue(
             Preferences[LAST_UPDATE_CHECK, 0L], Preferences[UPDATE_IGNORED_AT, 0L], now,
@@ -130,44 +140,14 @@ fun checkUpdate(context: ComponentActivity, force: Boolean = false): Job = conte
         return@launch
     }
 
-    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    val queued: Long = Preferences[UPDATE_DOWNLOAD_ID]
-    if (queued != -1L && Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == version) {
-        when (withContext(Dispatchers.IO) { downloadStatusOf(downloadManager, queued) }) {
-            DownloadManager.STATUS_SUCCESSFUL -> {
-                offerUpdateInstall(context, queued)
-                return@launch
-            }
-            DownloadManager.STATUS_PENDING,
-            DownloadManager.STATUS_RUNNING,
-            DownloadManager.STATUS_PAUSED -> {
-                if (force) Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-        }
-    }
-
+    if (Preferences.get<Long>(UPDATE_DOWNLOAD_ID) != -1L) return@launch
     val note = context.getString(R.string.update_release_note, version, releaseNotes(update, Locale.getDefault()))
     AlertDialog.Builder(context)
         .setTitle(R.string.update_title)
         .setMessage(Markwon.create(context).toMarkdown(note))
         .setNeutralButton(R.string.update_open_releases) { _, _ -> context.openReleases() }
         .setPositiveButton(R.string.main_download) { _, _ ->
-            try {
-                if (queued != -1L) downloadManager.remove(queued)
-                val target = File(context.getExternalFilesDir(null), "LumiPupil.apk").also { it.delete() }
-                val request = DownloadManager.Request(Uri.parse(url))
-                    .setTitle(context.getText(R.string.update_notification_description))
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationUri(Uri.fromFile(target))
-
-                val id = downloadManager.enqueue(request)
-                Preferences[UPDATE_DOWNLOAD_VERSION] = version
-                Preferences[UPDATE_DOWNLOAD_ID] = id
-                Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
-            } catch (_: RuntimeException) {
-                context.openReleases()
-            }
+            enqueueUpdate(context, -1L, version, url)
         }
         .setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
             if (!force) Preferences[UPDATE_IGNORED_AT] = System.currentTimeMillis()
@@ -175,37 +155,69 @@ fun checkUpdate(context: ComponentActivity, force: Boolean = false): Job = conte
         .show()
 }
 
-private suspend fun offerFinishedDownload(context: Context): Boolean {
-    val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
-    if (id == -1L || !isNewerVersion(Preferences[UPDATE_DOWNLOAD_VERSION], BuildConfig.VERSION_NAME))
-        return false
+private fun enqueueUpdate(activity: Activity, previousId: Long, version: String, url: String) {
+    if (Preferences.get<Long>(UPDATE_DOWNLOAD_ID) != previousId) return
+    if (previousId != -1L) discardUpdateDownload(activity, previousId)
 
-    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    if (withContext(Dispatchers.IO) { downloadStatusOf(downloadManager, id) } != DownloadManager.STATUS_SUCCESSFUL)
-        return false
+    try {
+        val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val directory = activity.getExternalFilesDir(null) ?: throw IOException("Storage unavailable")
+        // A removed request can still be deleting its file when a retry starts.
+        val target = File(directory, "LumiPupil-${UUID.randomUUID()}.apk")
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle(activity.getText(R.string.update_notification_description))
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationUri(Uri.fromFile(target))
 
-    offerUpdateInstall(context, id)
-    return true
+        val id = manager.enqueue(request)
+        if (id < 0) throw IOException("Could not queue update")
+        Preferences.edit()
+            .putString(UPDATE_DOWNLOAD_VERSION, version)
+            .putString(UPDATE_DOWNLOAD_URL, url)
+            .putLong(UPDATE_DOWNLOAD_ID, id)
+            .apply()
+        Toast.makeText(activity, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
+    } catch (_: Exception) {
+        showDownloadFailure(activity, -1L, version, url, R.string.update_download_failed_description)
+    }
+}
+
+private var downloadDialog = WeakReference<AlertDialog>(null)
+
+private fun showDownloadFailure(activity: Activity, id: Long, version: String, url: String, message: Int) {
+    val dialog = AlertDialog.Builder(activity)
+        .setTitle(R.string.update_download_failed)
+        .setMessage(message)
+        .setPositiveButton(R.string.reader_fab_retry) { _, _ -> enqueueUpdate(activity, id, version, url) }
+        .setNeutralButton(R.string.update_open_releases) { _, _ ->
+            discardUpdateDownload(activity, id)
+            activity.openReleases()
+        }
+        .setNegativeButton(android.R.string.cancel) { _, _ -> discardUpdateDownload(activity, id) }
+        .setOnCancelListener { discardUpdateDownload(activity, id) }
+        .show()
+    downloadDialog = WeakReference(dialog)
 }
 
 private fun installDialog(activity: Activity, id: Long, uri: Uri) =
     AlertDialog.Builder(activity)
         .setTitle(R.string.update_download_completed)
         .setMessage(R.string.update_download_completed_description)
-        .setPositiveButton(android.R.string.ok) { _, _ -> activity.startActivity(installIntent(uri)) }
+        .setPositiveButton(android.R.string.ok) { _, _ ->
+            if (id == Preferences.get<Long>(UPDATE_DOWNLOAD_ID)) activity.startActivity(installIntent(uri))
+        }
         .setNegativeButton(android.R.string.cancel) { _, _ -> discardUpdateDownload(activity, id) }
         .setOnCancelListener { discardUpdateDownload(activity, id) }
 
-/**
- * Turning the offer down throws the apk away rather than remembering it, so the
- * dialog stops coming back on every resume and the next update check starts over
- * from the ordinary offer to download.
- */
 private fun discardUpdateDownload(context: Context, id: Long) {
-    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
-
-    Preferences.remove(UPDATE_DOWNLOAD_ID)
-    Preferences.remove(UPDATE_DOWNLOAD_VERSION)
+    if (id == -1L || id != Preferences.get<Long>(UPDATE_DOWNLOAD_ID)) return
+    Preferences.edit()
+        .remove(UPDATE_DOWNLOAD_ID)
+        .remove(UPDATE_DOWNLOAD_VERSION)
+        .remove(UPDATE_DOWNLOAD_URL)
+        .apply()
+    NotificationManagerCompat.from(context).cancel(R.id.notification_id_update)
+    runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
 }
 
 private fun installIntent(uri: Uri) = Intent(Intent.ACTION_VIEW).apply {
@@ -213,80 +225,105 @@ private fun installIntent(uri: Uri) = Intent(Intent.ACTION_VIEW).apply {
     setDataAndType(uri, MimeTypeMap.getSingleton().getMimeTypeFromExtension("apk"))
 }
 
-private fun downloadStatusOf(downloadManager: DownloadManager, id: Long): Int? =
-    downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
+private data class DownloadResult(
+    val status: Int? = null,
+    val reason: Int? = null,
+    val uri: Uri? = null,
+)
 
-        val status = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-
-        if (status < 0) null else cursor.getInt(status)
-    }
-
-private fun installUriOf(context: Context, id: Long): Uri? {
-    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-    return downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-
-        val status = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-        if (status < 0 || cursor.getInt(status) != DownloadManager.STATUS_SUCCESSFUL) return@use null
-
-        val localUri = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
-
-        if (localUri < 0) return@use null
-
-        cursor.getString(localUri)?.let {
-            val uri = Uri.parse(it)
-
-            when (uri.scheme) {
-                "file" ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                        FileProvider.getUriForFile(context, context.applicationContext.packageName + ".provider", File(uri.path!!))
-                    else
-                        uri
-                "content" -> uri
-                else -> null
-            }
+private fun installUriOf(context: Context, value: String): Uri? {
+    val uri = Uri.parse(value)
+    return when (uri.scheme) {
+        "file" -> {
+            val file = File(uri.path ?: return null)
+            if (!file.isFile || file.length() == 0L) return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                FileProvider.getUriForFile(context, context.applicationContext.packageName + ".provider", file)
+            else uri
         }
+        "content" -> uri.takeIf {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize != 0L } == true
+        }
+        else -> null
     }
 }
 
-/**
- * Hands a finished download to the package installer: a dialog when the user is
- * looking at the app, a notification when they are not. Called from the
- * DownloadManager broadcast and again from the next update check, because a
- * broadcast to a stopped package is dropped and would otherwise leave the apk on
- * disk with nothing to open it.
- *
- * Main thread only.
- */
-fun offerUpdateInstall(context: Context, id: Long) {
-    val uri = installUriOf(context, id) ?: return
+private fun readDownload(context: Context, id: Long): DownloadResult = try {
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        val reason = if (status == DownloadManager.STATUS_FAILED)
+            cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) else null
+        val uri = if (status == DownloadManager.STATUS_SUCCESSFUL)
+            cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+                ?.let { installUriOf(context, it) } else null
+        DownloadResult(status, reason, uri)
+    } ?: DownloadResult()
+} catch (_: Exception) {
+    DownloadResult()
+}
 
-    Pupil.instance.resumedActivity?.let {
-        installDialog(it, id, uri).show()
-        return
+// A stopped app can miss the completion broadcast. Check its saved request on
+// resume before applying the release feed cooldown. A retry replaces its ID.
+internal suspend fun offerUpdateDownload(context: Context, id: Long, manual: Boolean = false): Boolean {
+    if (id == -1L || id != Preferences.get<Long>(UPDATE_DOWNLOAD_ID)) return false
+    val version = Preferences.get<String>(UPDATE_DOWNLOAD_VERSION)
+    if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) {
+        // On the first launch after installation, retire the completed request
+        // and its APK even when the next release check is still days away.
+        discardUpdateDownload(context, id)
+        return false
+    }
+    val result = withContext(Dispatchers.IO) { readDownload(context, id) }
+    val action = updateDownloadAction(id, Preferences[UPDATE_DOWNLOAD_ID], result.status, result.reason, result.uri != null)
+    if (action == UpdateDownloadAction.IGNORE) return true
+    if (action == UpdateDownloadAction.WAIT) {
+        if (manual) Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
+        return true
     }
 
-    notifyUpdateDownloaded(context, uri)
+    val activity = (context.applicationContext as? Pupil)?.resumedActivity
+        ?: (context as? ComponentActivity)?.takeIf { it.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+    if (activity == null || activity.isFinishing || activity.isDestroyed) {
+        notifyUpdateResult(context, result.uri)
+        return true
+    }
+    // A completion broadcast and onResume may finish their queries together.
+    if (downloadDialog.get()?.isShowing == true) return true
+    NotificationManagerCompat.from(context).cancel(R.id.notification_id_update)
+    if (action == UpdateDownloadAction.INSTALL) {
+        downloadDialog = WeakReference(installDialog(activity, id, requireNotNull(result.uri)).show())
+    } else {
+        val message = if (action == UpdateDownloadAction.NO_SPACE) R.string.download_failed_out_of_space
+            else R.string.update_download_failed_description
+        val url = retryApkUrl(context.getString(R.string.github), version, Preferences[UPDATE_DOWNLOAD_URL])
+        showDownloadFailure(activity, id, version, url, message)
+    }
+    return true
 }
 
 @SuppressLint("MissingPermission")
-private fun notifyUpdateDownloaded(context: Context, uri: Uri) {
+private fun notifyUpdateResult(context: Context, uri: Uri?) {
     if (!checkNotificationEnabled(context)) return
 
+    val intent = if (uri != null) installIntent(uri) else
+        Intent(context, MainComposeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val pendingIntent = PendingIntent.getActivity(
         context,
         System.currentTimeMillis().toInt(),
-        installIntent(uri),
+        intent,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_IMMUTABLE else 0
     )
 
+    val title = if (uri != null) R.string.update_download_completed else R.string.update_download_failed
+    val body = if (uri != null) R.string.update_download_completed_description else R.string.update_download_retry_notification
     val notification = NotificationCompat.Builder(context, "update")
-        .setSmallIcon(android.R.drawable.stat_sys_download_done)
-        .setContentTitle(context.getText(R.string.update_download_completed))
-        .setContentText(context.getText(R.string.update_download_completed_description))
+        .setSmallIcon(if (uri != null) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
+        .setContentTitle(context.getText(title))
+        .setContentText(context.getText(body))
         .setContentIntent(pendingIntent)
+        .setAutoCancel(true)
         .build()
 
     NotificationManagerCompat.from(context).notify(R.id.notification_id_update, notification)

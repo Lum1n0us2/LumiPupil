@@ -268,17 +268,20 @@ fun FavoritableTagChip(
             onLongClick = { banMenuExpanded = true },
             content = content,
             rightIcon = { _, _ ->
-                if (showFavoriteToggle) Icon(
-                    imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
-                    ),
-                    modifier = Modifier
-                        .clickable { favoriteTags.toggle(parsed) }
-                        .padding(8.dp)
-                        .size(20.dp),
-                )
-                else Spacer(Modifier.width(16.dp))
+                if (showFavoriteToggle) {
+                    IconButton(
+                        onClick = { favoriteTags.toggle(parsed) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
+                            contentDescription = stringResource(
+                                if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
+                            ),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else Spacer(Modifier.width(16.dp))
             },
         )
 
@@ -552,7 +555,7 @@ internal fun TagChip(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 leftIcon(area, tagPart)
-                content(area, tagPart)
+                Box(Modifier.weight(1f, fill = false).padding(vertical = 4.dp)) { content(area, tagPart) }
                 rightIcon(area, tagPart)
             }
         }

@@ -76,6 +76,9 @@
     <string name="update_check_failed">Tidak dapat memeriksa pembaruan. Coba lagi atau buka rilis di GitHub.</string>
     <string name="update_open_releases">Rilis GitHub</string>
     <string name="update_title">Pembaruan tersedia</string>
+    <string name="update_download_failed">Gagal mengunduh pembaruan</string>
+    <string name="update_download_failed_description">Periksa koneksi internet dan ruang penyimpanan yang tersedia, lalu coba lagi.</string>
+    <string name="update_download_retry_notification">Buka aplikasi untuk mencoba lagi.</string>
     <string name="update_download_completed">Unduhan Pembaruan Selesai</string>
     <string name="update_download_completed_description">Tap disini untuh memperbarui</string>
     <string name="update_notification_description">Mengunduh pembaruan&#8230;</string>

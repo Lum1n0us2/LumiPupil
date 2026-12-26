@@ -18,7 +18,6 @@
 
 package xyz.quaver.pupil.ui.compose.reader
 
-import android.net.Uri
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +44,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,11 +59,17 @@ import coil3.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import me.saket.telephoto.ExperimentalTelephotoApi
+import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableImageState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.util.SpreadBitmap
+import xyz.quaver.pupil.util.SpreadLayout
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadFailure
 import xyz.quaver.pupil.util.downloader.Downloads
@@ -78,7 +85,7 @@ private const val SPREAD_MAX_ZOOM = 4f
 private sealed interface SpreadImage {
     data class Loading(val progress: Float) : SpreadImage
     data class Failed(val reason: DownloadFailure) : SpreadImage
-    data class Ready(val images: List<Uri>, val originals: List<Uri>) : SpreadImage
+    data class Ready(val images: List<SpreadBitmap>, val originals: List<SpreadBitmap>) : SpreadImage
 }
 
 /**
@@ -106,6 +113,7 @@ fun ReaderSpread(
     modifier: Modifier = Modifier,
     visiblePages: IntRange = IntRange.EMPTY,
     onDisplayed: (Int) -> Unit = {},
+    onReadyChange: (Boolean) -> Unit = {},
 ) = key(galleryID, pages) {
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
@@ -123,7 +131,7 @@ fun ReaderSpread(
                 val images = withContext(Dispatchers.IO) { pages.map { cache.getImage(it) } }
 
                 if (images.all { it != null }) {
-                    val originals = images.map { it!!.uri }
+                    val originals = images.map { SpreadBitmap(it!!.uri) }
                     value = SpreadImage.Ready(context.spreadImages(cache, pages, originals), originals)
                     return@produceState
                 }
@@ -154,12 +162,12 @@ fun ReaderSpread(
                 var useOriginals by remember { mutableStateOf(false) }
                 val images = if (useOriginals) current.originals else current.images
                 val split = images.size > 1
-                val displayed = images.mapIndexed { index, uri ->
-                    key(index, uri) {
+                val displayed = images.mapIndexed { index, bitmap ->
+                    key(index, bitmap) {
                         var loaded by remember(size) { mutableStateOf(false) }
                         val request = remember(size) {
                             ImageRequest.Builder(context)
-                                .data(uri)
+                                .data(bitmap.uri)
                                 .size(Size((size.width / images.size).coerceAtLeast(1), size.height.coerceAtLeast(1)))
                                 .error(R.drawable.image_broken_variant)
                                 .listener(
@@ -179,11 +187,12 @@ fun ReaderSpread(
                         val onClick = remember {
                             { offset: Offset -> currentOnTap(spreadTap(index, offset.x, width)) }
                         }
-                        val onLongClick = remember {
+                        val onLongClick = remember(state, size) {
                             { offset: Offset ->
-                                currentOnLongPress(
-                                    if (split) pages[index] else pressedPage(pages, offset.x / width.coerceAtLeast(1))
-                                )
+                                if (loaded && state.isImageDisplayed) {
+                                    val page = pressedPage(pages, index, bitmap.layout, state.imageBounds(), offset)
+                                    if (page != null) currentOnLongPress(page)
+                                }
                             }
                         }
                         ZoomableAsyncImage(
@@ -202,6 +211,12 @@ fun ReaderSpread(
                         loaded && state.isImageDisplayed
                     }
                 }
+                if (displayed.isNotEmpty() && displayed.all { it }) {
+                    DisposableEffect(Unit) {
+                        onReadyChange(true)
+                        onDispose { onReadyChange(false) }
+                    }
+                }
                 displayedSpreadEnd(pages, visiblePages, displayed)?.let { last ->
                     SideEffect { onDisplayed(last) }
                 }
@@ -213,11 +228,8 @@ fun ReaderSpread(
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { currentOnTap(it.x / size.width.coerceAtLeast(1)) },
-                            onLongPress = {
-                                currentOnLongPress(
-                                    pressedPage(pages, it.x / size.width.coerceAtLeast(1))
-                                )
-                            },
+                            // Consume the hold without turning a page while no image is available.
+                            onLongPress = {},
                         )
                     },
                 verticalArrangement = Arrangement.Center,
@@ -240,8 +252,30 @@ fun ReaderSpread(
     }
 }
 
-/** The page of a spread under a press, from the fraction across it. */
-private fun pressedPage(pages: List<Int>, x: Float) = pages[if (x < 0.5f) 0 else pages.lastIndex]
+/** Measure the full transformed image, including the portions outside the viewport. */
+@OptIn(ExperimentalTelephotoApi::class)
+private fun ZoomableImageState.imageBounds(): Rect = with(zoomableState.coordinateSystem) {
+    contentBounds(clipToViewport = false).rectIn(CoordinateSpace.Viewport)
+}
+
+internal fun pressedPage(
+    pages: List<Int>,
+    imageIndex: Int,
+    layout: SpreadLayout?,
+    bounds: Rect,
+    press: Offset,
+): Int? {
+    if (press !in bounds) return null
+    // Each fallback image has its own viewport and gesture detector.
+    if (layout == null) return pages.getOrNull(imageIndex)
+
+    val x = (press.x - bounds.left) * layout.width / bounds.width
+    val y = (press.y - bounds.top) * layout.height / bounds.height
+    val index = layout.pages.indexOfFirst {
+        x >= it.left && x < it.right && y >= it.top && y < it.bottom
+    }
+    return pages.getOrNull(index)
+}
 
 internal fun spreadTap(index: Int, x: Float, width: Int) = index * 0.5f + x / width.coerceAtLeast(1)
 

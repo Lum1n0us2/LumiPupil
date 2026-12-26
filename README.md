@@ -2,7 +2,7 @@
 
 [Pupil 6.1.3](https://codeberg.org/pupil/Pupil/src/commit/de60ad2b862d624bb34ffbcd94111fadd1715508) 기반의 Android용 Hitomi.la 뷰어입니다.
 
-[최신 APK 다운로드](https://github.com/Lum1n0us2/LumiPupil/releases/latest) · [변경 내역](release-notes/1.1.2.md)
+[최신 APK 다운로드](https://github.com/Lum1n0us2/LumiPupil/releases/latest) · [변경 내역](release-notes/1.1.3.md)
 
 ## 설치
 

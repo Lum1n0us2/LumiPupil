@@ -68,6 +68,9 @@
     <string name="update_check_failed">更新を確認できませんでした。再試行するか、GitHub のリリースを開いてください。</string>
     <string name="update_open_releases">GitHub で見る</string>
     <string name="update_title">最新版あり</string>
+    <string name="update_download_failed">アップデートのダウンロードに失敗しました</string>
+    <string name="update_download_failed_description">インターネット接続と空き容量を確認して、もう一度お試しください。</string>
+    <string name="update_download_retry_notification">アプリを開いて再試行してください。</string>
     <string name="update_download_completed">ダウンロードが完了しました</string>
     <string name="update_download_completed_description">ここをクリックして更新</string>
     <string name="update_notification_description">最新版をダウンロード中&#8230;</string>

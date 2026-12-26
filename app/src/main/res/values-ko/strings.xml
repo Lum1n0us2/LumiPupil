@@ -120,6 +120,9 @@
     <string name="settings_download_folder_internal">내부 저장공간</string>
     <string name="settings_download_folder_removable">외부 SD카드</string>
     <string name="settings_download_folder_available">%s 사용 가능</string>
+    <string name="update_download_failed">업데이트 다운로드 실패</string>
+    <string name="update_download_failed_description">인터넷 연결과 저장 공간을 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="update_download_retry_notification">앱을 열어 다시 시도하세요.</string>
     <string name="update_download_completed">다운로드가 완료되었습니다</string>
     <string name="update_download_completed_description">여기를 클릭해서 업데이트를 진행할 수 있습니다</string>
     <string name="settings_beta">베타 채널에서 업데이트</string>

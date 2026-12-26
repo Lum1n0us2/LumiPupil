@@ -23,6 +23,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,15 +74,53 @@ internal fun <T> mergeOrOriginals(originals: List<T>, merge: () -> T): List<T> {
     }
 }
 
-suspend fun Context.spreadImages(cache: Cache, pages: List<Int>, originals: List<Uri>): List<Uri> =
-    withContext(Dispatchers.IO) {
-        mergeOrOriginals(originals) {
-            val name = pages.joinToString("-", "spread-", ".webp")
-            val file = cache.cacheFolder.getChild(name)
-            if (file.length() <= 0L) mergeSpread(originals, file)
-            file.uri
-        }
+internal data class SpreadBitmap(val uri: Uri, val layout: SpreadLayout? = null)
+
+internal data class SpreadLayout(val sample: Int, val pages: List<IntRect>) {
+    val width = pages.last().right
+    val height = pages.maxOf { it.bottom }
+}
+
+/** Use the same sampled pixel rectangles for drawing and for long presses. */
+internal fun spreadLayout(sizes: List<IntSize>): SpreadLayout {
+    if (sizes.isEmpty() || sizes.any { it.width <= 0 || it.height <= 0 })
+        throw IOException("Could not measure spread")
+
+    var sample = 1
+    while (sizes.sumOf { it.width.toLong() / sample } * sizes.maxOf { it.height / sample } > MAX_SPREAD_PIXELS)
+        sample *= 2
+
+    val height = sizes.maxOf { it.height / sample }
+    var left = 0
+    val pages = sizes.map {
+        val w = it.width / sample
+        val h = it.height / sample
+        if (w <= 0 || h <= 0) throw IOException("Invalid page dimensions")
+        val top = (height - h) / 2
+        IntRect(left, top, left + w, top + h).also { left += w }
     }
+    return SpreadLayout(sample, pages)
+}
+
+internal suspend fun Context.spreadImages(
+    cache: Cache,
+    pages: List<Int>,
+    originals: List<SpreadBitmap>,
+): List<SpreadBitmap> = withContext(Dispatchers.IO) {
+    mergeOrOriginals(originals) {
+        // The files actually served can be smaller than the gallery metadata.
+        val layout = spreadLayout(originals.map { image ->
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(image.uri).use { BitmapFactory.decodeStream(it, null, options) }
+            IntSize(options.outWidth, options.outHeight)
+        })
+        // Old sampled spreads rounded page widths differently depending on the decoder.
+        val suffix = if (layout.sample == 1) ".webp" else "-sampled.webp"
+        val file = cache.cacheFolder.getChild(pages.joinToString("-", "spread-", suffix))
+        if (file.length() <= 0L) mergeSpread(originals, file, layout)
+        SpreadBitmap(file.uri, layout)
+    }
+}
 
 internal fun writeSpread(target: File, encode: (OutputStream) -> Boolean) {
     val temp = File.createTempFile(target.name, ".tmp", target.parentFile)
@@ -93,34 +133,15 @@ internal fun writeSpread(target: File, encode: (OutputStream) -> Boolean) {
     }
 }
 
-private fun Context.mergeSpread(uris: List<Uri>, target: File) {
-    // The served image is smaller than the gallery says, so it is measured.
-    val bounds = uris.map { uri ->
-        BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-            contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, this) }
-        }
-    }
-
-    var sample = 1
-    if (bounds.any { it.outWidth <= 0 || it.outHeight <= 0 })
-        throw IOException("Could not measure ${target.name}")
-
-    while (bounds.sumOf { it.outWidth.toLong() / sample } * bounds.maxOf { it.outHeight / sample } > MAX_SPREAD_PIXELS)
-        sample *= 2
-
-    val width = bounds.sumOf { it.outWidth / sample }
-    val height = bounds.maxOf { it.outHeight / sample }
-
-    if (width <= 0 || height <= 0)
-        throw IOException("Invalid dimensions for ${target.name}")
-
+private fun Context.mergeSpread(images: List<SpreadBitmap>, target: File, layout: SpreadLayout) {
+    val width = layout.width
+    val height = layout.height
     val config =
         if (width * height > MAX_ARGB_SPREAD_PIXELS) Bitmap.Config.RGB_565
         else Bitmap.Config.ARGB_8888
 
     val options = BitmapFactory.Options().apply {
-        inSampleSize = sample
+        inSampleSize = layout.sample
         inPreferredConfig = config
     }
 
@@ -128,16 +149,16 @@ private fun Context.mergeSpread(uris: List<Uri>, target: File) {
 
     try {
         val canvas = Canvas(merged)
-        var left = 0
 
-        uris.forEach { uri ->
-            val bitmap = contentResolver.openInputStream(uri).use {
+        images.forEachIndexed { index, image ->
+            val bitmap = contentResolver.openInputStream(image.uri).use {
                 BitmapFactory.decodeStream(it, null, options)
             } ?: throw IOException("Could not decode a page of ${target.name}")
 
             try {
-                canvas.drawBitmap(bitmap, left.toFloat(), ((height - bitmap.height) / 2).toFloat(), null)
-                left += bitmap.width
+                val frame = layout.pages[index]
+                val dest = android.graphics.Rect(frame.left, frame.top, frame.right, frame.bottom)
+                canvas.drawBitmap(bitmap, null, dest, null)
             } finally {
                 bitmap.recycle()
             }

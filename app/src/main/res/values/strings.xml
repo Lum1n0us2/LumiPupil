@@ -101,6 +101,9 @@
     <string name="update_check_failed">Could not check for updates. Try again or open GitHub Releases.</string>
     <string name="update_open_releases">GitHub Releases</string>
     <string name="update_title">Update available</string>
+    <string name="update_download_failed">Update download failed</string>
+    <string name="update_download_failed_description">Check your connection and available storage, then try again.</string>
+    <string name="update_download_retry_notification">Open the app to retry.</string>
     <string name="update_download_completed">Download Completed</string>
     <string name="update_download_completed_description">Click here to update</string>
     <string name="update_notification_description">Downloading update&#8230;</string>

@@ -22,9 +22,12 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import xyz.quaver.pupil.util.Preferences
 import xyz.quaver.pupil.util.UPDATE_DOWNLOAD_ID
-import xyz.quaver.pupil.util.offerUpdateInstall
+import xyz.quaver.pupil.util.offerUpdateDownload
 
 class UpdateBroadcastReceiver : BroadcastReceiver() {
 
@@ -37,7 +40,14 @@ class UpdateBroadcastReceiver : BroadcastReceiver() {
 
         if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -2) != downloadId) return
 
-        offerUpdateInstall(context, downloadId)
+        val result = goAsync()
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            try {
+                offerUpdateDownload(context, downloadId)
+            } finally {
+                result.finish()
+            }
+        }
     }
 
 }

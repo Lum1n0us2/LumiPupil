@@ -31,13 +31,16 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -144,6 +147,7 @@ class UpdateEndToEndTest {
         if (id != -1L) downloadManager.remove(id)
         Preferences.remove(UPDATE_DOWNLOAD_ID)
         Preferences.remove(UPDATE_DOWNLOAD_VERSION)
+        Preferences.remove(UPDATE_DOWNLOAD_URL)
 
         downloadTarget.delete()
         notificationManager.cancel(R.id.notification_id_update)
@@ -256,7 +260,7 @@ class UpdateEndToEndTest {
     }
 
     @Test
-    fun failedDownloadsNeverOfferInstallation() {
+    fun aFailedUpdateOffersRetryAndNeverOffersInstallation(): Unit = runBlocking {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
         notificationManager.cancel(R.id.notification_id_update)
         val target = downloadTarget.also { it.delete() }
@@ -264,11 +268,41 @@ class UpdateEndToEndTest {
             DownloadManager.Request(Uri.parse("http://127.0.0.1:${server.port}/gone"))
                 .setDestinationUri(Uri.fromFile(target))
         )
+        Preferences[UPDATE_DOWNLOAD_VERSION] = "99.99.99"
         Preferences[UPDATE_DOWNLOAD_ID] = id
         assertEquals(DownloadManager.STATUS_FAILED, awaitDownload(id))
 
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { offerUpdateInstall(context, id) }
-        assertNull(activeUpdateNotification())
+        withContext(Dispatchers.Main) { offerUpdateDownload(context, id) }
+        val failure = awaitUpdateNotification()
+        assertEquals(context.getString(R.string.update_download_failed), failure.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertNotNull(failure.contentIntent)
+
+        Preferences[LAST_UPDATE_CHECK] = System.currentTimeMillis()
+        ActivityScenario.launch(MainComposeActivity::class.java).use {
+            awaitUpdateDialog(R.string.update_download_failed)
+            onView(withText(R.string.reader_fab_retry)).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
+            assertEquals(-1L, Preferences.get<Long>(UPDATE_DOWNLOAD_ID))
+        }
+    }
+
+    @Test
+    fun aCompletedInstallationRetiresOnlyItsOwnRequest(): Unit = runBlocking {
+        val id = downloadManager.enqueue(
+            DownloadManager.Request(Uri.parse("http://127.0.0.1:${server.port}/download/installed.apk"))
+                .setDestinationUri(Uri.fromFile(downloadTarget.also { it.delete() }))
+        )
+        assertEquals(DownloadManager.STATUS_SUCCESSFUL, awaitDownload(id))
+        Preferences[UPDATE_DOWNLOAD_VERSION] = BuildConfig.VERSION_NAME.removeSuffix("-DEBUG")
+        Preferences[UPDATE_DOWNLOAD_ID] = id
+
+        withContext(Dispatchers.Main) {
+            offerUpdateDownload(context, id + 1)
+            assertEquals(id, Preferences.get<Long>(UPDATE_DOWNLOAD_ID))
+            offerUpdateDownload(context, id)
+        }
+        assertEquals(-1L, Preferences.get<Long>(UPDATE_DOWNLOAD_ID))
+        assertNull(intColumnOf(id, DownloadManager.COLUMN_STATUS))
     }
 
     @Test
@@ -294,6 +328,7 @@ class UpdateEndToEndTest {
                 .setTitle(context.getText(R.string.update_notification_description))
                 .setDestinationUri(Uri.fromFile(target))
         )
+        Preferences[UPDATE_DOWNLOAD_VERSION] = "99.99.99"
         Preferences[UPDATE_DOWNLOAD_ID] = id
 
         assertEquals(
@@ -375,8 +410,9 @@ class UpdateEndToEndTest {
             activeUpdateNotification()
         )
 
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { offerUpdateInstall(context, id) }
+        Preferences[UPDATE_DOWNLOAD_VERSION] = "99.99.99"
         Preferences[UPDATE_DOWNLOAD_ID] = id
+        withContext(Dispatchers.Main) { offerUpdateDownload(context, id) }
 
         assertNotNull(
             "a download that finished unheard was never handed to the installer",
@@ -424,8 +460,8 @@ class UpdateEndToEndTest {
         }
     """
 
-    private fun awaitUpdateDialog() {
-        val title = context.getString(R.string.update_title)
+    private fun awaitUpdateDialog(titleId: Int = R.string.update_title) {
+        val title = context.getString(titleId)
         val deadline = System.currentTimeMillis() + 30_000
 
         while (true) {
@@ -446,9 +482,7 @@ class UpdateEndToEndTest {
 
         while (System.currentTimeMillis() < deadline) {
             when (val status = intColumnOf(id, DownloadManager.COLUMN_STATUS)) {
-                DownloadManager.STATUS_SUCCESSFUL -> return status
-                DownloadManager.STATUS_FAILED ->
-                    fail("download failed with reason ${intColumnOf(id, DownloadManager.COLUMN_REASON)}")
+                DownloadManager.STATUS_SUCCESSFUL, DownloadManager.STATUS_FAILED -> return status
                 null -> fail("DownloadManager forgot about download $id")
             }
 

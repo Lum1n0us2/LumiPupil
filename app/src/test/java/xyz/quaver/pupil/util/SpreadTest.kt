@@ -1,5 +1,7 @@
 package xyz.quaver.pupil.util
 
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +14,21 @@ import java.io.OutputStream
 
 class SpreadTest {
     @get:Rule val cache = TemporaryFolder()
+
+    @Test
+    fun sampledPageFramesMatchTheCanvasWithoutRoundingGaps() {
+        val layout = spreadLayout(listOf(IntSize(2001, 3501), IntSize(3301, 4001)))
+        assertEquals(2, layout.sample)
+        assertEquals(IntRect(0, 125, 1000, 1875), layout.pages[0])
+        assertEquals(IntRect(1000, 0, 2650, 2000), layout.pages[1])
+        assertEquals(2650, layout.width)
+        assertEquals(2000, layout.height)
+    }
+
+    @Test(expected = IOException::class)
+    fun invalidImageBoundsAbortTheMerge() {
+        spreadLayout(listOf(IntSize(600, 800), IntSize.Zero))
+    }
 
     @Test
     fun singlePagesBypassTheMerger() {

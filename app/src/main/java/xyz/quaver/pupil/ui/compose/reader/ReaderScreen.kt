@@ -81,6 +81,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -356,35 +357,8 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     LaunchedEffect(keyFocus) { keyFocus.requestFocus() }
 
-    model.pageTurnInterval?.let { interval ->
-        DisposableEffect(view) {
-            view.keepScreenOn = true
-            onDispose { view.keepScreenOn = false }
-        }
-
-        LaunchedEffect(interval, paper, spreads) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                while (true) {
-                    delay(interval * 1000L)
-
-                    if (paper == null && listState.layoutInfo.totalItemsCount == 0) continue
-
-                    val atEnd = if (paper != null) paper.current == paper.lastIndex else !listState.canScrollForward
-                    if (atEnd) {
-                        model.pageTurnInterval = null
-                        return@repeatOnLifecycle
-                    }
-
-                    turn(1)
-                }
-            }
-        }
-    }
-
     val eyeBlink = remember { EyeBlinkState() }
-
-    if (model.cameraEnabled)
-        EyeBlinkCamera(eyeBlink) { turn(if (reversed) -it else it) }
+    val readySpreads = remember(galleryID) { mutableStateMapOf<List<Int>, Boolean>() }
 
     var cameraDialogTitle by remember { mutableStateOf<Int?>(null) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -610,6 +584,39 @@ fun ReaderScreen(model: ReaderViewModel) {
     val background = MaterialTheme.colorScheme.background
     val downloadedPages = rememberDownloadedPages(galleryID, model.pageCount)
 
+    val overlayOpen = optionsOpen || pageGridOpen || timerDialogShown || confirmRemove ||
+        cameraDialogTitle != null || pageToSave > 0 || !settings.readerPresetsIntroduced
+    val busy = if (paper != null) paper.target >= 0 else listState.isScrollInProgress || turnTarget != null
+    val current = paper?.current ?: listState.firstVisibleItemIndex
+    val interval = model.pageTurnInterval
+    val autoReady = (interval != null || model.cameraEnabled) && resumed && !overlayOpen && !busy &&
+        visibleSpreadsReady(spreads, current, model.visiblePages, readySpreads.keys)
+
+    if (model.cameraEnabled) {
+        EyeBlinkCamera(eyeBlink) { direction ->
+            val delta = if (reversed) -direction else direction
+            if (autoReady && spreadDownloaded(spreads.getOrNull(current + delta), downloadedPages))
+                turn(delta)
+        }
+    }
+
+    if (interval != null) {
+        DisposableEffect(view) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+
+        val atEnd = current == spreads.lastIndex || (paper == null && !listState.canScrollForward)
+        ReaderTurnTimer(
+            seconds = interval,
+            current = current,
+            ready = autoReady && (atEnd || spreadDownloaded(spreads.getOrNull(current + 1), downloadedPages)),
+            atEnd = atEnd,
+        ) {
+            if (atEnd) model.pageTurnInterval = null else turn(1)
+        }
+    }
+
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
@@ -662,6 +669,9 @@ fun ReaderScreen(model: ReaderViewModel) {
                     onTap = onTap,
                     visiblePages = model.visiblePages,
                     onDisplayed = model::onSpreadDisplayed,
+                    onReadyChange = { ready ->
+                        if (ready) readySpreads[spread] = true else readySpreads.remove(spread)
+                    },
                     onLongPress = { page ->
                         keepChrome()
                         targetPage = page + 1

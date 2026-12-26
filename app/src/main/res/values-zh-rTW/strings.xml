@@ -72,6 +72,9 @@
     <string name="update_check_failed">無法檢查更新。請再試一次或前往 GitHub 發行頁面。</string>
     <string name="update_open_releases">GitHub 發行頁面</string>
     <string name="update_title">有可用更新</string>
+    <string name="update_download_failed">更新下載失敗</string>
+    <string name="update_download_failed_description">請確認網路連線與可用儲存空間，然後再試一次。</string>
+    <string name="update_download_retry_notification">開啟應用程式即可重試。</string>
     <string name="update_download_completed">下載已完成</string>
     <string name="update_download_completed_description">按此更新</string>
     <string name="update_notification_description">正下載更新&#8230;</string>
