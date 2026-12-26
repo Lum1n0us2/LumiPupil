@@ -48,11 +48,15 @@ private fun JsonObject.text(field: String) = (this[field] as? JsonPrimitive)?.co
 internal fun JsonObject.releaseVersion() = text("tag_name")?.removePrefix("v").orEmpty()
 
 fun getApkUrl(release: JsonObject): String? {
-    val name = "LumiPupil-v${release.releaseVersion()}.apk"
+    val tag = release.text("tag_name")?.removePrefix("v")
     val assets = release["assets"] as? JsonArray ?: return null
     return assets.filterIsInstance<JsonObject>().firstNotNullOfOrNull { asset ->
-        if (asset.text("name") != name || (asset.containsKey("state") && asset.text("state") != "uploaded")) null
-        else asset.text("browser_download_url")?.takeIf { it.isNotBlank() }
+        val name = asset.text("name") ?: return@firstNotNullOfOrNull null
+        if (!name.startsWith("LumiPupil-v") || !name.endsWith(".apk")) return@firstNotNullOfOrNull null
+        val number = name.removePrefix("LumiPupil-v").removeSuffix(".apk")
+        if (version(number) == null || (tag != null && number != tag)) return@firstNotNullOfOrNull null
+        if (asset.containsKey("state") && asset.text("state") != "uploaded") return@firstNotNullOfOrNull null
+        asset.text("browser_download_url")?.takeIf { it.isNotBlank() }
     }
 }
 
