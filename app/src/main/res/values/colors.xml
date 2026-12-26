@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#4fc3f7</color>
-    <color name="colorPrimaryDark">#0093c4</color>
-    <color name="colorAccent">#D81B60</color>
+    <color name="colorPrimary">#0066FF</color>
+    <color name="colorPrimaryDark">#004AC2</color>
+    <color name="colorAccent">#0066FF</color>
 
     <color name="material_light_blue_300">#4fc3f7</color>
     <color name="material_light_blue_700">#0288d1</color>
@@ -11,5 +11,4 @@
     <color name="material_green_a700">#00c853</color>
     <color name="material_orange_500">#ff9800</color>
 
-    <color name="gallery_card">#ffffff</color>
 </resources>

@@ -96,7 +96,7 @@ class UpdateEndToEndTest {
 
     private val releasesUrl get() = "http://127.0.0.1:${server.port}/releases"
 
-    private val downloadTarget get() = File(context.getExternalFilesDir(null), "Pupil.apk")
+    private val downloadTarget get() = File(context.getExternalFilesDir(null), "LumiPupil.apk")
 
     @Before
     fun setUp() {
@@ -168,7 +168,7 @@ class UpdateEndToEndTest {
         )
 
         val apkUrl = getApkUrl(latest)
-        assertNotNull("the newest stable release has no asset matching Pupil-v*.apk", apkUrl)
+        assertNotNull("the newest stable release has no asset matching LumiPupil-v*.apk", apkUrl)
 
         val connection = (URL(apkUrl!!).openConnection() as HttpURLConnection).apply { requestMethod = "HEAD" }
         try {
@@ -382,7 +382,7 @@ class UpdateEndToEndTest {
     private fun release(
         tag: String,
         prerelease: Boolean,
-        assetName: String = "Pupil-v$tag.apk"
+        assetName: String = "LumiPupil-v$tag.apk"
     ) = """
         {
           "tag_name": "$tag",

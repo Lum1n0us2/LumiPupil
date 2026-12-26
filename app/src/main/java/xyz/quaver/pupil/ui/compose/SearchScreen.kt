@@ -72,6 +72,7 @@ fun SearchScreen(
     }
 
     GalleryList(
+        title = stringResource(R.string.app_name),
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,

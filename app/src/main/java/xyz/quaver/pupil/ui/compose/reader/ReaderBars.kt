@@ -68,9 +68,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.ui.compose.TagColors
-
-private const val BAR_ALPHA = 0.85f
 
 private val PageLabelWidth = 40.dp
 
@@ -84,7 +81,7 @@ private val SliderInsideCorner = 2.dp
 
 @Composable
 private fun ReaderBar(content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.background.copy(alpha = BAR_ALPHA), content = content)
+    Surface(color = MaterialTheme.colorScheme.surface, content = content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +119,7 @@ fun ReaderTopBar(
                 Icon(
                     painterResource(if (favorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty),
                     contentDescription = stringResource(R.string.reader_action_favorite),
-                    tint = TagColors.Favorite,
+                    tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

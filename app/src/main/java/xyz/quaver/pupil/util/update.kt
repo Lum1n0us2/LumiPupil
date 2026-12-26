@@ -77,16 +77,14 @@ suspend fun checkUpdate(url: String) : JsonObject? {
     return releases.firstOrNull {
         settings.value.beta || it.jsonObject["prerelease"]?.jsonPrimitive?.booleanOrNull == false
     }?.let {
-        if (it.jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull == BuildConfig.VERSION_NAME)
-            null
-        else
-            it.jsonObject
+        val version = it.jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v")
+        if (version == null || version == BuildConfig.VERSION_NAME) null else it.jsonObject
     }
 }
 
 fun getApkUrl(releases: JsonObject) : String? {
     return releases["assets"]?.jsonArray?.firstOrNull {
-        Regex("Pupil-v.+\\.apk").matches(it.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: "")
+        Regex("LumiPupil-v.+\\.apk").matches(it.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: "")
     }.let {
         it?.jsonObject?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
     }
@@ -95,7 +93,7 @@ fun getApkUrl(releases: JsonObject) : String? {
 fun checkUpdate(context: Context, force: Boolean = false) {
 
     fun extractReleaseNote(update: JsonObject, locale: Locale) : String {
-        val markdown = update["body"]!!.jsonPrimitive.content
+        val markdown = update["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
         val target = when(locale.language) {
             "ko" -> "한국어"
@@ -149,7 +147,7 @@ fun checkUpdate(context: Context, force: Boolean = false) {
         val update =
             checkUpdate(context.getString(R.string.release_url)) ?: return@launch
 
-        val version = update["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@launch
+        val version = update["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v") ?: return@launch
         val url = getApkUrl(update) ?: return@launch
 
         val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -179,7 +177,7 @@ fun checkUpdate(context: Context, force: Boolean = false) {
                 if (queued != -1L)
                     downloadManager.remove(queued)
 
-                val target = File(context.getExternalFilesDir(null), "Pupil.apk").also {
+                val target = File(context.getExternalFilesDir(null), "LumiPupil.apk").also {
                     it.delete()
                 }
 

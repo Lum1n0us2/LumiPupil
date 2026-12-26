@@ -22,7 +22,7 @@
 
     <string name="unable_to_connect">Gagal tersambung ke hitomi.la</string>
 
-    <string name="lock_corrupted">Berkas kunci rusak! Dimohon untuk menginstal ulang Pupil</string>
+    <string name="lock_corrupted">Berkas kunci rusak! Dimohon untuk menginstal ulang LumiPupil</string>
 
     <string name="main_no_result">Hasil kosong</string>
 
@@ -198,7 +198,7 @@
 
     <string name="settings_download_folder_name">Pola nama folder</string>
     <string name="settings_invalid_download_folder_name">Pola nama folder mengandung karakter yang tidak sah.</string>
-    <string name="settings_download_folder_name_message">%s akan digantikan dengan nilai yang disesuaikan\n\n%s</string>
+    <string name="settings_download_folder_name_message">%1$s akan digantikan dengan nilai yang disesuaikan\n\n%2$s</string>
     <string name="settings_download_folder">Folder unduhan</string>
     <string name="settings_download_archive">Simpan unduhan sebagai ZIP</string>
     <string name="settings_download_archive_summary">Setiap unduhan baru disimpan sebagai satu berkas .zip, bukan folder berisi gambar. Galeri yang sudah diunduh tetap dalam bentuk saat disimpan.</string>
@@ -269,7 +269,7 @@
     <string name="settings_lock_remove_message">Hilangkan kunci?</string>
     <string name="settings_lock_wrong_confirm">Kunci berbeda dari sebelumnya, silahkan coba lagi.</string>
     
-    <string name="settings_lock_fingerprint_prompt">Kunci Sidik Jari Pupil™</string>
+    <string name="settings_lock_fingerprint_prompt">Kunci Sidik Jari LumiPupil™</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">Kami perlu bukti bahwa anda memang ras terkuat dibumi.</string>
 
     <!-- SETTINGS/DEFAULT QUERY DIALOG -->
@@ -315,7 +315,7 @@
     <string name="search_history_clear">Hapus semua pencarian terakhir</string>
     <string name="search_watchlist_title">Daftar pantauan</string>
     <string name="search_watchlist_back">Kembali ke kueri</string>
-    <string name="search_watchlist_empty">Pencarian yang Anda pantau muncul di sini. Pupil memeriksanya di latar belakang dan memberi tahu temuannya.</string>
+    <string name="search_watchlist_empty">Pencarian yang Anda pantau muncul di sini. LumiPupil memeriksanya di latar belakang dan memberi tahu temuannya.</string>
     <string name="search_watchlist_remove">Berhenti memantau</string>
     <string name="search_watchlist_check_now">Periksa sekarang</string>
     <plurals name="search_watchlist_new">

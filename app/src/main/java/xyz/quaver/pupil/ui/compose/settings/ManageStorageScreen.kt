@@ -21,7 +21,7 @@ package xyz.quaver.pupil.ui.compose.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -137,7 +137,7 @@ fun ManageStorageScreen(onBack: () -> Unit) {
 
 private fun progressWhile(running: Boolean): (@Composable () -> Unit)? =
     if (running) {
-        { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) }
+        { LinearProgressIndicator(modifier = Modifier.size(48.dp, 4.dp)) }
     } else null
 
 private suspend fun recoverDownloads(context: Context) {

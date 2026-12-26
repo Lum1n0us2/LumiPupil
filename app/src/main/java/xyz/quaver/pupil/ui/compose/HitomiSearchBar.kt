@@ -21,10 +21,9 @@ package xyz.quaver.pupil.ui.compose
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateTo
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -33,20 +32,20 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -54,9 +53,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
@@ -66,19 +64,19 @@ import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Female
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Male
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,7 +86,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -99,19 +96,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import kotlinx.coroutines.delay
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.hitomi.SearchQuery
@@ -155,13 +155,6 @@ private val iconMap: Map<String, ImageVector> = mapOf(
     "language" to Icons.Default.Translate,
     "tag" to Icons.AutoMirrored.Filled.Label,
 )
-
-object TagColors {
-    val Female = Color(0xFFD81B60)
-    val Male = Color(0xFF1976D2)
-    val Favorite = Color(0xFFFF9800)
-    val ReadLater = Color(0xFF00897B)
-}
 
 /** Hitomi's language names to the flag that stands in for the Translate icon. */
 private val languageIconMap: Map<String, Int> = mapOf(
@@ -264,7 +257,7 @@ fun FavoritableTagChip(
     Box {
         TagChip(
             tag = tag,
-            isFavorite = isFavorite,
+            highlighted = isFavorite,
             enabled = enabled,
             onClick = onClick,
             onLongClick = { banMenuExpanded = true },
@@ -276,9 +269,9 @@ fun FavoritableTagChip(
                         if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
                     ),
                     modifier = Modifier
-                        .padding(start = 4.dp, end = 8.dp)
-                        .size(20.dp)
-                        .clickable { favoriteTags.toggle(parsed) },
+                        .clickable { favoriteTags.toggle(parsed) }
+                        .padding(8.dp)
+                        .size(20.dp),
                 )
                 else Spacer(Modifier.width(16.dp))
             },
@@ -349,15 +342,7 @@ fun TagSuggestionRow(
             onClick = onClick,
             onLongClick = { banMenuExpanded = true },
             icon = {
-                CompositionLocalProvider(
-                    LocalContentColor provides when (area) {
-                        "male" -> TagColors.Male
-                        "female" -> TagColors.Female
-                        else -> LocalContentColor.current
-                    },
-                ) {
-                    TagChipIcon(area, tagPart)
-                }
+                TagChipIcon(area, tagPart)
             },
             trailing = {
                 Icon(
@@ -365,11 +350,11 @@ fun TagSuggestionRow(
                     contentDescription = stringResource(
                         if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
                     ),
-                    tint = if (isFavorite) TagColors.Favorite else LocalContentColor.current,
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable { favoriteTags.toggle(parsed) }
-                        .padding(8.dp)
+                        .padding(14.dp)
                         .size(20.dp),
                 )
             },
@@ -393,7 +378,7 @@ fun FavoriteArtistsSuggestionRow(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Star,
                 contentDescription = null,
-                tint = TagColors.Favorite,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .padding(4.dp)
                     .size(24.dp),
@@ -412,7 +397,7 @@ fun ReadLaterSuggestionRow(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Bookmark,
                 contentDescription = null,
-                tint = TagColors.ReadLater,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .padding(4.dp)
                     .size(24.dp),
@@ -471,7 +456,7 @@ fun FavoriteArtistsChip(
 ) {
     TagChip(
         tag = stringResource(R.string.search_favorite_artists),
-        isFavorite = true,
+        highlighted = true,
         enabled = onClick != null,
         onClick = { onClick?.invoke() },
         leftIcon = { _, _ ->
@@ -496,7 +481,7 @@ fun ReadLaterChip(
 ) {
     TagChip(
         tag = stringResource(R.string.search_read_later),
-        containerColor = TagColors.ReadLater,
+        highlighted = true,
         enabled = onClick != null,
         onClick = { onClick?.invoke() },
         leftIcon = { _, _ ->
@@ -521,8 +506,7 @@ fun ReadLaterChip(
 @Composable
 fun TagChip(
     tag: String,
-    isFavorite: Boolean = false,
-    containerColor: Color? = null,
+    highlighted: Boolean = false,
     enabled: Boolean = true,
     onClick: (String) -> Unit = { },
     onLongClick: (() -> Unit)? = null,
@@ -534,23 +518,15 @@ fun TagChip(
         if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
     }
 
-    val surfaceColor = containerColor ?: if (isFavorite) TagColors.Favorite else when (area) {
-        "male" -> TagColors.Male
-        "female" -> TagColors.Female
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-
-    val contentColor =
-        if (surfaceColor == MaterialTheme.colorScheme.surfaceVariant)
-            MaterialTheme.colorScheme.onSurfaceVariant
-        else
-            Color.White
+    val surfaceColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer
+    else MaterialTheme.colorScheme.surfaceVariant
+    val contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
-        modifier = Modifier.height(32.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.heightIn(min = 32.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = surfaceColor,
-        shadowElevation = 8.dp,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
@@ -576,46 +552,89 @@ fun TagChip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    FlowRow(
-        modifier = modifier.padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        content = { content() },
-    )
+internal fun galleryHeaderHeight() = with(LocalDensity.current) {
+    if (LocalWindowInfo.current.containerSize.height < 480.dp.roundToPx()) 64.dp else 120.dp
 }
 
-/** Collapsed state: the active query as a horizontally scrolling chip row. */
 @Composable
-private fun Normal(
+internal fun GalleryHeader(
+    title: String,
     query: SearchQuery?,
     simplified: Boolean,
+    currentPage: Int,
+    maxPage: Int,
+    onSearch: () -> Unit,
+    onFilters: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        modifier = Modifier.height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(8.dp))
-
-            when (val text = query?.toQueryText().takeIf { simplified }) {
-                null -> QueryView(query)
-                else -> Text(text, style = MaterialTheme.typography.titleMedium)
+    val compact = galleryHeaderHeight() == 64.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (!compact) {
+            Row(
+                Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+                if (maxPage > 1 && width >= 360.dp && LocalDensity.current.fontScale <= 1.2f) {
+                    Text(
+                        text = "$currentPage / $maxPage",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 108.dp).padding(end = 8.dp),
+                    )
+                }
+                actions()
             }
-
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(8.dp))
         }
-
-        Row(content = actions)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClick = onSearch),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = if (query == null) null else stringResource(R.string.search_hint),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (val text = query?.toQueryText().takeIf { simplified }) {
+                        null -> QueryView(query)
+                        else -> Text(text, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                val filterCount = DefaultQuery.bannedTags.size + DefaultQuery.requiredTags.size
+                IconButton(onClick = onFilters) {
+                    Icon(
+                        imageVector = Icons.Default.FilterAlt,
+                        contentDescription = if (filterCount == 0) stringResource(R.string.search_filters_title)
+                        else stringResource(R.string.search_filters_action_count, filterCount),
+                        tint = if (filterCount == 0) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            if (compact) actions()
+        }
     }
 }
 
@@ -625,13 +644,14 @@ fun QueryView(query: SearchQuery?, topLevel: Boolean = true) {
     val borderModifier = if (topLevel) Modifier else Modifier.border(
         width = 0.5.dp,
         color = LocalContentColor.current,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
     )
 
     when (query) {
         null -> Text(
             stringResource(R.string.search_hint),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         is SearchQuery.Tag -> TagChip(query.toString(), enabled = false)
@@ -689,7 +709,7 @@ private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
 }
 
 /**
- * Floating search bar that expands over [content].
+ * The gallery header expands into a query editor over [content].
  *
  * [topOffset] is driven by the result list's nested scroll so the bar slides
  * away as you scroll down.
@@ -697,6 +717,9 @@ private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HitomiSearchBar(
+    title: String,
+    currentPage: Int,
+    maxPage: Int,
     query: SearchQuery?,
     onQueryChange: (SearchQuery?) -> Unit,
     topOffset: Int,
@@ -763,13 +786,8 @@ fun HitomiSearchBar(
         // expanded height has to leave that strip out to stay on screen.
         val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-        val transition = updateTransition(isFocused, label = "searchBarFocused")
-        val width by transition.animateDp(label = "searchBarWidth") { focused ->
-            if (focused) min(maxWidth, 1000.dp) else maxWidth
-        }
-        val height by transition.animateDp(label = "searchBarHeight") { focused ->
-            if (focused) maxHeight - statusBarHeight else 64.dp
-        }
+        val width = if (isFocused) min(maxWidth, 1000.dp) else maxWidth
+        val height = if (isFocused) maxHeight - statusBarHeight else galleryHeaderHeight()
 
         content()
 
@@ -779,39 +797,45 @@ fun HitomiSearchBar(
             visible = isFocused,
         )
 
-        val interactionSource = remember { MutableInteractionSource() }
-
-        ElevatedCard(
+        Surface(
             modifier = Modifier
                 .statusBarsPadding()
                 .imePadding()
                 .width(width)
                 .height(height)
-                .padding(8.dp)
                 .align(Alignment.TopCenter)
-                .absoluteOffset { IntOffset(0, topOffset) }
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                ) {
-                    when (state) {
-                        HitomiSearchBarState.NORMAL -> onStateChange(HitomiSearchBarState.SEARCH)
-                        HitomiSearchBarState.SEARCH -> onStateChange(HitomiSearchBarState.NORMAL)
-                        HitomiSearchBarState.FILTERS,
-                        HitomiSearchBarState.HISTORY,
-                        HitomiSearchBarState.WATCHLIST -> Unit
-                    }
-                },
-            shape = RoundedCornerShape(4.dp),
-            elevation = CardDefaults.elevatedCardElevation(if (isFocused) 16.dp else 8.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = colorResource(R.color.gallery_card),
-            ),
+                .absoluteOffset { IntOffset(0, topOffset) },
+            color = MaterialTheme.colorScheme.surface,
+            border = if (isFocused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         ) {
             when (state) {
-                HitomiSearchBarState.NORMAL -> Normal(query, simplified, actions)
+                HitomiSearchBarState.NORMAL -> GalleryHeader(
+                    title = title,
+                    query = query,
+                    simplified = simplified,
+                    currentPage = currentPage,
+                    maxPage = maxPage,
+                    onSearch = { onStateChange(HitomiSearchBarState.SEARCH) },
+                    onFilters = { onStateChange(HitomiSearchBarState.FILTERS) },
+                    actions = actions,
+                )
 
                 HitomiSearchBarState.SEARCH -> Column(Modifier.fillMaxSize()) {
+                    if (galleryHeaderHeight() > 64.dp) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.search_hint),
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { onStateChange(HitomiSearchBarState.NORMAL) }) {
+                                Icon(Icons.Default.Search, stringResource(R.string.search_hint), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                     val editorModifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()

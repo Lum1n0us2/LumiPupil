@@ -25,7 +25,7 @@
 
     <string name="unable_to_connect">沒法與hitomi.la建立連線</string>
 
-    <string name="lock_corrupted">檔案鎖發生錯誤！請重裝Pupil</string>
+    <string name="lock_corrupted">檔案鎖發生錯誤！請重裝LumiPupil</string>
 
     <string name="main_no_result">空無一物</string>
 
@@ -195,7 +195,7 @@
 
     <string name="settings_download_folder_name">資料夾命名模式</string>
     <string name="settings_invalid_download_folder_name">有無效的字元！</string>
-    <string name="settings_download_folder_name_message">%s 會被替換成對應的字元\n\n%s</string>
+    <string name="settings_download_folder_name_message">%1$s 會被替換成對應的字元\n\n%2$s</string>
     <string name="settings_download_folder">下載資料夾</string>
     <string name="settings_download_archive">下載儲存為 ZIP</string>
     <string name="settings_download_archive_summary">新下載的畫廊會存成單一 .zip 檔，而不是圖片資料夾。已下載的畫廊維持原本儲存的形式。</string>
@@ -261,7 +261,7 @@
     <string name="settings_lock_biometrics">生物辨識</string>
     <string name="settings_lock_fingerprint">指紋辨識</string>
     <string name="settings_lock_fingerprint_without_lock">只有在啟用其他鎖定方式後才能啟用指紋。</string>
-    <string name="settings_lock_fingerprint_prompt">Pupil Fingerprint Lock™</string>
+    <string name="settings_lock_fingerprint_prompt">LumiPupil Fingerprint Lock™</string>
     <string name="settings_lock_enabled">已啟用</string>
     <string name="settings_lock_confirm">重複一次以確認</string>
     <string name="settings_lock_remove_message">你想要移除鎖定嗎？</string>
@@ -319,7 +319,7 @@
     <string name="search_history_clear">清除所有最近搜尋</string>
     <string name="search_watchlist_title">追蹤清單</string>
     <string name="search_watchlist_back">返回查詢</string>
-    <string name="search_watchlist_empty">您追蹤的搜尋會顯示在這裡。Pupil 會在背景檢查，並告訴您找到的新內容。</string>
+    <string name="search_watchlist_empty">您追蹤的搜尋會顯示在這裡。LumiPupil 會在背景檢查，並告訴您找到的新內容。</string>
     <string name="search_watchlist_remove">取消追蹤</string>
     <string name="search_watchlist_check_now">立即檢查</string>
     <plurals name="search_watchlist_new">

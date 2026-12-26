@@ -156,7 +156,7 @@ private fun EyeBlinkCard(state: EyeBlinkState, modifier: Modifier = Modifier) {
         dotVisible = false
     }
 
-    Card(modifier, shape = RoundedCornerShape(16.dp)) {
+    Card(modifier, shape = RoundedCornerShape(4.dp)) {
         Box {
             Row {
                 EyeIcon(state.leftOpen)

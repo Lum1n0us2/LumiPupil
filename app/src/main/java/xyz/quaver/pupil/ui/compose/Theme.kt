@@ -19,98 +19,99 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import com.google.android.material.color.DynamicColors
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-// Fallback palettes for devices without dynamic color. Material 3 palettes
-// generated from the View theme's colorPrimary
-// (@color/colorPrimary, light blue 300) as the seed, so the two UIs read as the
-// same app while the port is only half done. Generated with the content variant
-// rather than the default tonal spot, which caps the primary palette at chroma
-// 36 and would wash the seed's 50 out to a grey-blue.
-private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF006688),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF4FC3F7),
-    onPrimaryContainer = Color(0xFF004E69),
-    inversePrimary = Color(0xFF75D1FF),
-    secondary = Color(0xFF3E6377),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFBFE5FC),
-    onSecondaryContainer = Color(0xFF42677B),
-    tertiary = Color(0xFF7E4799),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFDDA0F9),
-    onTertiaryContainer = Color(0xFF653080),
-    background = Color(0xFFF6FAFE),
-    onBackground = Color(0xFF171C1F),
-    surface = Color(0xFFF6FAFE),
-    onSurface = Color(0xFF171C1F),
-    surfaceVariant = Color(0xFFD9E4EC),
-    onSurfaceVariant = Color(0xFF3E484F),
-    surfaceTint = Color(0xFF006688),
-    inverseSurface = Color(0xFF2C3134),
-    inverseOnSurface = Color(0xFFEDF1F5),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF93000A),
-    outline = Color(0xFF6E7980),
-    outlineVariant = Color(0xFFBDC8D0),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFF6FAFE),
-    surfaceDim = Color(0xFFD6DADF),
-    surfaceContainer = Color(0xFFEAEEF3),
-    surfaceContainerHigh = Color(0xFFE4E9ED),
-    surfaceContainerHighest = Color(0xFFDFE3E7),
-    surfaceContainerLow = Color(0xFFF0F4F8),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
+private val Ink = Color(0xFF1A1A1A)
+private val Graphite = Color(0xFF4A4A4A)
+private val Blue = Color(0xFF0066FF)
+private val Sky = Color(0xFF8FB8FF)
+private val Paper = Color.White
+
+internal val LightColorScheme = lightColorScheme(
+    primary = Blue, onPrimary = Paper,
+    primaryContainer = Color(0xFFE5EFFF), onPrimaryContainer = Color(0xFF003F9E),
+    inversePrimary = Sky,
+    secondary = Graphite, onSecondary = Paper,
+    secondaryContainer = Color(0xFFECEEF1), onSecondaryContainer = Ink,
+    tertiary = Ink, onTertiary = Paper,
+    tertiaryContainer = Color(0xFFE5EFFF), onTertiaryContainer = Color(0xFF003F9E),
+    background = Paper, onBackground = Ink,
+    surface = Paper, onSurface = Ink,
+    surfaceVariant = Color(0xFFF1F3F6), onSurfaceVariant = Graphite,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Ink, inverseOnSurface = Paper,
+    outline = Color(0xFF787B81), outlineVariant = Color(0xFFDBDEE3),
+    scrim = Ink,
+    surfaceBright = Paper, surfaceDim = Color(0xFFDFE1E5),
+    surfaceContainer = Color(0xFFF4F5F7),
+    surfaceContainerHigh = Color(0xFFEEF0F3),
+    surfaceContainerHighest = Color(0xFFE7E9ED),
+    surfaceContainerLow = Color(0xFFF8F9FA),
+    surfaceContainerLowest = Paper,
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF9ADBFF),
-    onPrimary = Color(0xFF003548),
-    primaryContainer = Color(0xFF4FC3F7),
-    onPrimaryContainer = Color(0xFF004E69),
-    inversePrimary = Color(0xFF006688),
-    secondary = Color(0xFFA6CCE2),
-    onSecondary = Color(0xFF083446),
-    secondaryContainer = Color(0xFF274D60),
-    onSecondaryContainer = Color(0xFF98BED4),
-    tertiary = Color(0xFFEEC4FF),
-    onTertiary = Color(0xFF4B1567),
-    tertiaryContainer = Color(0xFFDDA0F9),
-    onTertiaryContainer = Color(0xFF653080),
-    background = Color(0xFF0F1417),
-    onBackground = Color(0xFFDFE3E7),
-    surface = Color(0xFF0F1417),
-    onSurface = Color(0xFFDFE3E7),
-    surfaceVariant = Color(0xFF3E484F),
-    onSurfaceVariant = Color(0xFFBDC8D0),
-    surfaceTint = Color(0xFF75D1FF),
-    inverseSurface = Color(0xFFDFE3E7),
-    inverseOnSurface = Color(0xFF2C3134),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF889299),
-    outlineVariant = Color(0xFF3E484F),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF353A3D),
-    surfaceDim = Color(0xFF0F1417),
-    surfaceContainer = Color(0xFF1B2023),
-    surfaceContainerHigh = Color(0xFF262B2E),
-    surfaceContainerHighest = Color(0xFF303539),
-    surfaceContainerLow = Color(0xFF171C1F),
-    surfaceContainerLowest = Color(0xFF0A0F12),
+internal val DarkColorScheme = darkColorScheme(
+    primary = Sky, onPrimary = Color(0xFF092248),
+    primaryContainer = Color(0xFF17345E), onPrimaryContainer = Color(0xFFDDEBFF),
+    inversePrimary = Blue,
+    secondary = Color(0xFFCCD0D6), onSecondary = Ink,
+    secondaryContainer = Color(0xFF34373D), onSecondaryContainer = Paper,
+    tertiary = Paper, onTertiary = Ink,
+    tertiaryContainer = Color(0xFF17345E), onTertiaryContainer = Color(0xFFDDEBFF),
+    background = Color(0xFF141414), onBackground = Paper,
+    surface = Ink, onSurface = Paper,
+    surfaceVariant = Color(0xFF2A2C30), onSurfaceVariant = Color(0xFFCCCFD5),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Paper, inverseOnSurface = Ink,
+    outline = Color(0xFF90949C), outlineVariant = Color(0xFF41444A),
+    scrim = Color(0xFF0D0D0D),
+    surfaceBright = Color(0xFF383A3F), surfaceDim = Color(0xFF141414),
+    surfaceContainer = Color(0xFF222326),
+    surfaceContainerHigh = Color(0xFF292B2E),
+    surfaceContainerHighest = Color(0xFF33353A),
+    surfaceContainerLow = Ink,
+    surfaceContainerLowest = Color(0xFF141414),
+)
+
+private val FlatShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(2.dp),
+    medium = RoundedCornerShape(4.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(8.dp),
+)
+
+private fun type(size: Int, height: Int, weight: FontWeight, tracking: Float = 0f) =
+    TextStyle(
+        fontFamily = FontFamily.SansSerif, fontWeight = weight,
+        fontSize = size.sp, lineHeight = height.sp, letterSpacing = tracking.sp,
+    )
+
+private val FlatTypography = Typography(
+    displaySmall = type(36, 44, FontWeight.Bold, -0.8f),
+    headlineMedium = type(28, 36, FontWeight.Bold, -0.6f),
+    headlineSmall = type(24, 32, FontWeight.Bold, -0.4f),
+    titleLarge = type(20, 27, FontWeight.Bold, -0.25f),
+    titleMedium = type(16, 23, FontWeight.SemiBold),
+    titleSmall = type(14, 20, FontWeight.SemiBold),
+    bodyLarge = type(16, 25, FontWeight.Normal),
+    bodyMedium = type(14, 21, FontWeight.Normal),
+    bodySmall = type(12, 18, FontWeight.Normal),
+    labelLarge = type(14, 20, FontWeight.SemiBold, 0.1f),
+    labelMedium = type(12, 16, FontWeight.Medium, 0.15f),
+    labelSmall = type(11, 16, FontWeight.Medium, 0.15f),
 )
 
 @Composable
@@ -118,17 +119,10 @@ fun PupilTheme(
     useDarkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-
-    val colorScheme = when {
-        DynamicColors.isDynamicColorAvailable() ->
-            if (useDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        useDarkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (useDarkTheme) DarkColorScheme else LightColorScheme,
+        shapes = FlatShapes,
+        typography = FlatTypography,
         content = content,
     )
 }

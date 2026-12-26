@@ -19,6 +19,7 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +29,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -40,13 +45,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -62,11 +72,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -96,20 +110,19 @@ private val GalleryGridCells = BoundedAdaptiveCells(minWidth = 150.dp, maxWidth 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryList(
+    title: String,
     viewModel: GalleryListViewModel,
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     emptyMessage: String? = null,
+    onBrowse: (() -> Unit)? = null,
     noMatchMessage: String? = null,
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
-    // The bar is 64dp tall including its margin and sits below the status bar,
-    // which the list scrolls behind, so it has to cross that strip as well to
-    // leave the screen.
-    val searchBarSpace = 64.dp
+    val searchBarSpace = galleryHeaderHeight()
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val searchBarTravelPx = with(density) { (statusBarHeight + searchBarSpace).roundToPx() }
 
@@ -199,6 +212,9 @@ fun GalleryList(
     }
 
     HitomiSearchBar(
+        title = title,
+        currentPage = viewModel.currentPage,
+        maxPage = viewModel.maxPage,
         query = viewModel.query,
         onQueryChange = viewModel::onQueryChange,
         topOffset = viewModel.searchBarOffset,
@@ -267,32 +283,37 @@ fun GalleryList(
             ) {
                 val exception = viewModel.exception
                 val empty = viewModel.galleries.isEmpty()
+                val contentInset = statusBarHeight + searchBarSpace
+                val stateModifier = Modifier.align(Alignment.Center).padding(top = contentInset)
 
                 when {
                     exception != null -> ErrorState(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = stateModifier,
                         throwable = exception,
                         onRetry = viewModel::load,
                     )
 
-                    viewModel.loading && empty ->
-                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    viewModel.loading && empty -> GallerySkeleton(
+                        grid = grid,
+                        modifier = Modifier.padding(top = contentInset),
+                    )
 
                     // The query found galleries and every one of their blocks
                     // failed to arrive: a page that could not be built, rather
                     // than a search with nothing to show.
                     empty && viewModel.totalItems > 0 -> PageLoadFailed(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = stateModifier,
                         onRetry = viewModel::load,
                     )
 
                     empty && viewModel.query == null && emptyMessage != null -> NothingYet(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = stateModifier,
                         message = emptyMessage,
+                        onBrowse = onBrowse,
                     )
 
                     empty -> NoResult(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = stateModifier,
                         reason = viewModel.noResultReason,
                         fallback = noMatchMessage,
                         onRemoveTerm = { term ->
@@ -310,8 +331,8 @@ fun GalleryList(
                                 .fillMaxSize()
                                 .nestedScroll(nestedScroll),
                             contentPadding = PaddingValues(
-                                start = 4.dp,
-                                end = 4.dp,
+                                start = 12.dp,
+                                end = 12.dp,
                                 top = statusBarHeight + searchBarSpace + 8.dp,
                                 bottom = 8.dp,
                             ),
@@ -346,12 +367,12 @@ fun GalleryList(
                                     .nestedScroll(nestedScroll),
                                 // Leave room for the status bar and the floating search bar.
                                 contentPadding = PaddingValues(
-                                    start = 8.dp,
-                                    end = 8.dp,
+                                    start = 16.dp,
+                                    end = 16.dp,
                                     top = statusBarHeight + searchBarSpace + 8.dp,
                                     bottom = 8.dp,
                                 ),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 items(viewModel.galleries, key = { it.id }) { galleryBlock ->
                                     GalleryBlockCard(
@@ -374,13 +395,59 @@ fun GalleryList(
                     }
                 }
 
-                PullToRefreshDefaults.Indicator(
-                    state = pullToRefreshState,
-                    isRefreshing = viewModel.refreshing,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = statusBarHeight + searchBarSpace),
-                )
+                val refreshModifier = Modifier
+                    .padding(top = contentInset)
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                if (viewModel.refreshing) {
+                    LinearProgressIndicator(modifier = refreshModifier)
+                } else if (pullToRefreshState.distanceFraction > 0f) {
+                    LinearProgressIndicator(
+                        progress = { pullToRefreshState.distanceFraction.coerceIn(0f, 1f) },
+                        modifier = refreshModifier,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GallerySkeleton(grid: Boolean, modifier: Modifier = Modifier) {
+    val loading = stringResource(R.string.reader_loading)
+    val area = modifier.fillMaxSize().semantics { contentDescription = loading }
+    if (grid) {
+        LazyVerticalGrid(
+            columns = GalleryGridCells,
+            modifier = area,
+            userScrollEnabled = false,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(12) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Placeholder(Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+                    Placeholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = area,
+            userScrollEnabled = false,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            items(6) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Placeholder(Modifier.galleryCover())
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Placeholder(Modifier.fillMaxWidth().height(22.dp))
+                        Placeholder(Modifier.fillMaxWidth(0.7f).height(16.dp))
+                        Placeholder(Modifier.fillMaxWidth(0.45f).height(16.dp))
+                    }
+                }
             }
         }
     }
@@ -388,16 +455,21 @@ fun GalleryList(
 
 /** A list nothing has been put in yet, which no search can explain. */
 @Composable
-private fun NothingYet(modifier: Modifier, message: String) {
-    ErrorMessage(modifier = modifier, kaomoji = "(・_・)") {
+private fun NothingYet(modifier: Modifier, message: String, onBrowse: (() -> Unit)?) {
+    ErrorMessage(modifier = modifier, icon = Icons.Default.CollectionsBookmark) {
         EmptyStateDetail(text = message)
+        if (onBrowse != null) {
+            Button(onClick = onBrowse, shape = RectangleShape) {
+                Text(stringResource(R.string.search_hint))
+            }
+        }
     }
 }
 
 /** A page whose galleries were all found and none of them could be fetched. */
 @Composable
 private fun PageLoadFailed(modifier: Modifier, onRetry: () -> Unit) {
-    ErrorMessage(modifier = modifier, kaomoji = "(×_×)⌒☆") {
+    ErrorMessage(modifier = modifier, icon = Icons.Default.CloudOff) {
         EmptyStateDetail(
             text = stringResource(R.string.main_page_load_failed),
             action = stringResource(R.string.reader_fab_retry),
@@ -420,8 +492,8 @@ private fun NoResult(
     onEditLanguages: () -> Unit,
     onEditFilters: () -> Unit,
 ) {
-    ErrorMessage(modifier = modifier, kaomoji = "(ﾟoﾟ;;") {
-        Text(stringResource(R.string.main_no_result))
+    ErrorMessage(modifier = modifier, icon = Icons.Default.SearchOff) {
+        Text(stringResource(R.string.main_no_result), style = MaterialTheme.typography.titleLarge)
 
         when (reason) {
             null -> if (fallback != null) EmptyStateDetail(text = fallback)
@@ -493,9 +565,9 @@ private fun EmptyStateDetail(
             textAlign = TextAlign.Center,
         )
 
-        if (term != null) QueryView(term)
+        if (term != null) Row(Modifier.horizontalScroll(rememberScrollState())) { QueryView(term) }
 
-        if (action != null) TextButton(onClick = onAction) { Text(action) }
+        if (action != null) Button(onClick = onAction, shape = RectangleShape) { Text(action) }
     }
 }
 
@@ -503,13 +575,13 @@ private fun EmptyStateDetail(
 private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> Unit) {
     var showDetail by remember { mutableStateOf(false) }
 
-    ErrorMessage(modifier = modifier, kaomoji = "(×_×)⌒☆") {
-        Text(stringResource(R.string.search_error_title))
+    ErrorMessage(modifier = modifier, icon = Icons.Default.CloudOff) {
+        Text(stringResource(R.string.search_error_title), style = MaterialTheme.typography.titleLarge)
         Row {
             TextButton(onClick = { showDetail = true }) {
                 Text(stringResource(R.string.search_error_detail))
             }
-            TextButton(onClick = onRetry) {
+            Button(onClick = onRetry, shape = RectangleShape) {
                 Text(stringResource(R.string.reader_fab_retry))
             }
         }
@@ -543,21 +615,22 @@ private fun ErrorState(modifier: Modifier, throwable: Throwable, onRetry: () -> 
     }
 }
 
-/** Kaomoji + message, matching the reference implementation's empty/error states. */
 @Composable
-fun ErrorMessage(
+internal fun ErrorMessage(
     modifier: Modifier = Modifier,
-    kaomoji: String,
+    icon: ImageVector,
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = kaomoji,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+            tint = MaterialTheme.colorScheme.primary,
         )
         content()
     }

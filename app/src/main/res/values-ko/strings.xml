@@ -68,7 +68,7 @@
     <string name="main_drawer_grouop_contact_discord">디스코드</string>
     <string name="settings_app_lock">앱 잠금</string>
     <string name="settings_app_lock_type">앱 잠금 종류</string>
-    <string name="settings_app_version_title">앱 버전(업데이트 확인)</string>
+    <string name="settings_app_version_title">GitHub에서 업데이트 확인</string>
     <string name="settings_lock_timeout">자동 잠금 시간</string>
     <string name="settings_lock_timeout_immediately">즉시</string>
     <string name="settings_lock_timeout_1">1분</string>
@@ -84,7 +84,7 @@
     <string name="settings_lock_wrong_confirm">잠금이 일치하지 않습니다. 다시 시도하세요.</string>
     <string name="settings_lock_none">없음</string>
     <string name="settings_lock_remove_message">잠금을 해제할까요?</string>
-    <string name="reader_loading">로딩중</string>
+    <string name="reader_loading">불러오는 중</string>
     <string name="main_menu_sort">정렬</string>
     <string name="ignore">무시</string>
     <string name="lock_corrupted">잠금 파일이 손상되었습니다! 앱을 재설치 해 주시기 바랍니다.</string>
@@ -145,7 +145,7 @@
     <string name="import_old_galleries_notification_done">가져오기 완료</string>
     <string name="main_fab_random">무작위 갤러리 열기</string>
     <string name="settings_lock_fingerprint_without_lock">지문 잠금은 다른 잠금 방식이 활성화 되어 있을 때만 사용 가능합니다</string>
-    <string name="settings_lock_fingerprint_prompt">Pupil 지문 인식™</string>
+    <string name="settings_lock_fingerprint_prompt">LumiPupil 지문 인식™</string>
     <string name="settings_lock_fingerprint_prompt_subtitle">힘세고 강한 지문 인식</string>
     <string name="default_query_dialog_filter_loli">판사님 저는 페도가 아닙니다</string>
     <string name="settings_user_id">유저 ID</string>
@@ -161,7 +161,7 @@
     <string name="downloader_running">다운로더 작동중…</string>
     <string name="settings_download_folder_name">폴더명 패턴</string>
     <string name="settings_invalid_download_folder_name">폴더 패턴에 사용할 수 없는 문자가 포함되어 있습니다</string>
-    <string name="settings_download_folder_name_message">지원되는 변수는 %s 입니다\n\n%s</string>
+    <string name="settings_download_folder_name_message">지원되는 변수는 %1$s 입니다\n\n%2$s</string>
     <string name="settings_manage_storage">저장소 관리</string>
     <string name="settings_oss">오픈 소스 라이선스</string>
     <string name="search_show_histories">검색 기록 보기</string>

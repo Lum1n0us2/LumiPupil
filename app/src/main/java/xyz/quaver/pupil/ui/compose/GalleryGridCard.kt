@@ -18,7 +18,9 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,11 +28,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -51,8 +52,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
-import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.SearchQuery
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.readProgress
 
 /**
@@ -102,15 +103,15 @@ fun GalleryGridCard(
 
     var menuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
 
-    ElevatedCard(
+    Card(
         modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onShowDetail),
-        shape = RoundedCornerShape(4.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = colorResource(R.color.gallery_card),
+        shape = RectangleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Box(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
+        Box(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.primary)) {
             RemoteImage(
                 url = galleryBlock.thumbnails.firstOrNull(),
                 modifier = Modifier
@@ -123,8 +124,9 @@ fun GalleryGridCard(
                 IconButton(
                     onClick = { menuExpanded = true },
                     modifier = Modifier
-                        .padding(4.dp)
-                        .size(32.dp),
+                        .size(48.dp)
+                        .padding(6.dp)
+                        .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
@@ -146,7 +148,7 @@ fun GalleryGridCard(
 
         Text(
             text = galleryBlock.displayTitle,
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleSmall,
             minLines = 2,
             maxLines = 2,

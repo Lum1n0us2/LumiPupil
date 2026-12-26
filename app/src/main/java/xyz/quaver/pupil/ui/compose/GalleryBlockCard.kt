@@ -18,6 +18,7 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,14 +30,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
@@ -47,13 +48,14 @@ import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,15 +72,16 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,12 +93,12 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.getGalleryInfo
 import xyz.quaver.pupil.hitomi.hitomiClient
-import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
@@ -107,10 +110,10 @@ import xyz.quaver.pupil.util.copyToClipboard
 import xyz.quaver.pupil.util.translations
 import xyz.quaver.pupil.util.wordCapitalize
 
-/** Master caps the chip group and hides the rest behind a "..." chip. */
 private const val MAX_CHIPS = 10
 
-private val ReadProgressColor = Color(0xFFE53935)
+internal fun Modifier.galleryCover() =
+    widthIn(max = 440.dp).fillMaxWidth(0.36f).aspectRatio(3f / 4f)
 
 /** Language code -> display name, straight from the `languages` string-array. */
 @Composable
@@ -120,13 +123,6 @@ internal fun rememberLanguageNames(): Map<String, String> {
     return remember(options) { options.toMap() }
 }
 
-/**
- * A 150dp thumbnail stretched to the height of the detail column, then a divider
- * and a footer holding the gallery ID, page count and favourite toggle.
- *
- * The overflow button beside the title opens [GalleryBlockMenu], which holds
- * everything the card offers to do with the gallery.
- */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun GalleryBlockCard(
@@ -154,7 +150,7 @@ fun GalleryBlockCard(
 
     SwipeRevealBox(
         key = galleryBlock.id,
-        shape = RoundedCornerShape(4.dp),
+        shape = RectangleShape,
         actions = { close ->
             GallerySwipeActions(
                 galleryBlock = galleryBlock,
@@ -163,36 +159,33 @@ fun GalleryBlockCard(
             )
         },
     ) {
-        ElevatedCard(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onShowDetail),
-            shape = RoundedCornerShape(4.dp),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = colorResource(R.color.gallery_card),
+            shape = RectangleShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
             ),
         ) {
-            Row(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant)) {
-                // Keeps its own aspect ratio and sits centred beside the details,
-                // the way adjustViewBounds leaves it in the ConstraintLayout.
+            Row(Modifier.readProgressBar(progress, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.primary)) {
                 RemoteImage(
                     url = galleryBlock.thumbnails.firstOrNull(),
                     modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .width(150.dp)
-                        .heightIn(min = 200.dp),
+                        .galleryCover()
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentScale = ContentScale.Fit,
                 )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                        .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 ) {
                     TextWrappingTrailing(
                         text = galleryBlock.displayTitle,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                     ) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
@@ -225,7 +218,8 @@ fun GalleryBlockCard(
                                     artists,
                                     galleryBlock.groups.joinToString { it.wordCapitalize() },
                                 ),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
@@ -239,7 +233,9 @@ fun GalleryBlockCard(
                     }
 
                     Text(
-                        stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
+                        stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     if (galleryBlock.language.isNotEmpty()) {
@@ -247,70 +243,71 @@ fun GalleryBlockCard(
                             stringResource(
                                 R.string.galleryblock_language,
                                 languageNames[galleryBlock.language] ?: galleryBlock.language,
-                            )
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-
-                    if (listStyle.style == ListStyle.THIN || galleryBlock.relatedTags.isEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                    } else {
-                        // Favourites first, then female / male / everything else.
-                        val tags = remember(galleryBlock.id) {
-                            galleryBlock.relatedTags
-                                .map { Tag.parseNamespaced(it) }
-                                .sortedBy { tag ->
-                                    when {
-                                        favoriteTags.contains(tag) -> -1
-                                        tag.area == "female" -> 0
-                                        tag.area == "male" -> 1
-                                        else -> 2
-                                    }
-                                }
-                        }
-
-                        var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
-
-                        FlowRow(
-                            modifier = Modifier.padding(vertical = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            val shown = if (expanded) tags else tags.take(MAX_CHIPS)
-
-                            shown.forEach { tag ->
-                                FavoritableTagChip(
-                                    tag = tag.toString(),
-                                    onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
-                                    content = { _, label ->
-                                        Text((translations[label] ?: label).wordCapitalize())
-                                    },
-                                )
-                            }
-
-                            if (shown.size != tags.size)
-                                TagChip(tag = "\u2026", onClick = { expanded = true })
-                        }
                     }
                 }
             }
 
-            HorizontalDivider(Modifier.padding(8.dp))
+            if (listStyle.style != ListStyle.THIN && galleryBlock.relatedTags.isNotEmpty()) {
+                val tags = remember(galleryBlock.id) {
+                    galleryBlock.relatedTags
+                        .map { Tag.parseNamespaced(it) }
+                        .sortedBy { tag ->
+                            when {
+                                favoriteTags.contains(tag) -> -1
+                                tag.area == "female" -> 0
+                                tag.area == "male" -> 1
+                                else -> 2
+                            }
+                        }
+                }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
+                var expanded by remember(galleryBlock.id) { mutableStateOf(false) }
+
+                FlowRow(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val shown = if (expanded) tags else tags.take(MAX_CHIPS)
+
+                    shown.forEach { tag ->
+                        FavoritableTagChip(
+                            tag = tag.toString(),
+                            onClick = { onTagClick(SearchQuery.Tag(tag.area, tag.tag)) },
+                            content = { _, label ->
+                                Text((translations[label] ?: label).wordCapitalize())
+                            },
+                        )
+                    }
+
+                    if (shown.size != tags.size)
+                        TagChip(tag = "\u2026", onClick = { expanded = true })
+                }
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(Modifier.align(Alignment.CenterStart)) {
+                Box(Modifier.weight(1f)) {
                     var idMenuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
 
                     Text(
-                        text = galleryBlock.id.toString(),
+                        text = "#${galleryBlock.id}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.combinedClickable(
                             onClick = onClick,
                             onLongClick = { idMenuExpanded = true },
-                        ),
+                        ).padding(vertical = 12.dp),
                     )
 
                     GalleryIdMenu(
@@ -321,7 +318,8 @@ fun GalleryBlockCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1.4f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when (download) {
@@ -345,6 +343,7 @@ fun GalleryBlockCard(
                     }
 
                     Text(
+                        style = MaterialTheme.typography.labelLarge,
                         text = when (download) {
                             is GalleryDownload.Running -> stringResource(
                                 R.string.galleryblock_pagecount_progress,
@@ -367,19 +366,16 @@ fun GalleryBlockCard(
                     )
                 }
 
-                // The star drawables carry the colour themselves, which Icon's tint
-                // would flatten to the content colour.
-                Icon(
-                    painter = painterResource(
-                        if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty
-                    ),
-                    contentDescription = null,
-                    tint = TagColors.Favorite,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(32.dp)
-                        .clickable { favorites.toggle(galleryBlock.id) },
-                )
+                IconToggleButton(
+                    checked = isFavorite,
+                    onCheckedChange = { favorites.toggle(galleryBlock.id) },
+                ) {
+                    Icon(
+                        painter = painterResource(if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_empty),
+                        contentDescription = stringResource(R.string.reader_action_favorite),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             DownloadProgressBar(download)
@@ -579,7 +575,7 @@ internal fun DownloadProgressBar(download: GalleryDownload) {
     }
 }
 
-internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color) =
+internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color, progressColor: Color) =
     drawWithContent {
         drawContent()
 
@@ -591,7 +587,7 @@ internal fun Modifier.readProgressBar(progress: ReadProgress?, trackColor: Color
 
         drawRect(trackColor, size = Size(size.width, height))
         drawRect(
-            ReadProgressColor,
+            progressColor,
             topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),
             size = Size(width, height),
         )

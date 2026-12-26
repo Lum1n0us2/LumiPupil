@@ -28,16 +28,19 @@ import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 /** Galleries with a download folder, most recently downloaded first. */
 @Composable
 fun DownloadsScreen(
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     viewModel: DownloadsViewModel = viewModel(),
 ) {
     GalleryList(
+        title = stringResource(R.string.main_drawer_downloads),
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onBrowse = onBrowse,
         emptyMessage = stringResource(R.string.downloads_empty),
         noMatchMessage = stringResource(R.string.downloads_no_match),
     )

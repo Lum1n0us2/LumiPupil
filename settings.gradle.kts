@@ -27,6 +27,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Pupil"
+rootProject.name = "LumiPupil"
 include(":app")
 

@@ -56,10 +56,10 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -133,7 +135,9 @@ fun GalleryDetailPage(
     // to turn while it is covered.
     VolumePageTurnHandler(onTurn = null)
 
-    val gallery by produceState<Result<Gallery>?>(null, galleryID) {
+    var attempt by remember(galleryID) { mutableIntStateOf(0) }
+    val gallery by produceState<Result<Gallery>?>(null, galleryID, attempt) {
+        value = null
         value = withContext(Dispatchers.IO) {
             runCatching { hitomiClient.getGallery(galleryID) }
         }
@@ -167,7 +171,7 @@ fun GalleryDetailPage(
                 .padding(innerPadding),
         ) {
             when (val result = gallery) {
-                null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                null -> GallerySkeleton(grid = false)
 
                 else -> result.fold(
                     onSuccess = { galleryDetail ->
@@ -183,8 +187,13 @@ fun GalleryDetailPage(
                     onFailure = {
                         ErrorMessage(
                             modifier = Modifier.align(Alignment.Center),
-                            kaomoji = "(×_×)⌒☆",
-                        ) { Text(stringResource(R.string.unable_to_connect)) }
+                            icon = Icons.Default.CloudOff,
+                        ) {
+                            Text(stringResource(R.string.unable_to_connect))
+                            Button(onClick = { attempt++ }, shape = RectangleShape) {
+                                Text(stringResource(R.string.reader_fab_retry))
+                            }
+                        }
                     },
                 )
             }
@@ -201,7 +210,7 @@ private fun GalleryDetail(
     onTagClick: (SearchQuery.Tag) -> Unit,
     onShowRelatedDetail: (Int) -> Unit,
 ) {
-    val related by produceState(emptyList<GalleryBlock>(), gallery.related) {
+    val related by produceState<List<GalleryBlock>?>(null, gallery.related) {
         value = withContext(Dispatchers.IO) {
             coroutineScope {
                 gallery.related
@@ -227,6 +236,7 @@ private fun GalleryDetail(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    shape = RectangleShape,
                     onClick = { onOpen(galleryID) },
                     modifier = Modifier.weight(1f),
                 ) {
@@ -259,9 +269,12 @@ private fun GalleryDetail(
         if (gallery.related.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.gallery_related)) }
 
-            if (related.isEmpty()) item { CircularProgressIndicator() }
+            when {
+                related == null -> item { Placeholder(Modifier.fillMaxWidth().height(144.dp)) }
+                related.orEmpty().isEmpty() -> item { Text(stringResource(R.string.main_page_load_failed)) }
+            }
 
-            items(related, key = { it.id }) { block ->
+            items(related.orEmpty(), key = { it.id }) { block ->
                 GalleryBlockCard(
                     galleryBlock = block,
                     onClick = { onOpen(block.id) },
@@ -299,7 +312,11 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
     }
 
     when (download) {
-        GalleryDownload.None -> FilledTonalButton(
+        GalleryDownload.None -> OutlinedButton(
+            shape = RectangleShape,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             onClick = {
                 starting = true
                 save()
@@ -317,6 +334,7 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
         }
 
         is GalleryDownload.Running -> FilledTonalButton(
+            shape = RectangleShape,
             onClick = { DownloadService.unsave(context, galleryID) },
             modifier = modifier,
             contentPadding = PaddingValues(0.dp),
@@ -348,6 +366,8 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
         }
 
         GalleryDownload.Saved -> OutlinedButton(
+            shape = RectangleShape,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             onClick = { confirmRemove = true },
             modifier = modifier,
         ) {
@@ -361,6 +381,8 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
         }
 
         GalleryDownload.Missing -> OutlinedButton(
+            shape = RectangleShape,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             onClick = {
                 starting = true
                 save()
@@ -399,7 +421,7 @@ private fun Header(gallery: Gallery) {
     val cover = @Composable { modifier: Modifier ->
         RemoteImage(
             url = gallery.cover,
-            modifier = modifier.clip(RoundedCornerShape(8.dp)),
+            modifier = modifier.clip(MaterialTheme.shapes.extraSmall),
             contentScale = ContentScale.Fit,
         )
     }
@@ -420,10 +442,11 @@ private fun Header(gallery: Gallery) {
         ) {
             cover(
                 Modifier
-                    .height(200.dp)
+                    .fillMaxWidth(0.40f)
+                    .heightIn(max = 280.dp)
                     .aspectRatio(gallery.coverAspectRatio)
             )
-            Column(Modifier.heightIn(min = 200.dp)) { Title(gallery) }
+            Column(Modifier.weight(1f)) { Title(gallery) }
         }
 }
 
@@ -480,14 +503,6 @@ private val galleryTypeStrings = mapOf(
     "imageset" to R.string.image_set,
 )
 
-private val galleryTypeColors = mapOf(
-    "doujinshi" to Color(0xFFEF4444),
-    "manga" to Color(0xFFF59E0B),
-    "artistcg" to Color(0xFF8B5CF6),
-    "gamecg" to Color(0xFF10B981),
-    "imageset" to Color(0xFF3B82F6),
-)
-
 @Composable
 private fun GalleryTypeIndicator(type: String, onTagClick: (SearchQuery.Tag) -> Unit) {
     // Hitomi searches these two by a name that is not the one it displays.
@@ -500,8 +515,8 @@ private fun GalleryTypeIndicator(type: String, onTagClick: (SearchQuery.Tag) -> 
     Surface(
         onClick = { onTagClick(SearchQuery.Tag("type", searchName)) },
         modifier = Modifier.height(32.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = galleryTypeColors[searchName] ?: MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Box(Modifier.fillMaxHeight()) {
             Text(
@@ -511,7 +526,7 @@ private fun GalleryTypeIndicator(type: String, onTagClick: (SearchQuery.Tag) -> 
                     .padding(horizontal = 16.dp)
                     .align(Alignment.Center),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }

@@ -22,7 +22,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -48,7 +48,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -182,9 +181,7 @@ fun PageTurnBox(
         }
     }
 
-    val rippleColor =
-        if (isSystemInDarkTheme()) colorResource(R.color.material_light_blue_700)
-        else colorResource(R.color.material_light_blue_300)
+    val rippleColor = MaterialTheme.colorScheme.primaryContainer
 
     Box(modifier.onSizeChanged { rippleTargetPx = it.width.toFloat() }) {
         // Behind everything, the way the ViewGroup drew it before its children.
@@ -235,7 +232,7 @@ fun PageTurnBox(
 
 @Composable
 private fun PageTurnLabel(page: Int, prev: Boolean, modifier: Modifier = Modifier) {
-    val tint = colorResource(R.color.colorAccent)
+    val tint = MaterialTheme.colorScheme.onPrimaryContainer
 
     Row(
         modifier = modifier.height(PageTurnThreshold),

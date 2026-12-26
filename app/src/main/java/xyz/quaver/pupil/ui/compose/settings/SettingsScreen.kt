@@ -117,7 +117,8 @@ private fun SettingsScreen(
     SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack) {
         Preference(
             title = stringResource(R.string.settings_app_version_title),
-            summary = stringResource(R.string.settings_app_version_description, BuildConfig.VERSION_NAME),
+            summary = stringResource(R.string.app_name) + " " +
+                stringResource(R.string.settings_app_version_description, BuildConfig.VERSION_NAME),
             onClick = onCheckUpdate,
         )
         SwitchPreference(

@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -54,7 +53,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -122,9 +121,6 @@ import xyz.quaver.pupil.util.tagsMatchingTranslation
 import xyz.quaver.pupil.util.translations
 
 private val MinQueryHeight = 48.dp
-
-private val Blue300 = Color(0xFF64B5F6)
-private val Red300 = Color(0xFFE57373)
 
 //region editable state
 
@@ -477,7 +473,7 @@ internal fun LoadingRow() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(Modifier.size(24.dp))
+        LinearProgressIndicator(Modifier.size(48.dp, 4.dp))
         Text(stringResource(R.string.reader_loading))
     }
 }
@@ -513,7 +509,7 @@ internal fun GalleryHit(block: GalleryBlock, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Row(
@@ -750,9 +746,8 @@ fun TagInputField(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
     ) {
         Column(
             modifier = Modifier
@@ -803,7 +798,7 @@ fun TagInputField(
 private fun ModeToggle(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -842,8 +837,6 @@ fun EditableTagChip(
     val surfaceColor by animateColorAsState(
         when {
             expanded -> MaterialTheme.colorScheme.surface
-            namespace == "male" -> TagColors.Male
-            namespace == "female" -> TagColors.Female
             else -> MaterialTheme.colorScheme.surfaceVariant
         },
         label = "tagSurfaceColor",
@@ -852,7 +845,6 @@ fun EditableTagChip(
     val contentColor by animateColorAsState(
         when {
             expanded -> MaterialTheme.colorScheme.onSurface
-            namespace == "male" || namespace == "female" -> Color.White
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         label = "tagContentColor",
@@ -860,9 +852,8 @@ fun EditableTagChip(
 
     Surface(
         modifier = Modifier.onGloballyPositioned { positionY = it.positionInRoot().y },
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = surfaceColor,
-        shadowElevation = 4.dp,
     ) {
         AnimatedContent(targetState = expanded, label = "openTagEditor") { targetExpanded ->
             if (!targetExpanded) {
@@ -958,7 +949,7 @@ private fun GroupCard(
         ) else Modifier,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
-            contentColor = Color.Black,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
     ) {
         Column(
@@ -1052,7 +1043,7 @@ fun QueryEditorQueryView(
 
         is EditableSearchQueryState.Or -> GroupCard(
             label = "OR",
-            containerColor = Blue300,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
             active = state === activeOrGroup,
             onRemove = { onQueryRemove(state) },
         ) {
@@ -1088,12 +1079,12 @@ fun QueryEditorQueryView(
 
         is EditableSearchQueryState.Not -> Row(
             modifier = Modifier
-                .border(1.dp, Red300, RoundedCornerShape(20.dp))
+                .border(1.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.medium)
                 .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("−", color = Red300, style = MaterialTheme.typography.titleMedium)
+            Text("−", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
 
             state.query.value?.let { subQuery ->
                 QueryEditorQueryView(

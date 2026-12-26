@@ -32,16 +32,19 @@ import xyz.quaver.pupil.ui.viewmodel.HistoryViewModel
  */
 @Composable
 fun HistoryScreen(
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     viewModel: HistoryViewModel = viewModel(),
 ) {
     GalleryList(
+        title = stringResource(R.string.main_drawer_history),
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onBrowse = onBrowse,
         emptyMessage = stringResource(R.string.history_empty),
         noMatchMessage = stringResource(R.string.history_no_match),
     )

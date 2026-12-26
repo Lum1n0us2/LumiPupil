@@ -18,6 +18,9 @@
 
 package xyz.quaver.pupil.ui.compose
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,9 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,8 +56,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -121,13 +132,31 @@ fun PupilApp(
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
+                val colors = MaterialTheme.colorScheme
                 NavigationBar(
+                    containerColor = colors.surface,
+                    tonalElevation = 0.dp,
                     windowInsets = NavigationBarDefaults.windowInsets
                         .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
                 ) {
                     Destination.entries.forEach { destination ->
+                        val selected = currentRoute == destination.route
                         NavigationBarItem(
-                            selected = currentRoute == destination.route,
+                            selected = selected,
+                            modifier = Modifier.drawBehind {
+                                val thickness = if (selected) 3.dp else 1.dp
+                                drawRect(
+                                    if (selected) colors.primary else colors.outlineVariant,
+                                    size = Size(size.width, thickness.toPx()),
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.primary,
+                                selectedTextColor = colors.primary,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = colors.onSurfaceVariant,
+                                unselectedTextColor = colors.onSurfaceVariant,
+                            ),
                             onClick = {
                                 if (destination == Destination.Settings) {
                                     onSettingsClick()
@@ -147,7 +176,14 @@ fun PupilApp(
                                     contentDescription = null,
                                 )
                             },
-                            label = { Text(stringResource(destination.labelRes)) },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                         )
                     }
                 }
@@ -162,6 +198,8 @@ fun PupilApp(
                 NavHost(
                     navController = navController,
                     startDestination = Destination.Home.route,
+                    enterTransition = { fadeIn(tween(200)) },
+                    exitTransition = { fadeOut(tween(200)) },
                     // Consume as well as apply: otherwise imePadding() further in would
                     // add insets Scaffold has already accounted for, stacking the bottom
                     // bar's height on top of the keyboard inset.
@@ -182,6 +220,7 @@ fun PupilApp(
                         OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
                         HistoryScreen(
+                            onBrowse = { navController.navigateToTopLevel(Destination.Home) },
                             onGalleryClick = onGalleryClick,
                             onShowDetail = { detailStack.add(it) },
                             viewModel = viewModel,
@@ -193,6 +232,7 @@ fun PupilApp(
                         OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
                         FavoritesScreen(
+                            onBrowse = { navController.navigateToTopLevel(Destination.Home) },
                             onGalleryClick = onGalleryClick,
                             onShowDetail = { detailStack.add(it) },
                             viewModel = viewModel,
@@ -204,6 +244,7 @@ fun PupilApp(
                         OfferSearchAll(viewModel, snackbarHostState, searchAll)
 
                         DownloadsScreen(
+                            onBrowse = { navController.navigateToTopLevel(Destination.Home) },
                             onGalleryClick = onGalleryClick,
                             onShowDetail = { detailStack.add(it) },
                             viewModel = viewModel,

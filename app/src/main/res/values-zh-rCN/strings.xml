@@ -23,7 +23,7 @@
 
     <string name="unable_to_connect">无法连接到 hitomi.la</string>
 
-    <string name="lock_corrupted">锁文件已损坏！请重新安装 Pupil</string>
+    <string name="lock_corrupted">锁文件已损坏！请重新安装 LumiPupil</string>
 
     <string name="main_no_result">没有结果</string>
 
@@ -214,7 +214,7 @@
 
     <string name="settings_download_folder_name">文件夹命名规则</string>
     <string name="settings_invalid_download_folder_name">文件夹命名规则含有无效字符</string>
-    <string name="settings_download_folder_name_message">%s 会被替换为对应的值\n\n%s</string>
+    <string name="settings_download_folder_name_message">%1$s 会被替换为对应的值\n\n%2$s</string>
     <string name="settings_download_folder">下载文件夹</string>
     <string name="settings_download_folder_removable">可移动存储</string>
     <string name="settings_download_folder_internal">内部存储</string>
@@ -277,7 +277,7 @@
     <string name="settings_lock_biometrics">生物识别</string>
     <string name="settings_lock_fingerprint">指纹</string>
     <string name="settings_lock_fingerprint_without_lock">只有在启用了其他锁定方式后才能启用指纹</string>
-    <string name="settings_lock_fingerprint_prompt">Pupil Fingerprint Lock™</string>
+    <string name="settings_lock_fingerprint_prompt">LumiPupil Fingerprint Lock™</string>
     <string name="settings_lock_enabled">已启用</string>
     <string name="settings_lock_confirm">再次输入相同的锁以确认</string>
     <string name="settings_lock_remove_message">要移除锁吗？</string>

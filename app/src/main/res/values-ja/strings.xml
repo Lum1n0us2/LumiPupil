@@ -17,7 +17,7 @@
     <string name="channel_watchlist_description">ウォッチ中の検索に新着があるとお知らせ</string>
 
     <string name="unable_to_connect">hitomi.laに接続できません</string>
-    <string name="lock_corrupted">ロックファイルが破損されています。Pupilを再インストールしてください。</string>
+    <string name="lock_corrupted">ロックファイルが破損されています。LumiPupilを再インストールしてください。</string>
     <string name="main_no_result">結果なし</string>
     <string name="unaccessible_download_folder">アンドロイド11以上では、現在のダウンロードフォルダに外部アプリからアクセスできません。ダウンロードフォルダを変更しますか？</string>
     <string name="notification_denied">通知を無効にすると、バックグラウンドでのダウンロードとアプリのアップデート機能が使用不可になります。</string>
@@ -194,7 +194,7 @@
 
     <string name="settings_download_folder_name">フォルダ名パターン</string>
     <string name="settings_invalid_download_folder_name">フォルダ名に使用できない文字が含まれています</string>
-    <string name="settings_download_folder_name_message">変数 %s は対応する値に置換されます\n\n%s</string>
+    <string name="settings_download_folder_name_message">変数 %1$s は対応する値に置換されます\n\n%2$s</string>
     <string name="settings_download_folder">ダウンロード場所</string>
     <string name="settings_download_archive">ダウンロードをZIPで保存</string>
     <string name="settings_download_archive_summary">新しくダウンロードするギャラリーを画像フォルダではなく1つの.zipファイルとして保存します。すでにダウンロード済みのギャラリーは保存された形式のままです。</string>
@@ -252,7 +252,7 @@
     <string name="settings_lock_biometrics">生体認証</string>
     <string name="settings_lock_fingerprint">指紋</string>
     <string name="settings_lock_fingerprint_without_lock">予備のロックが設定されていないと指紋ロックは使用できません</string>
-    <string name="settings_lock_fingerprint_prompt">Pupil 指紋ロック™</string>
+    <string name="settings_lock_fingerprint_prompt">LumiPupil 指紋ロック™</string>
     <string name="settings_lock_remove_message">ロックを無効にしますか？</string>
     <string name="settings_lock_wrong_confirm">ロックが一致しません。やり直してください。</string>
 

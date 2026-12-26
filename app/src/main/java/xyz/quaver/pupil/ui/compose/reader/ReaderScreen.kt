@@ -439,7 +439,7 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     suspend fun pageImage(page: Int): PageImage? = withContext(Dispatchers.IO) {
         model.cache.getImage(page - 1)?.let { file ->
-            PageImage(file.uri, "Pupil-$galleryID-$page.${file.name.substringAfterLast('.', "webp")}")
+            PageImage(file.uri, "LumiPupil-$galleryID-$page.${file.name.substringAfterLast('.', "webp")}")
         }
     }
 

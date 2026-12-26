@@ -29,16 +29,19 @@ import xyz.quaver.pupil.ui.viewmodel.FavoritesViewModel
 /** Galleries from [favorites], most recently favourited first. */
 @Composable
 fun FavoritesScreen(
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
     onShowDetail: (Int) -> Unit = {},
     viewModel: FavoritesViewModel = viewModel(),
 ) {
     GalleryList(
+        title = stringResource(R.string.main_drawer_favorite),
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        onBrowse = onBrowse,
         emptyMessage = stringResource(R.string.favorites_empty),
         noMatchMessage = stringResource(R.string.favorites_no_match),
     )

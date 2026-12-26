@@ -1,11 +1,11 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name" translatable="false" tools:override="true">Pupil</string>
+    <string name="app_name" translatable="false" tools:override="true">LumiPupil</string>
 
-    <string name="release_url" translatable="false">https://codeberg.org/api/v1/repos/pupil/Pupil/releases</string>
+    <string name="release_url" translatable="false">https://api.github.com/repos/Lum1n0us2/LumiPupil/releases</string>
 
     <string name="home_page" translatable="false">http://bit.ly/2EZDClw</string>
     <string name="help" translatable="false">http://bit.ly/2Z7lNZE</string>
-    <string name="github" translatable="false">https://github.com/tom5079/Pupil/</string>
+    <string name="github" translatable="false">https://github.com/Lum1n0us2/LumiPupil</string>
     <string name="email" translatable="false">mailto:pupil.hentai@gmail.com</string>
     <string name="discord" translatable="false">https://discord.gg/Stj4b5v</string>
 
@@ -47,7 +47,7 @@
 
     <string name="unable_to_connect">Unable to connect to hitomi.la</string>
 
-    <string name="lock_corrupted">Lock file corrupted! Please re-install Pupil</string>
+    <string name="lock_corrupted">Lock file corrupted! Please re-install LumiPupil</string>
 
     <string name="main_no_result">No result</string>
 
@@ -190,7 +190,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
 
-    <string name="settings_app_version_title">App version(Click to check update)</string>
+    <string name="settings_app_version_title">Check for updates on GitHub</string>
     <string name="settings_app_version_description">v%s</string>
     <string name="settings_beta">Update from beta channel</string>
 
@@ -243,7 +243,7 @@
 
     <string name="settings_download_folder_name">Folder naming pattern</string>
     <string name="settings_invalid_download_folder_name">Folder naming pattern is containing invalid characters</string>
-    <string name="settings_download_folder_name_message">%s will be replaced to its corresponding value\n\n%s</string>
+    <string name="settings_download_folder_name_message">%1$s will be replaced to its corresponding value\n\n%2$s</string>
     <string name="settings_download_folder">Download folder</string>
     <string name="settings_download_archive">Save downloads as ZIP</string>
     <string name="settings_download_archive_summary">Each new download is kept as a single .zip file instead of a folder of images. Galleries already downloaded keep the form they were saved in.</string>
@@ -309,7 +309,7 @@
     <string name="settings_lock_biometrics">Biometrics</string>
     <string name="settings_lock_fingerprint">Fingerprint</string>
     <string name="settings_lock_fingerprint_without_lock">Fingerprint can be only enabled if one of the other locks are enabled</string>
-    <string name="settings_lock_fingerprint_prompt">Pupil Fingerprint Lock™</string>
+    <string name="settings_lock_fingerprint_prompt">LumiPupil Fingerprint Lock™</string>
     <string name="settings_lock_enabled">Enabled</string>
     <string name="settings_lock_confirm">Input same lock once more to confirm Lock</string>
     <string name="settings_lock_remove_message">Do you want to remove lock?</string>
@@ -357,7 +357,7 @@
     <string name="search_history_clear">Clear recent searches</string>
     <string name="search_watchlist_title">Watchlist</string>
     <string name="search_watchlist_back">Back to the query</string>
-    <string name="search_watchlist_empty">Searches you watch show up here. Pupil checks them in the background and tells you what they turn up.</string>
+    <string name="search_watchlist_empty">Searches you watch show up here. LumiPupil checks them in the background and tells you what they turn up.</string>
     <string name="search_watchlist_remove">Stop watching</string>
     <string name="search_watchlist_check_now">Check now</string>
     <plurals name="search_watchlist_new">

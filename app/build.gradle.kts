@@ -26,12 +26,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "xyz.quaver.pupil"
+        applicationId = "io.github.lum1n0us2.lumipupil"
         minSdk = 21
         targetSdk = 37
-        // Derived from git in CI (no commit-back); falls back to these for local builds.
-        versionCode = (System.getenv("PUPIL_VERSION_CODE") ?: "70").toInt()
-        versionName = System.getenv("PUPIL_VERSION_NAME") ?: "5.3.24"
+        versionCode = 1
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
