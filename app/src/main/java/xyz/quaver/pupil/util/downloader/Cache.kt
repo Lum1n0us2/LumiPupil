@@ -21,6 +21,14 @@ package xyz.quaver.pupil.util.downloader
 import android.content.Context
 import android.content.ContextWrapper
 import io.ktor.http.HttpStatusCode
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -30,13 +38,6 @@ import xyz.quaver.io.FileX
 import xyz.quaver.io.util.*
 import xyz.quaver.pupil.hitomi.*
 import xyz.quaver.pupil.util.Crashlytics
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 private val GALLERY_BLOCK_LIFETIME = 3.days
 private val STALE_GALLERY_BLOCK_REFRESH_TIMEOUT = 5.seconds
@@ -128,6 +129,15 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                 instances[galleryID] ?: Cache(context, galleryID).also { instances.put(galleryID, it) }
             }
 
+        /** Automatic eviction must not discard the only copy of an unfinished save. */
+        internal fun hasPendingSave(context: Context, galleryID: Int): Boolean {
+            val manager = DownloadManager.getInstance(context)
+            if (!manager.isSaved(galleryID)) return false
+            val archive = manager.getDownloadArchive(galleryID)
+            return if (archive != null) !archive.isSavedArchive()
+                else File(context.cacheDir, "imageCache/$galleryID/.metadata").isFile
+        }
+
         @Synchronized
         fun delete(context: Context, galleryID: Int) {
             File(context.cacheDir, "imageCache/$galleryID").deleteRecursively()
@@ -177,33 +187,30 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     val folder: FileX
         get() = downloadFolder?.also { if (!it.exists()) it.mkdirs() } ?: cacheFolder
 
-    /**
-     * Reads fall back to the cache, which is where a gallery's images are until it
-     * becomes a download and they are moved.
-     */
+    // A failed promotion can leave a short destination file. Keep using the
+    // original until the whole transfer, including its metadata, has succeeded.
     fun findFile(fileName: String): FileX? =
-         downloadFolder?.let { downloadFolder -> downloadFolder.getChild(fileName).let {
-            if (it.exists()) it else null
-        } } ?: cacheFolder.getChild(fileName).let {
-            if (it.exists()) it else null
-        }
+        cacheFolder.getChild(fileName).takeIf { it.isFile && it.length() > 0L }
+            ?: downloadFolder?.getChild(fileName)?.takeIf { it.isFile && it.length() > 0L }
 
-    @Suppress("BlockingMethodInNonBlockingContext")
+    @Synchronized
     fun setMetadata(change: (Metadata) -> Unit) {
-        change.invoke(metadata)
-
-        writeMetadata()
+        change(metadata)
+        runCatching { writeMetadata(folder) }.onFailure { Crashlytics.recordException(it) }
     }
 
-    @Suppress("BlockingMethodInNonBlockingContext")
-    private fun writeMetadata() {
-        val file = folder.getChild(".metadata")
-
-        kotlin.runCatching {
-            if (!file.exists()) {
-                file.createNewFile()
-            }
-            file.writeText(Json.encodeToString(metadata))
+    @Synchronized
+    private fun writeMetadata(destination: FileX) {
+        val file = destination.getChild(".metadata")
+        val bytes = Json.encodeToString(metadata).toByteArray()
+        val created = !file.exists() && file.createNewFile()
+        try {
+            file.outputStream()?.use { it.write(bytes) } ?: throw IOException("Cannot write metadata")
+            file.invalidate()
+            if (file.length() != bytes.size.toLong()) throw IOException("Incomplete download metadata")
+        } catch (failure: Exception) {
+            if (created) runCatching { file.delete() }
+            throw failure
         }
     }
 
@@ -291,13 +298,19 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
      * leaves a file nothing points at rather than a name pointing at half a file.
      */
     suspend fun putImage(index: Int, fileName: String, data: ByteArray) = coroutineScope {
+        require(imageName.matches(fileName))
         val file = folder.getChild(fileName)
 
         if (!file.exists())
             file.createNewFile()
 
-        file.writeBytes(data)
-        setMetadata { metadata -> metadata.imageList!![index] = fileName }
+        file.outputStream()?.use { it.write(data) } ?: throw IOException("Cannot write image")
+        file.invalidate()
+        if (data.isEmpty() || file.length() != data.size.toLong()) throw IOException("Incomplete image")
+        synchronized(this@Cache) {
+            metadata.imageList!![index] = fileName
+            writeMetadata(folder)
+        }
     }
 
     /** Whether every image the metadata names is in [cacheFolder]. */
@@ -305,8 +318,8 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val imageList = metadata.imageList ?: return false
 
         return imageList.isNotEmpty() && imageList.all { fileName ->
-            fileName != null &&
-                cacheFolder.getChild(fileName).let { it.exists() && it.length() > 0L }
+            fileName != null && imageName.matches(fileName) &&
+                cacheFolder.getChild(fileName).let { it.isFile && it.length() > 0L }
         }
     }
 
@@ -318,12 +331,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
      * @return whether the cache now holds the whole gallery.
      */
     suspend fun restoreFromArchive(): Boolean = withContext(Dispatchers.IO) {
-        val archive = downloadArchive?.takeIf { it.exists() } ?: return@withContext false
+        val archive = downloadArchive?.takeIf { it.isSavedArchive() } ?: return@withContext false
 
         if (cached()) return@withContext true
 
-        kotlin.runCatching { unpackArchive(archive, cacheFolder) }
-            .onFailure { Crashlytics.recordException(it) }
+        val entries = unpackArchive(archive, cacheFolder)
+        if (".metadata" !in entries) return@withContext false
 
         metadata = readMetadata()
 
@@ -347,76 +360,86 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         if (!cached()) return@withContext false
 
         val names = metadata.imageList.orEmpty().filterNotNull()
+        val source = cacheFolder
+        writeMetadata(source)
+        val files = listOf(source.getChild(".metadata")) + names.map { source.getChild(it) }
+        val part = DownloadManager.getInstance(this@Cache)
+            .downloadFolderChild("LumiPupil-${UUID.randomUUID()}.part")
 
-        val files = listOf(cacheFolder.getChild(".metadata")) + names.map { cacheFolder.getChild(it) }
+        // A full disk can fail even on close, while writing the ZIP directory.
+        // Never expose such a file under the name used to reopen the gallery.
+        if (!part.createNewFile()) throw IOException("Cannot create temporary ZIP")
+        var published = false
+        try {
+            packArchive(part, files)
+            val size = part.length()
+            ensureActive()
+            if (downloadArchive?.uri != archive.uri || !part.renameTo(archive))
+                throw IOException("Cannot publish ZIP")
+            published = true
+            archive.invalidate()
+            if (archive.length() != size || !archive.isSavedArchive())
+                throw IOException("Incomplete saved ZIP")
+        } finally {
+            if (!published) runCatching { part.delete() }
+        }
 
-        kotlin.runCatching { packArchive(archive, files) }
-            .onFailure {
-                Crashlytics.recordException(it)
-                return@withContext false
-            }
-
-        if (!keepImages) names.drop(1).forEach { cacheFolder.getChild(it).delete() }
+        if (!keepImages && Downloads.reading != galleryID)
+            names.drop(1).forEach { source.getChild(it).delete() }
 
         true
     }
 
-    /**
-     * Makes [folder] hold every image the metadata names, and the metadata name
-     * only images that are there.
-     *
-     * A gallery cached before it became a download has its images brought over one
-     * at a time -- copied, checked, and only then dropped from the cache -- so a
-     * run cut short anywhere leaves every image readable from one folder or the
-     * other and the next run carries on where it stopped. An image in neither
-     * folder is dropped from the metadata instead: a name with no file behind it
-     * is a page the downloader counts as done and never fetches again.
-     *
-     * @return the indices of [Metadata.imageList] whose image is in [folder].
-     */
+    /** Returns the indices already available in the destination. */
     suspend fun reconcile(): Set<Int> = withContext(Dispatchers.IO) {
         val imageList = metadata.imageList ?: return@withContext emptySet()
-
-        val downloadFolder = downloadFolder
-        val destination = folder
-
+        val saved = downloadFolder
+        val source = cacheFolder
+        val destination = saved ?: source
+        if (!destination.exists() && !destination.mkdirs()) throw IOException("Cannot create download folder")
         val present = mutableSetOf<Int>()
-
-        /** The copy staged in the cache, for a gallery that is being promoted. */
-        fun staged(fileName: String) =
-            downloadFolder?.let { cacheFolder.getChild(fileName).takeIf { file -> file.exists() } }
+        val transferred = mutableListOf<FileX>()
+        // A retry needs to identify the destination even if the first copy fails.
+        if (saved != null && !saved.getChild(".metadata").exists()) writeMetadata(saved)
 
         imageList.forEachIndexed { index, fileName ->
             if (fileName == null) return@forEachIndexed
-
+            if (!imageName.matches(fileName)) {
+                imageList[index] = null
+                return@forEachIndexed
+            }
+            ensureActive()
             val target = destination.getChild(fileName)
-            val staged = staged(fileName)
-
-            when {
-                target.exists() && target.length() > 0L -> {
-                    staged?.delete()
-                    present.add(index)
+            val staged = if (saved != null) source.getChild(fileName) else null
+            if (staged != null && staged.isFile && staged.length() > 0L) {
+                val expected = staged.length()
+                if (!target.isFile || target.length() != expected) {
+                    if (target.exists() && !target.isFile) throw IOException("Invalid image destination")
+                    if (!target.exists()) target.createNewFile()
+                    val copied = staged.inputStream()?.use { input ->
+                        target.outputStream()?.use { input.copyTo(it) }
+                    }
+                    target.invalidate()
+                    if (copied != expected || target.length() != expected)
+                        throw IOException("Incomplete image transfer")
                 }
-
-                staged != null && kotlin.runCatching {
-                    staged.copyTo(target, overwrite = true).length() == staged.length()
-                }.getOrDefault(false) -> {
-                    staged.delete()
-                    present.add(index)
-                }
-
-                else -> imageList[index] = null
+                transferred.add(staged)
+                present.add(index)
+            } else if (target.isFile && target.length() > 0L) {
+                present.add(index)
+            } else {
+                imageList[index] = null
             }
         }
 
-        // Last, so the folder never holds a metadata naming an image it doesn't
-        // have: a run killed before this point simply happens again.
-        writeMetadata()
-
-        // Nothing the metadata names is left in the cache by now.
-        if (downloadFolder != null)
-            cacheFolder.deleteRecursively()
-
+        ensureActive()
+        writeMetadata(destination)
+        if (saved != null && saved.uri != source.uri) {
+            ensureActive()
+            if (downloadFolder?.uri != saved.uri) throw IOException("Download folder changed")
+            transferred.forEach { it.delete() }
+            source.getChild(".metadata").delete()
+        }
         present
     }
 }

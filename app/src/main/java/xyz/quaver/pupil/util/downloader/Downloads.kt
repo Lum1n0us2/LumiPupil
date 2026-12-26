@@ -59,10 +59,13 @@ sealed interface DownloadState {
     /** Hitomi has no gallery with this ID. */
     data object NotFound : DownloadState
 
-    /** [completed] of [total] images are on disk. Never all of them; that is [Complete]. */
+    /** [completed] of [total] images are on disk. */
     data class Downloading(val completed: Int, val total: Int) : DownloadState
 
-    /** Every image is on disk. */
+    /** The images are cached, but the requested ZIP has not been saved yet. */
+    data class Packing(val total: Int) : DownloadState
+
+    /** Every image is on disk in the requested format. */
     data class Complete(val total: Int) : DownloadState
 
     /**
@@ -165,8 +168,8 @@ object Downloads {
     }
 
     /** Tracks [total] images for [galleryID], none of them on disk yet. */
-    internal fun begin(galleryID: Int, total: Int) {
-        val download = GalleryDownload(total)
+    internal fun begin(galleryID: Int, total: Int, needsArchive: Boolean = false) {
+        val download = GalleryDownload(total, needsArchive)
 
         galleries[galleryID] = download
         synchronized(download) { states[galleryID] = download.state() }
@@ -202,6 +205,12 @@ object Downloads {
         states[galleryID] = DownloadState.Failed(reason, 0, 0)
     }
 
+    internal fun finishArchive(galleryID: Int, failure: DownloadFailure? = null) {
+        val packing = states[galleryID] as? DownloadState.Packing ?: return
+        states[galleryID] = if (failure == null) DownloadState.Complete(packing.total)
+            else DownloadState.Failed(failure, packing.total, packing.total)
+    }
+
     internal fun forget(galleryID: Int) {
         galleries.remove(galleryID)
         states.remove(galleryID)
@@ -220,7 +229,7 @@ object Downloads {
  * [advance] is the byte callback of a single download coroutine writing the index
  * it owns, which nothing reads but a progress bar.
  */
-private class GalleryDownload(private val total: Int) {
+private class GalleryDownload(private val total: Int, private val needsArchive: Boolean) {
 
     private val fractions = FloatArray(total)
     private val done = BooleanArray(total)
@@ -258,6 +267,7 @@ private class GalleryDownload(private val total: Int) {
      * written while the rest are still arriving is not the whole gallery giving up.
      */
     fun state(): DownloadState = when {
+        completed == total && needsArchive -> DownloadState.Packing(total)
         completed == total -> DownloadState.Complete(total)
         completed + failed < total -> DownloadState.Downloading(completed, total)
         else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total)

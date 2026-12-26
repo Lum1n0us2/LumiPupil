@@ -108,6 +108,8 @@ import xyz.quaver.pupil.hitomi.getGallery
 import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.wordCapitalize
 
@@ -307,8 +309,9 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
     // like the tap missed.
     var starting by remember(galleryID) { mutableStateOf(false) }
 
-    LaunchedEffect(download) {
-        if (download !is GalleryDownload.None) starting = false
+    val state = Downloads.state(galleryID)
+    LaunchedEffect(download, state) {
+        if (download !is GalleryDownload.None || state is DownloadState.Failed) starting = false
     }
 
     when (download) {
@@ -354,11 +357,11 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
                 )
 
                 Text(
-                    text = stringResource(
-                        R.string.gallery_download_progress,
-                        download.completed,
-                        download.total,
-                    ),
+                    text = when {
+                        download.packing -> stringResource(R.string.download_packing)
+                        download.total == 0 -> stringResource(R.string.reader_notification_text)
+                        else -> stringResource(R.string.gallery_download_progress, download.completed, download.total)
+                    },
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 1,
                 )

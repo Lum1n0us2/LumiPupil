@@ -73,6 +73,7 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.formatDownloadFolderTest
 import xyz.quaver.pupil.util.formatMap
+import xyz.quaver.pupil.util.isSafeDownloadName
 import java.io.File
 import java.net.Proxy
 
@@ -108,7 +109,7 @@ fun DownloadFolderNameDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
 
     var pattern by rememberSaveable { mutableStateOf(settings.value.downloadFolderName) }
-    val invalid = pattern.contains('/')
+    val invalid = !isSafeDownloadName(pattern)
 
     val sample by produceState<GalleryBlock?>(null) {
         val galleryID = Cache.instances.keys.randomOrNull() ?: SAMPLE_GALLERY_ID

@@ -52,6 +52,7 @@
     <string name="main_open_gallery_by_id">IDで作品を開く</string>
     <string name="reader_failed_to_find_gallery">エラーが発生しました</string>
     <string name="download_failed_out_of_space">端末の空き容量が足りません</string>
+    <string name="download_packing">ZIP を保存中…</string>
     <string name="download_failed_storage">ダウンロードフォルダに保存できませんでした</string>
     <string name="download_failed_network">hitomi.la に接続できませんでした</string>
     <string name="main_fab_random">ランダムに作品を開く</string>
@@ -199,7 +200,8 @@
     <string name="settings_clear_history_summary">履歴数: %1$d</string>
 
     <string name="settings_download_folder_name">フォルダ名パターン</string>
-    <string name="settings_invalid_download_folder_name">フォルダ名に使用できない文字が含まれています</string>
+    <string name="download_save_failed">保存失敗</string>
+    <string name="settings_invalid_download_folder_name">フォルダ名を入力してください。予約名や無効な文字は使えません。</string>
     <string name="settings_download_folder_name_message">変数 %1$s は対応する値に置換されます\n\n%2$s</string>
     <string name="settings_download_folder">ダウンロード場所</string>
     <string name="settings_download_archive">ダウンロードをZIPで保存</string>

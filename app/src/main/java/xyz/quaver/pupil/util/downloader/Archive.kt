@@ -18,15 +18,18 @@
 
 package xyz.quaver.pupil.util.downloader
 
-import xyz.quaver.io.FileX
-import xyz.quaver.io.util.getChild
-import xyz.quaver.io.util.inputStream
-import xyz.quaver.io.util.outputStream
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import xyz.quaver.io.FileX
+import xyz.quaver.io.RawFileX
+import xyz.quaver.io.util.getChild
+import xyz.quaver.io.util.inputStream
+import xyz.quaver.io.util.outputStream
 
 const val ARCHIVE_EXTENSION = ".zip"
 
@@ -45,19 +48,43 @@ fun packArchive(target: FileX, files: List<FileX>) {
 
     val stream = target.outputStream() ?: throw IOException("Could not write ${target.name}")
 
-    ZipOutputStream(stream.buffered()).use { zip ->
+    val counted = object : FilterOutputStream(stream) {
+        var size = 0L
+
+        override fun write(b: Int) {
+            out.write(b)
+            size++
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            out.write(b, off, len)
+            size += len
+        }
+    }
+
+    ZipOutputStream(counted.buffered()).use { zip ->
         zip.setLevel(Deflater.NO_COMPRESSION)
 
         files.forEach { file ->
             zip.putNextEntry(ZipEntry(file.name))
 
-            file.inputStream()?.use { it.copyTo(zip) }
+            val copied = file.inputStream()?.use { it.copyTo(zip) }
                 ?: throw IOException("Could not read ${file.name}")
 
+            if (copied == 0L || copied != file.length()) throw IOException("Incomplete entry ${file.name}")
             zip.closeEntry()
         }
     }
+    target.invalidate()
+    if (target.length() != counted.size) throw IOException("Incomplete ZIP")
 }
+
+/** Older releases could leave a truncated ZIP under its final name. */
+internal fun FileX.isSavedArchive(): Boolean = runCatching {
+    if (!isFile || length() == 0L) return false
+    if (this is RawFileX) ZipFile(this).use { it.getEntry(".metadata") != null }
+    else true
+}.getOrDefault(false)
 
 /**
  * Writes every entry of [source] into [into], and answers the names it wrote.

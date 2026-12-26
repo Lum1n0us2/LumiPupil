@@ -219,7 +219,9 @@
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->
 
     <string name="settings_download_folder_name">文件夹命名规则</string>
-    <string name="settings_invalid_download_folder_name">文件夹命名规则含有无效字符</string>
+    <string name="download_packing">正在保存 ZIP…</string>
+    <string name="download_save_failed">保存失败</string>
+    <string name="settings_invalid_download_folder_name">请输入文件夹名称，不能使用保留名称或无效字符。</string>
     <string name="settings_download_folder_name_message">%1$s 会被替换为对应的值\n\n%2$s</string>
     <string name="settings_download_folder">下载文件夹</string>
     <string name="settings_download_folder_removable">可移动存储</string>

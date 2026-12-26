@@ -66,6 +66,7 @@
     <string name="main_open_gallery_by_id">갤러리 번호로 열기</string>
     <string name="reader_failed_to_find_gallery">갤러리를 찾지 못했습니다</string>
     <string name="download_failed_out_of_space">기기에 저장 공간이 부족합니다</string>
+    <string name="download_packing">ZIP 저장 중…</string>
     <string name="download_failed_storage">다운로드 폴더에 저장하지 못했습니다</string>
     <string name="download_failed_network">hitomi.la에 연결하지 못했습니다</string>
     <string name="settings_storage">저장 공간</string>
@@ -164,7 +165,8 @@
     <string name="channel_downloader_description">다운로더 작동 여부 표시</string>
     <string name="downloader_running">다운로더 작동중…</string>
     <string name="settings_download_folder_name">폴더명 패턴</string>
-    <string name="settings_invalid_download_folder_name">폴더 패턴에 사용할 수 없는 문자가 포함되어 있습니다</string>
+    <string name="download_save_failed">저장 실패</string>
+    <string name="settings_invalid_download_folder_name">폴더명을 입력해 주세요. 예약된 이름이나 사용할 수 없는 문자는 쓸 수 없습니다.</string>
     <string name="settings_download_folder_name_message">지원되는 변수는 %1$s 입니다\n\n%2$s</string>
     <string name="settings_manage_storage">저장소 관리</string>
     <string name="settings_oss">오픈 소스 라이선스</string>

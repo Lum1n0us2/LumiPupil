@@ -20,7 +20,6 @@ package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -58,9 +57,11 @@ class ReaderViewModel(
     val pageCount: Int
         get() = galleryInfo?.files?.size ?: 0
 
-    /** One-based; the downloader fetches the images nearest it first. */
-    var currentPage by mutableIntStateOf(0)
+    var visiblePages by mutableStateOf(0..0)
         private set
+
+    /** One-based; the downloader fetches the images nearest it first. */
+    val currentPage: Int get() = visiblePages.first
 
     private var furthestPage = 0
 
@@ -106,11 +107,11 @@ class ReaderViewModel(
 
     /** The first page on screen and the last one fully shown, both one-based. */
     fun onPagesShown(first: Int, last: Int) {
-        if (first != currentPage) {
-            currentPage = first
-            Downloads.focus(galleryID, first - 1)
-        }
+        if (first != currentPage) Downloads.focus(galleryID, first - 1)
+        visiblePages = first..last
+    }
 
+    fun onSpreadDisplayed(last: Int) {
         furthestPage = maxOf(furthestPage, last)
     }
 

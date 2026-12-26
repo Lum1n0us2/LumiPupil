@@ -56,6 +56,7 @@
     <string name="main_open_gallery_by_id">以ID開啟相簿</string>
     <string name="reader_failed_to_find_gallery">無法開啟相簿</string>
     <string name="download_failed_out_of_space">裝置儲存空間不足</string>
+    <string name="download_packing">正在儲存 ZIP…</string>
     <string name="download_failed_storage">無法儲存到下載資料夾</string>
     <string name="download_failed_network">無法連線到 hitomi.la</string>
     <string name="main_fab_random">隨機相簿</string>
@@ -200,7 +201,8 @@
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->
 
     <string name="settings_download_folder_name">資料夾命名模式</string>
-    <string name="settings_invalid_download_folder_name">有無效的字元！</string>
+    <string name="download_save_failed">儲存失敗</string>
+    <string name="settings_invalid_download_folder_name">請輸入資料夾名稱，不能使用保留名稱或無效字元。</string>
     <string name="settings_download_folder_name_message">%1$s 會被替換成對應的字元\n\n%2$s</string>
     <string name="settings_download_folder">下載資料夾</string>
     <string name="settings_download_archive">下載儲存為 ZIP</string>

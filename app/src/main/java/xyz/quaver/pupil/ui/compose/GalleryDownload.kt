@@ -39,6 +39,8 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.isSavedArchive
+import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.util.requestNotificationPermission
 
 /** A gallery's download, as the list and the detail page show it. */
@@ -47,11 +49,11 @@ sealed interface GalleryDownload {
     /** Not saved. A cache fill the reader started is not the list's business. */
     data object None : GalleryDownload
 
-    data class Running(val completed: Int, val total: Int) : GalleryDownload
+    data class Running(val completed: Int, val total: Int, val packing: Boolean = false) : GalleryDownload
 
     data object Saved : GalleryDownload
 
-    /** Saved, but nothing of it is left on the device. */
+    /** The save failed or its destination has disappeared. */
     data object Missing : GalleryDownload
 }
 
@@ -68,40 +70,35 @@ sealed interface GalleryDownload {
 fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
     val context = LocalContext.current.applicationContext
 
-    val isDownload = DownloadManager.getInstance(context).downloadFolderMap.containsKey(galleryID)
+    val destination = DownloadManager.getInstance(context).downloadFolderMap[galleryID]
+        ?: return GalleryDownload.None
 
-    // Only a download has anything to read back, and touching the cache of every
-    // gallery scrolled past would create a folder for each of them.
-    val onDisk by produceState<GalleryDownload?>(null, galleryID, isDownload) {
-        if (!isDownload) return@produceState
+    when (val state = Downloads.state(galleryID)) {
+        is DownloadState.Downloading -> return GalleryDownload.Running(state.completed, state.total)
+        is DownloadState.Packing -> return GalleryDownload.Running(state.total, state.total, packing = true)
+        is DownloadState.Complete -> return GalleryDownload.Saved
+        is DownloadState.Failed, DownloadState.NotFound -> return GalleryDownload.Missing
+        DownloadState.Preparing -> return GalleryDownload.Running(0, 0)
+        null -> Unit
+    }
 
+    val onDisk by produceState<GalleryDownload?>(null, galleryID, destination) {
         value = withContext(Dispatchers.IO) {
-            val images = Cache.getInstance(context, galleryID).metadata.imageList.orEmpty()
+            val cache = Cache.getInstance(context, galleryID)
+            val archive = cache.downloadArchive
+            if (archive != null) return@withContext if (archive.isSavedArchive())
+                GalleryDownload.Saved else GalleryDownload.Missing
 
+            val images = cache.metadata.imageList.orEmpty()
             val completed = images.count { it != null }
-
             when {
-                completed == 0 -> GalleryDownload.Missing
+                completed == 0 || cache.cacheFolder.getChild(".metadata").exists() -> GalleryDownload.Missing
                 completed < images.size -> GalleryDownload.Running(completed, images.size)
                 else -> GalleryDownload.Saved
             }
         }
     }
-
-    if (!isDownload) return GalleryDownload.None
-
-    val state = Downloads.state(galleryID)
-
-    return when {
-        state is DownloadState.Downloading -> GalleryDownload.Running(state.completed, state.total)
-        state is DownloadState.Complete -> GalleryDownload.Saved
-
-        // A download this process has started is on its way to the folder, so
-        // nothing being there yet is not the same as nothing being left.
-        state != null && onDisk is GalleryDownload.Missing -> GalleryDownload.Saved
-
-        else -> onDisk ?: GalleryDownload.Saved
-    }
+    return onDisk ?: GalleryDownload.Running(0, 0)
 }
 
 /**

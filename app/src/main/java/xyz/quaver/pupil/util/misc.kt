@@ -89,22 +89,25 @@ val formatMap = mapOf<String, GalleryBlock.() -> (String)>(
     "-group-" to { if (groups.isNotEmpty()) groups.joinToString() else "N/A" }
     // TODO
 )
-/**
- * Formats download folder name with given Metadata
- */
+
+private val invalidDownloadCharacters = Regex("""[\p{Cc}*\\|"?><:/]""")
+private val reservedDownloadNames = setOf("", ".download", ".metadata", ".nomedia", ".zip")
+
+// Some removable storage treats names differing only in trailing dots or spaces as equal.
+internal fun String.downloadNameKey() = trimStart().trimEnd { it == '.' || it.isWhitespace() }.lowercase()
+
+internal fun isSafeDownloadName(name: String): Boolean =
+    name.downloadNameKey() !in reservedDownloadNames &&
+        !invalidDownloadCharacters.containsMatchIn(name)
+
 fun GalleryBlock.formatDownloadFolder(): String =
-    settings.value.downloadFolderName.let {
-        formatMap.entries.fold(it) { str, (k, v) ->
-            str.replace(k, v.invoke(this), true)
-        }
-    }.replace(Regex("""[*\\|"?><:/]"""), "").ellipsize(127)
+    formatDownloadFolderTest(settings.value.downloadFolderName)
 
 fun GalleryBlock.formatDownloadFolderTest(format: String): String =
-    format.let {
-        formatMap.entries.fold(it) { str, (k, v) ->
-            str.replace(k, v.invoke(this), true)
-        }
-    }.replace(Regex("""[*\\|"?><:/]"""), "").ellipsize(127)
+    formatMap.entries.fold(format) { str, (k, v) ->
+        str.replace(k, v.invoke(this), true)
+    }.replace(invalidDownloadCharacters, "").trim().ellipsize(127)
+        .takeIf(::isSafeDownloadName) ?: "[$id]"
 
 suspend fun GalleryInfo.getImageUrls(): List<String> {
     val galleryID = this.id.toIntOrNull() ?: 0

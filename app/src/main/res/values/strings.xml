@@ -85,6 +85,7 @@
     <string name="main_open_gallery_by_id">Open Gallery by ID</string>
     <string name="reader_failed_to_find_gallery">Failed to open gallery</string>
     <string name="download_failed_out_of_space">Not enough storage left on this device</string>
+    <string name="download_packing">Saving ZIP…</string>
     <string name="download_failed_storage">Could not save to the download folder</string>
     <string name="download_failed_network">Could not reach hitomi.la</string>
     <string name="main_fab_random">Open a random gallery</string>
@@ -248,7 +249,8 @@
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->
 
     <string name="settings_download_folder_name">Folder naming pattern</string>
-    <string name="settings_invalid_download_folder_name">Folder naming pattern is containing invalid characters</string>
+    <string name="download_save_failed">Save failed</string>
+    <string name="settings_invalid_download_folder_name">Enter a folder name without reserved names or invalid characters.</string>
     <string name="settings_download_folder_name_message">%1$s will be replaced to its corresponding value\n\n%2$s</string>
     <string name="settings_download_folder">Download folder</string>
     <string name="settings_download_archive">Save downloads as ZIP</string>

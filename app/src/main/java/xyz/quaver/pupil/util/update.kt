@@ -49,7 +49,6 @@ import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.network.pupilClient
 import xyz.quaver.pupil.settings
-import xyz.quaver.pupil.types.Tag
 import java.io.File
 import java.util.*
 import java.util.concurrent.TimeUnit
@@ -301,19 +300,8 @@ fun restore(url: String, onFailure: ((Throwable) -> Unit)? = null, onSuccess: ((
 
     CoroutineScope(Dispatchers.IO).launch {
         kotlin.runCatching {
-            when (val data = pupilClient.getBackup(url)) {
-                is JsonArray -> favorites.addAll(data.map { it.jsonPrimitive.int })
-                is JsonObject -> {
-                    val newFavorites = data["favorites"]?.let { Json.decodeFromJsonElement<List<Int>>(it) }.orEmpty()
-                    val newFavoriteTags = data["favorite_tags"]?.let { Json.decodeFromJsonElement<List<Tag>>(it) }.orEmpty()
-
-                    favorites.addAll(newFavorites)
-                    favoriteTags.addAll(newFavoriteTags)
-
-                    onSuccess?.invoke(favorites.size + favoriteTags.size)
-                }
-                else -> error("data is neither JsonArray or JsonObject")
-            }
+            restoreFavoritesBackup(pupilClient.getBackup(url))
+            onSuccess?.invoke(favorites.size + favoriteTags.size)
         }.onFailure { onFailure?.invoke(it) }
     }
 }

@@ -660,6 +660,8 @@ fun ReaderScreen(model: ReaderViewModel) {
                     size = spreadSize(viewport, ratio, fitToScreen, vertical),
                     contentScale = contentScale,
                     onTap = onTap,
+                    visiblePages = model.visiblePages,
+                    onDisplayed = model::onSpreadDisplayed,
                     onLongPress = { page ->
                         keepChrome()
                         targetPage = page + 1

@@ -30,15 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonObject
 import xyz.quaver.io.FileX
 import xyz.quaver.io.util.readText
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
-import xyz.quaver.pupil.types.Tag
+import xyz.quaver.pupil.util.restoreFavoritesBackup
 import java.io.File
 
 @Composable
@@ -87,20 +85,6 @@ private fun shareFavoritesBackup(context: Context) {
     context.startActivity(Intent.createChooser(share, context.getString(R.string.settings_backup_share)))
 }
 
-private fun restoreFavorites(context: Context, uri: Uri): Int? {
-    val backup = runCatching {
-        FileX(context, uri).readText()?.let { Json.parseToJsonElement(it).jsonObject }
-    }.getOrNull() ?: return null
-
-    val restoredFavorites = runCatching {
-        backup["favorites"]?.let { Json.decodeFromJsonElement<List<Int>>(it) }
-    }.getOrNull().orEmpty()
-    val restoredTags = runCatching {
-        backup["favorite_tags"]?.let { Json.decodeFromJsonElement<List<Tag>>(it) }
-    }.getOrNull().orEmpty()
-
-    favorites.addAll(restoredFavorites)
-    favoriteTags.addAll(restoredTags)
-
-    return restoredFavorites.size + restoredTags.size
-}
+private fun restoreFavorites(context: Context, uri: Uri): Int? = runCatching {
+    FileX(context, uri).readText()?.let { restoreFavoritesBackup(Json.parseToJsonElement(it)) }
+}.getOrNull()

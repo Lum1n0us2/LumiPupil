@@ -48,6 +48,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import xyz.quaver.io.FileX
@@ -89,6 +90,7 @@ val favoriteTags = SetStore(
     fileName = "favorite_tags.json",
     elementSerializer = Tag.serializer(),
     legacyFileName = "favorites_tags.json",
+    readLegacy = { decodeFavoriteTags(Json.parseToJsonElement(it).jsonArray) },
 )
 val readLater = SetStore(
     fileName = "read_later.json",
@@ -382,8 +384,6 @@ class Pupil : Application(), SingletonImageLoader.Factory {
         DownloadManager.getInstance(this)
 
         WatchlistWorker.sync(this)
-
-        favoriteTags.removeAll(favoriteTags.items.filter { it.tag.contains('_') })
 
         /*
         if (BuildConfig.DEBUG)

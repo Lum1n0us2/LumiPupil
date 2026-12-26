@@ -21,6 +21,9 @@ package xyz.quaver.pupil.util.downloader
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -35,9 +38,8 @@ import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readBytes
 import xyz.quaver.io.util.writeBytes
+import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.settings
-import xyz.quaver.pupil.util.Preferences
-import java.io.File
 
 private const val GALLERY_ID = 999999999
 
@@ -53,9 +55,8 @@ class ArchiveTest {
     fun setUp() {
         previousDownloadFolder = settings.value.downloadFolder
 
-        workingFolder = File(context.cacheDir, "archiveTest").apply {
-            deleteRecursively()
-            mkdirs()
+        workingFolder = File(context.cacheDir, "archiveTest-" + UUID.randomUUID()).apply {
+            check(mkdir())
         }
 
         settings.update { it.copy(downloadFolder = workingFolder.toUri().toString()) }
@@ -66,7 +67,6 @@ class ArchiveTest {
     @After
     fun tearDown() {
         Cache.delete(context, GALLERY_ID)
-        DownloadManager.getInstance(context).replaceDownloadFolders(emptyMap())
 
         settings.update { it.copy(downloadFolder = previousDownloadFolder) }
 
@@ -163,6 +163,66 @@ class ArchiveTest {
 
         assertFalse(cache.restoreFromArchive())
         assertFalse(cache.saveToArchive(keepImages = false))
+    }
+
+    private suspend fun stagedGallery(): Cache {
+        val cache = Cache.getInstance(context, GALLERY_ID)
+        cache.setMetadata {
+            it.galleryBlock = GalleryBlock(GALLERY_ID, "", emptyList(), "Test", emptyList(),
+                emptyList(), "imageset", "", emptyList())
+            it.imageList = MutableList(2) { null }
+        }
+        cache.putImage(0, "00.webp", byteArrayOf(1, 2, 3))
+        cache.putImage(1, "01.webp", byteArrayOf(4, 5, 6))
+        return cache
+    }
+
+    @Test
+    fun failedArchivePublicationKeepsEveryPageAndAllowsRetry(): Unit = runBlocking {
+        val cache = stagedGallery()
+        DownloadManager.getInstance(context).replaceDownloadFolders(mapOf(GALLERY_ID to "gallery.zip"))
+        val obstruction = File(workingFolder, "gallery.zip").apply { mkdir() }
+
+        val result = runCatching { cache.saveToArchive(keepImages = false) }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertFalse(cache.restoreFromArchive())
+        assertTrue(Cache.hasPendingSave(context, GALLERY_ID))
+        assertTrue(workingFolder.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        assertArrayEquals(byteArrayOf(4, 5, 6), cache.getImage(1)?.readBytes())
+
+        assertTrue(obstruction.delete())
+        assertTrue(cache.saveToArchive(keepImages = false))
+        assertTrue(cache.downloadArchive!!.isSavedArchive())
+        assertFalse(Cache.hasPendingSave(context, GALLERY_ID))
+        assertTrue(cache.restoreFromArchive())
+        assertArrayEquals(byteArrayOf(4, 5, 6), cache.getImage(1)?.readBytes())
+    }
+
+    @Test
+    fun failedCopyKeepsSourcesAcrossRestartAndRepairsShortDestinations(): Unit = runBlocking {
+        val cache = stagedGallery()
+        val manager = DownloadManager.getInstance(context)
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "gallery"))
+        val destination = File(workingFolder, "gallery").apply { mkdir() }
+        val obstruction = File(destination, "01.webp").apply { mkdir() }
+
+        assertTrue(runCatching { cache.reconcile() }.exceptionOrNull() is IOException)
+        assertTrue(cache.cacheFolder.getChild("00.webp").isFile)
+        assertTrue(cache.cacheFolder.getChild("01.webp").isFile)
+        assertTrue(cache.cacheFolder.getChild(".metadata").isFile)
+        assertTrue(Cache.hasPendingSave(context, GALLERY_ID))
+
+        assertTrue(obstruction.delete())
+        obstruction.writeBytes(byteArrayOf(4))
+        Cache.instances.remove(GALLERY_ID)
+        val reopened = Cache.getInstance(context, GALLERY_ID)
+        assertArrayEquals(byteArrayOf(4, 5, 6), reopened.getImage(1)?.readBytes())
+        assertTrue(manager.addDownloadFolder(GALLERY_ID))
+        assertEquals(setOf(0, 1), reopened.reconcile())
+        assertArrayEquals(byteArrayOf(4, 5, 6), obstruction.readBytes())
+        assertFalse(reopened.cacheFolder.getChild("01.webp").exists())
+        assertTrue(File(destination, ".metadata").isFile)
+        assertFalse(Cache.hasPendingSave(context, GALLERY_ID))
     }
 
     private fun folder(name: String) =

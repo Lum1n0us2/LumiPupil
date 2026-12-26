@@ -58,7 +58,8 @@ fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
                 // Any gallery with a job on it, saved or merely being read: the
                 // folder about to be deleted is the one being written to.
                 val oldest = histories.items.firstOrNull {
-                    caches.contains(it.toString()) && !DownloadService.isDownloading(it)
+                    caches.contains(it.toString()) && !DownloadService.isDownloading(it) &&
+                        !Cache.hasPendingSave(context, it)
                 } ?: return@withLock
 
                 Cache.delete(context, oldest)

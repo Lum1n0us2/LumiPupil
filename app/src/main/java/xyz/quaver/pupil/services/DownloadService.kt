@@ -33,6 +33,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
+import kotlin.math.log10
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +45,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
@@ -57,11 +64,6 @@ import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.ceil
-import kotlin.math.log10
 
 class DownloadService : Service() {
 
@@ -113,7 +115,7 @@ class DownloadService : Service() {
     }
 
     @SuppressLint("RestrictedApi", "MissingPermission")
-    private fun notify(galleryID: Int) {
+    private fun notify(galleryID: Int, requestedSave: Boolean = false) {
         val notification = notification[galleryID] ?: return
 
         if (!checkNotificationEnabled(this)) return
@@ -135,6 +137,11 @@ class DownloadService : Service() {
                     .setProgress(state.total, state.completed, false)
                     .setContentText("${state.completed}/${state.total}")
 
+            is DownloadState.Packing ->
+                notification
+                    .setProgress(0, 0, true)
+                    .setContentText(getString(R.string.download_packing))
+
             is DownloadState.Failed ->
                 notification
                     .setContentText(getString(state.reason.message()))
@@ -145,7 +152,7 @@ class DownloadService : Service() {
             else -> Unit
         }
 
-        if (DownloadManager.getInstance(this).isSaved(galleryID) || galleryID == Downloads.priority)
+        if (requestedSave || DownloadManager.getInstance(this).isSaved(galleryID) || galleryID == Downloads.priority)
             notification.let { notificationManager.notify(galleryID, it.build()) }
         else
             notificationManager.cancel(galleryID)
@@ -287,7 +294,13 @@ class DownloadService : Service() {
         downloadJobs[galleryID]?.let { if (it.isActive) return it }
 
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
-            downloadGallery(galleryID, priority, save)
+            try {
+                downloadGallery(galleryID, priority, save)
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                Downloads.failed(galleryID, storageFailure(failure))
+                notify(galleryID, requestedSave = save)
+            }
         }
 
         downloadJobs[galleryID] = job
@@ -303,12 +316,12 @@ class DownloadService : Service() {
     private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
         cleanCache(this)
 
-        if (save) DownloadManager.getInstance(this).addDownloadFolder(galleryID)
-
-        val cache = Cache.getInstance(this, galleryID)
-
         Downloads.preparing(galleryID)
         initNotification(galleryID)
+        if (save && !DownloadManager.getInstance(this).addDownloadFolder(galleryID))
+            throw IOException("Unable to register download folder")
+
+        val cache = Cache.getInstance(this, galleryID)
 
         // A gallery saved as an archive is read out of the cache like any other, so
         // it is unpacked back into it before anything asks what is on disk.
@@ -339,18 +352,21 @@ class DownloadService : Service() {
         // answers which images are in the folder this job writes to.
         val present = cache.reconcile()
 
-        Downloads.begin(galleryID, galleryInfo.files.size)
+        val needsArchive = !archived && cache.downloadArchive != null
+        Downloads.begin(galleryID, galleryInfo.files.size, needsArchive)
         present.forEach { index -> Downloads.complete(galleryID, index) }
 
         if (Downloads.state(galleryID) is DownloadState.Complete) {
-            if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
-
             notificationManager.cancel(galleryID)
             return
         }
 
         notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
         notify(galleryID)
+        if (Downloads.state(galleryID) is DownloadState.Packing) {
+            saveArchive(cache)
+            return
+        }
 
         // A priority gallery jumps the queue: everything else is parked and resumed after.
         val preempted = if (priority)
@@ -359,10 +375,25 @@ class DownloadService : Service() {
             emptyList()
 
         downloadImages(galleryID, galleryInfo.getImageUrls())
-
-        if (!archived) cache.saveToArchive(keepImages = galleryID == Downloads.reading)
-
+        if (Downloads.state(galleryID) is DownloadState.Packing) saveArchive(cache)
         preempted.forEach { download(it) }
+    }
+
+    private fun storageFailure(failure: Exception): DownloadFailure {
+        Crashlytics.recordException(failure)
+        return if (failure.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE
+    }
+
+    private suspend fun saveArchive(cache: Cache) {
+        val id = cache.galleryID
+        val failure = try {
+            if (cache.saveToArchive(keepImages = id == Downloads.reading)) null else DownloadFailure.STORAGE
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            storageFailure(e)
+        }
+        Downloads.finishArchive(id, failure)
+        notify(id)
     }
 
     /**

@@ -24,14 +24,15 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import xyz.quaver.io.FileX
 import xyz.quaver.io.util.getChild
-import xyz.quaver.io.util.outputStream
 import xyz.quaver.pupil.hitomi.GalleryFiles
 import xyz.quaver.pupil.util.downloader.Cache
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 private const val MAX_SPREAD_PIXELS = 12_000_000
 private const val MAX_ARGB_SPREAD_PIXELS = 6_000_000
@@ -58,29 +59,41 @@ fun buildSpreads(files: List<GalleryFiles>, multipage: Boolean, coverAlone: Bool
     }
 }
 
-/**
- * One image for the pages of a spread, in the order they are drawn, so the spread
- * zooms as one. Falls back to the first page when they cannot be merged.
- */
-suspend fun Context.spreadImage(cache: Cache, pages: List<Int>, images: List<FileX>): Uri {
-    if (pages.size == 1) return images.single().uri
-
-    val name = pages.joinToString("-", "spread-", ".webp")
-
-    return withContext(Dispatchers.IO) {
-        val file = cache.cacheFolder.getChild(name)
-
-        if (!file.exists())
-            runCatching { mergeSpread(images, name, cache, file) }
-                .onFailure { return@withContext images.first().uri }
-
-        file.uri
+internal fun <T> mergeOrOriginals(originals: List<T>, merge: () -> T): List<T> {
+    if (originals.size == 1) return originals
+    return try {
+        listOf(merge())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        originals
+    } catch (_: OutOfMemoryError) {
+        originals
     }
 }
 
-private fun Context.mergeSpread(images: List<FileX>, name: String, cache: Cache, target: FileX) {
-    val uris = images.map { it.uri }
+suspend fun Context.spreadImages(cache: Cache, pages: List<Int>, originals: List<Uri>): List<Uri> =
+    withContext(Dispatchers.IO) {
+        mergeOrOriginals(originals) {
+            val name = pages.joinToString("-", "spread-", ".webp")
+            val file = cache.cacheFolder.getChild(name)
+            if (file.length() <= 0L) mergeSpread(originals, file)
+            file.uri
+        }
+    }
 
+internal fun writeSpread(target: File, encode: (OutputStream) -> Boolean) {
+    val temp = File.createTempFile(target.name, ".tmp", target.parentFile)
+    try {
+        val compressed = temp.outputStream().use(encode)
+        if (!compressed || temp.length() <= 0L) throw IOException("Could not encode ${target.name}")
+        if (!temp.renameTo(target)) throw IOException("Could not move ${target.name} into the cache")
+    } finally {
+        temp.delete()
+    }
+}
+
+private fun Context.mergeSpread(uris: List<Uri>, target: File) {
     // The served image is smaller than the gallery says, so it is measured.
     val bounds = uris.map { uri ->
         BitmapFactory.Options().apply {
@@ -90,14 +103,17 @@ private fun Context.mergeSpread(images: List<FileX>, name: String, cache: Cache,
     }
 
     var sample = 1
-    while (bounds.sumOf { it.outWidth / sample } * bounds.maxOf { it.outHeight / sample } > MAX_SPREAD_PIXELS)
+    if (bounds.any { it.outWidth <= 0 || it.outHeight <= 0 })
+        throw IOException("Could not measure ${target.name}")
+
+    while (bounds.sumOf { it.outWidth.toLong() / sample } * bounds.maxOf { it.outHeight / sample } > MAX_SPREAD_PIXELS)
         sample *= 2
 
     val width = bounds.sumOf { it.outWidth / sample }
     val height = bounds.maxOf { it.outHeight / sample }
 
     if (width <= 0 || height <= 0)
-        throw IOException("Gallery ${cache.galleryID} has no size for $name")
+        throw IOException("Invalid dimensions for ${target.name}")
 
     val config =
         if (width * height > MAX_ARGB_SPREAD_PIXELS) Bitmap.Config.RGB_565
@@ -114,10 +130,10 @@ private fun Context.mergeSpread(images: List<FileX>, name: String, cache: Cache,
         val canvas = Canvas(merged)
         var left = 0
 
-        uris.forEachIndexed { i, uri ->
+        uris.forEach { uri ->
             val bitmap = contentResolver.openInputStream(uri).use {
                 BitmapFactory.decodeStream(it, null, options)
-            } ?: throw IOException("${images[i].name} could not be read")
+            } ?: throw IOException("Could not decode a page of ${target.name}")
 
             try {
                 canvas.drawBitmap(bitmap, left.toFloat(), ((height - bitmap.height) / 2).toFloat(), null)
@@ -127,18 +143,7 @@ private fun Context.mergeSpread(images: List<FileX>, name: String, cache: Cache,
             }
         }
 
-        // Moved in whole, so a half written spread is never read.
-        val temp = cache.cacheFolder.getChild("$name.tmp")
-
-        if (!temp.exists())
-            temp.createNewFile()
-
-        val stream = temp.outputStream() ?: throw IOException("Could not write $name")
-
-        stream.use { merged.compress(Bitmap.CompressFormat.WEBP, 90, it) }
-
-        if (!temp.renameTo(target))
-            throw IOException("Could not move $name into the cache")
+        writeSpread(target) { merged.compress(Bitmap.CompressFormat.WEBP, 90, it) }
     } finally {
         merged.recycle()
     }

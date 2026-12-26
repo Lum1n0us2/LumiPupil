@@ -103,6 +103,8 @@ import xyz.quaver.pupil.listStyle
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.util.downloader.DownloadState
+import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.ListStyle
 import xyz.quaver.pupil.util.ReadProgress
@@ -345,14 +347,19 @@ fun GalleryBlockCard(
                     Text(
                         style = MaterialTheme.typography.labelLarge,
                         text = when (download) {
-                            is GalleryDownload.Running -> stringResource(
+                            is GalleryDownload.Running -> if (download.packing)
+                                stringResource(R.string.download_packing)
+                            else if (download.total == 0) stringResource(R.string.reader_notification_text)
+                            else stringResource(
                                 R.string.galleryblock_pagecount_progress,
                                 download.completed,
                                 download.total,
                             )
 
                             GalleryDownload.Missing ->
-                                stringResource(R.string.gallery_download_missing)
+                                if (Downloads.state(galleryBlock.id) is DownloadState.Failed)
+                                    stringResource(R.string.download_save_failed)
+                                else stringResource(R.string.gallery_download_missing)
 
                             else -> pageCount
                                 ?.let { stringResource(R.string.galleryblock_pagecount, it) }

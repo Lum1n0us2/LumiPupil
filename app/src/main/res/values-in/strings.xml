@@ -60,6 +60,7 @@
     <string name="main_open_gallery_by_id">Buka Galeri dari ID</string>
     <string name="reader_failed_to_find_gallery">Gagal membuka galeri</string>
     <string name="download_failed_out_of_space">Ruang penyimpanan perangkat tidak cukup</string>
+    <string name="download_packing">Menyimpan ZIP…</string>
     <string name="download_failed_storage">Tidak bisa menyimpan ke folder unduhan</string>
     <string name="download_failed_network">Tidak bisa menghubungi hitomi.la</string>
     <string name="main_fab_random">Buka galeri acak</string>
@@ -203,7 +204,8 @@
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->
 
     <string name="settings_download_folder_name">Pola nama folder</string>
-    <string name="settings_invalid_download_folder_name">Pola nama folder mengandung karakter yang tidak sah.</string>
+    <string name="download_save_failed">Gagal disimpan</string>
+    <string name="settings_invalid_download_folder_name">Masukkan nama folder tanpa nama khusus atau karakter yang tidak sah.</string>
     <string name="settings_download_folder_name_message">%1$s akan digantikan dengan nilai yang disesuaikan\n\n%2$s</string>
     <string name="settings_download_folder">Folder unduhan</string>
     <string name="settings_download_archive">Simpan unduhan sebagai ZIP</string>
