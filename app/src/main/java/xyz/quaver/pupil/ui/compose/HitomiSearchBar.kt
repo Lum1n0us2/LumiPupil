@@ -227,6 +227,11 @@ fun TagChipIcon(area: String, tag: String = "") {
         icon != null -> Icon(
             icon,
             contentDescription = null,
+            tint = when (area) {
+                "female" -> MaterialTheme.colorScheme.tags.female.content
+                "male" -> MaterialTheme.colorScheme.tags.male.content
+                else -> LocalContentColor.current
+            },
             modifier = Modifier
                 .padding(4.dp)
                 .size(24.dp),
@@ -257,7 +262,7 @@ fun FavoritableTagChip(
     Box {
         TagChip(
             tag = tag,
-            highlighted = isFavorite,
+            colors = MaterialTheme.colorScheme.tags.colors(parsed.area, isFavorite),
             enabled = enabled,
             onClick = onClick,
             onLongClick = { banMenuExpanded = true },
@@ -350,7 +355,7 @@ fun TagSuggestionRow(
                     contentDescription = stringResource(
                         if (isFavorite) R.string.tag_remove_favorite else R.string.tag_add_favorite,
                     ),
-                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    tint = if (isFavorite) MaterialTheme.colorScheme.tags.favorite.content else LocalContentColor.current,
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.small)
                         .clickable { favoriteTags.toggle(parsed) }
@@ -358,7 +363,12 @@ fun TagSuggestionRow(
                         .size(20.dp),
                 )
             },
-            content = { content(area, tagPart) },
+            content = {
+                val colors = MaterialTheme.colorScheme.tags.colors(area, isFavorite)
+                CompositionLocalProvider(LocalContentColor provides colors.content) {
+                    content(area, tagPart)
+                }
+            },
         )
 
         TagBanMenu(
@@ -378,7 +388,7 @@ fun FavoriteArtistsSuggestionRow(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Star,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.tags.favorite.content,
                 modifier = Modifier
                     .padding(4.dp)
                     .size(24.dp),
@@ -456,7 +466,7 @@ fun FavoriteArtistsChip(
 ) {
     TagChip(
         tag = stringResource(R.string.search_favorite_artists),
-        highlighted = true,
+        colors = MaterialTheme.colorScheme.tags.favorite,
         enabled = onClick != null,
         onClick = { onClick?.invoke() },
         leftIcon = { _, _ ->
@@ -481,7 +491,7 @@ fun ReadLaterChip(
 ) {
     TagChip(
         tag = stringResource(R.string.search_read_later),
-        highlighted = true,
+        colors = with(MaterialTheme.colorScheme) { TagColors(primaryContainer, onPrimaryContainer) },
         enabled = onClick != null,
         onClick = { onClick?.invoke() },
         leftIcon = { _, _ ->
@@ -498,15 +508,17 @@ fun ReadLaterChip(
     )
 }
 
-/**
- * Namespace-coloured chip: male is blue, female is pink, a favourited tag is
- * orange, everything else takes the surface colour.
- */
+@Composable
+private fun tagColors(tag: String): TagColors {
+    val parsed = remember(tag) { Tag.parseNamespaced(tag) }
+    return MaterialTheme.colorScheme.tags.colors(parsed.area, favoriteTags.contains(parsed))
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TagChip(
+internal fun TagChip(
     tag: String,
-    highlighted: Boolean = false,
+    colors: TagColors = tagColors(tag),
     enabled: Boolean = true,
     onClick: (String) -> Unit = { },
     onLongClick: (() -> Unit)? = null,
@@ -518,18 +530,13 @@ fun TagChip(
         if (it.size == 1 || it[0] !in iconMap.keys) listOf("", tag) else it
     }
 
-    val surfaceColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer
-    else MaterialTheme.colorScheme.surfaceVariant
-    val contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
-    else MaterialTheme.colorScheme.onSurfaceVariant
-
     Surface(
         modifier = Modifier.heightIn(min = 32.dp),
         shape = MaterialTheme.shapes.extraSmall,
-        color = surfaceColor,
+        color = colors.container,
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides contentColor,
+            LocalContentColor provides colors.content,
             LocalTextStyle provides MaterialTheme.typography.bodyMedium,
         ) {
             Row(

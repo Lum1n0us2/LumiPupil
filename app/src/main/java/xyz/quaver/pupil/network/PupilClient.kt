@@ -28,6 +28,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
+import xyz.quaver.pupil.BuildConfig
 import xyz.quaver.pupil.client
 import java.io.IOException
 
@@ -37,24 +38,21 @@ import java.io.IOException
  */
 class PupilClient(private val http: HttpClient) {
 
-    /**
-     * Codeberg answers 403 to browser-like User-Agents, so these requests set one of
-     * their own over the default the engine applies.
-     */
-    private suspend fun getText(url: String): String =
+    private suspend fun getText(url: String, accept: String): String =
         http.get(url) {
-            header(HttpHeaders.UserAgent, "Pupil")
+            header(HttpHeaders.UserAgent, "LumiPupil/${BuildConfig.VERSION_NAME}")
+            header(HttpHeaders.Accept, accept)
         }.also {
             if (!it.status.isSuccess()) throw IOException("CODE ${it.status.value}")
         }.bodyAsText()
 
     /** The release feed, whose URL is a string resource so forks can point elsewhere. */
     suspend fun getReleases(url: String): JsonArray =
-        Json.parseToJsonElement(getText(url)).jsonArray
+        Json.parseToJsonElement(getText(url, "application/vnd.github+json")).jsonArray
 
     /** A favourites backup, from wherever the user says it lives. */
     suspend fun getBackup(url: String): JsonElement =
-        Json.parseToJsonElement(getText(url).ifEmpty { "[]" })
+        Json.parseToJsonElement(getText(url, "*/*").ifEmpty { "[]" })
 }
 
 val pupilClient: PupilClient by lazy { PupilClient(client) }

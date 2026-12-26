@@ -2,15 +2,23 @@
 
 [Pupil 6.1.3](https://codeberg.org/pupil/Pupil/src/commit/de60ad2b862d624bb34ffbcd94111fadd1715508) 기반의 Android용 Hitomi.la 뷰어입니다.
 
-[최신 APK 다운로드](https://github.com/Lum1n0us2/LumiPupil/releases/latest) · [변경 내역](release-notes/1.1.0.md)
+[최신 APK 다운로드](https://github.com/Lum1n0us2/LumiPupil/releases/latest) · [변경 내역](release-notes/1.1.1.md)
 
 ## 설치
 
-릴리즈에서 LumiPupil APK를 받아 설치합니다. 비공개 저장소에서는 접근 권한이 있는 GitHub 계정으로 로그인해야 합니다. 기존 Pupil과 설치 ID가 다르므로 두 앱을 함께 사용할 수 있습니다. 앱 데이터는 자동으로 이전되지 않습니다.
+공개 릴리즈에서 LumiPupil APK를 받아 설치합니다. GitHub 계정 없이도 다운로드할 수 있습니다. 기존 Pupil과 설치 ID가 다르므로 두 앱을 함께 사용할 수 있습니다. 앱 데이터는 자동으로 이전되지 않습니다.
 
 - Android 5.0(API 21) 이상을 지원합니다.
 - 앱 ID는 `io.github.lum1n0us2.lumipupil`입니다.
-- 설정에서 시스템, 밝게, 어둡게 중 하나를 선택할 수 있습니다. 버전 항목을 누르면 GitHub 릴리즈가 열립니다.
+- 설정에서 시스템, 밝게, 어둡게 중 하나를 선택할 수 있습니다.
+
+## 업데이트
+
+1.1.1부터 **설정 → GitHub에서 업데이트 확인**을 누르면 앱 안에서 새 버전과 변경 내역을 확인할 수 있습니다. 다운로드를 누른 뒤 Android 설치 안내를 따르세요. 1.1.0 이하에서는 [최신 릴리즈](https://github.com/Lum1n0us2/LumiPupil/releases/latest)에서 APK를 받아 기존 앱 위에 설치할 수 있습니다.
+
+## 태그 색상
+
+목록과 상세 화면, 검색에서 여성 태그는 로즈, 남성 태그는 블루로 표시됩니다. 별을 누르면 즐겨찾기에 추가되어 앰버색으로 바뀝니다. 여성·남성 기호는 원래 색을 유지합니다.
 
 ## 종이 넘김
 

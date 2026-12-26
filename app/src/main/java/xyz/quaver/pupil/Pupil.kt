@@ -184,12 +184,9 @@ private fun buildClient(okHttpEngine: OkHttpClient): HttpClient = HttpClient(OkH
     install("PupilDefaultHeaders") {
         requestPipeline.intercept(HttpRequestPipeline.State) {
             context.headers.apply {
-                if (!contains("Referer"))
+                if (!contains("Referer") && context.url.host != "api.github.com")
                     append("Referer", "https://hitomi.la/")
 
-                // Only impose the browser User-Agent when the request hasn't set its
-                // own. Codeberg (release feed) rejects browser-like UAs with 403,
-                // so those requests supply a non-browser UA of their own.
                 if (!contains(HttpHeaders.UserAgent))
                     append(HttpHeaders.UserAgent, BROWSER_USER_AGENT)
             }

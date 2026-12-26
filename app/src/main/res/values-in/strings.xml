@@ -28,7 +28,7 @@
 
     <string name="unaccessible_download_folder">Dari Android 11 dan yang lebih baru, folder Unduhan yang sekarang tidak akan bisa diakses dari aplikasi luar. Pindahkan folder Unduhan?</string>
 
-    <string name="notification_denied">Izin memunculkan notifikasi dibutuhkan untuk melakukan unduhan latar belakang. Jika anda menolak notifikasi dari aplikasi ini, pembaruan dari dalam aplikasi dan unduhan latar belakang akan dinonaktifkan.</string>
+    <string name="notification_denied">Izinkan notifikasi untuk mengunduh galeri di latar belakang dan menerima pemberitahuan saat pembaruan aplikasi siap dipasang.</string>
 
     <string name="main_drawer_home">Beranda</string>
     <string name="main_drawer_history">Riwayat</string>
@@ -70,6 +70,10 @@
     <string name="main_download">UNDUH</string>
     <string name="main_delete">HAPUS</string>
 
+    <string name="update_checking">Memeriksa pembaruan…</string>
+    <string name="update_current">Anda menggunakan versi terbaru.</string>
+    <string name="update_check_failed">Tidak dapat memeriksa pembaruan. Coba lagi atau buka rilis di GitHub.</string>
+    <string name="update_open_releases">Rilis GitHub</string>
     <string name="update_title">Pembaruan tersedia</string>
     <string name="update_download_completed">Unduhan Pembaruan Selesai</string>
     <string name="update_download_completed_description">Tap disini untuh memperbarui</string>

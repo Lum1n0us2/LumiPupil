@@ -20,7 +20,7 @@
     <string name="lock_corrupted">ロックファイルが破損されています。LumiPupilを再インストールしてください。</string>
     <string name="main_no_result">結果なし</string>
     <string name="unaccessible_download_folder">アンドロイド11以上では、現在のダウンロードフォルダに外部アプリからアクセスできません。ダウンロードフォルダを変更しますか？</string>
-    <string name="notification_denied">通知を無効にすると、バックグラウンドでのダウンロードとアプリのアップデート機能が使用不可になります。</string>
+    <string name="notification_denied">作品をバックグラウンドでダウンロードし、アプリの更新準備ができたときに通知を受け取るには、通知を許可してください。</string>
 
     <string name="main_drawer_home">トップ</string>
     <string name="main_drawer_history">履歴</string>
@@ -62,6 +62,10 @@
     <string name="main_download">ダウンロード</string>
     <string name="main_delete">削除</string>
 
+    <string name="update_checking">更新を確認中…</string>
+    <string name="update_current">最新バージョンを使用しています。</string>
+    <string name="update_check_failed">更新を確認できませんでした。再試行するか、GitHub のリリースを開いてください。</string>
+    <string name="update_open_releases">GitHub で見る</string>
     <string name="update_title">最新版あり</string>
     <string name="update_download_completed">ダウンロードが完了しました</string>
     <string name="update_download_completed_description">ここをクリックして更新</string>

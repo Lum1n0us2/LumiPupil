@@ -53,7 +53,7 @@
 
     <string name="unaccessible_download_folder">From Android 11 and above, current Download folder cannot be accessed by outside apps. Would you like to change the download folder?</string>
 
-    <string name="notification_denied">Notification permission is required for background downloads. If you deny notifications from this app, in-app update and background download will be disabled.</string>
+    <string name="notification_denied">Allow notifications to download galleries in the background and receive an alert when an app update is ready.</string>
 
     <string name="main_drawer_home">Home</string>
     <string name="main_drawer_history">History</string>
@@ -95,6 +95,10 @@
     <string name="main_download">DOWNLOAD</string>
     <string name="main_delete">DELETE</string>
 
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current">You have the latest version.</string>
+    <string name="update_check_failed">Could not check for updates. Try again or open GitHub Releases.</string>
+    <string name="update_open_releases">GitHub Releases</string>
     <string name="update_title">Update available</string>
     <string name="update_download_completed">Download Completed</string>
     <string name="update_download_completed_description">Click here to update</string>

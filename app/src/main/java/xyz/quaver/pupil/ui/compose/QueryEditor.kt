@@ -116,6 +116,7 @@ import xyz.quaver.pupil.hitomi.getGalleryBlock
 import xyz.quaver.pupil.hitomi.getSuggestionsForQuery
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.validNamespace
+import xyz.quaver.pupil.types.Tag
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.tagsMatchingTranslation
 import xyz.quaver.pupil.util.translations
@@ -834,19 +835,14 @@ fun EditableTagChip(
         if (!expanded) wasFocused = false
     }
 
+    val parsed = remember(namespace, tag) { Tag(namespace ?: "tag", tag) }
+    val colors = MaterialTheme.colorScheme.tags.colors(namespace, favoriteTags.contains(parsed))
     val surfaceColor by animateColorAsState(
-        when {
-            expanded -> MaterialTheme.colorScheme.surface
-            else -> MaterialTheme.colorScheme.surfaceVariant
-        },
+        if (expanded) MaterialTheme.colorScheme.surface else colors.container,
         label = "tagSurfaceColor",
     )
-
     val contentColor by animateColorAsState(
-        when {
-            expanded -> MaterialTheme.colorScheme.onSurface
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
+        if (expanded) MaterialTheme.colorScheme.onSurface else colors.content,
         label = "tagContentColor",
     )
 

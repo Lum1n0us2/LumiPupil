@@ -33,6 +33,14 @@ class UpdateCheckDueTest {
     }
 
     @Test
+    fun failedChecksRetryAfterFifteenMinutes() {
+        val retry = TimeUnit.MINUTES.toMillis(15)
+        assertFalse(isUpdateCheckDue(0L, 0L, now, now - retry + 1))
+        assertTrue(isUpdateCheckDue(0L, 0L, now, now - retry))
+        assertFalse(isUpdateCheckDue(now - day, 0L, now, now - retry))
+    }
+
+    @Test
     fun `waits a week after an update is ignored`() {
         assertFalse(due(lastCheck = now - 3 * day, ignoredAt = now - 3 * day))
         assertFalse(due(lastCheck = now - 7 * day, ignoredAt = now - 7 * day + 1))

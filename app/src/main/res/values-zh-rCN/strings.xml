@@ -29,7 +29,7 @@
 
     <string name="unaccessible_download_folder">从 Android 11 起，当前的下载文件夹无法被外部应用访问。要更改下载文件夹吗？</string>
 
-    <string name="notification_denied">后台下载需要通知权限。如果拒绝本应用的通知，应用内更新和后台下载都将被停用。</string>
+    <string name="notification_denied">请允许通知，以便在后台下载作品，并在应用更新准备好安装时收到提醒。</string>
 
     <string name="main_drawer_home">首页</string>
     <string name="main_drawer_history">历史记录</string>
@@ -68,6 +68,10 @@
     <string name="main_download">下载</string>
     <string name="main_delete">删除</string>
 
+    <string name="update_checking">正在检查更新…</string>
+    <string name="update_current">已是最新版本。</string>
+    <string name="update_check_failed">无法检查更新。请重试或前往 GitHub 发布页。</string>
+    <string name="update_open_releases">GitHub 发布页</string>
     <string name="update_title">有可用更新</string>
     <string name="update_download_completed">下载完成</string>
     <string name="update_download_completed_description">点击此处更新</string>

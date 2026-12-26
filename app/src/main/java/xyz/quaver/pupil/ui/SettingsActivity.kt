@@ -18,17 +18,13 @@
 
 package xyz.quaver.pupil.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.net.toUri
-import xyz.quaver.pupil.R
-import xyz.quaver.pupil.settings
+import kotlinx.coroutines.Job
 import xyz.quaver.pupil.ui.compose.PupilTheme
 import xyz.quaver.pupil.ui.compose.settings.SettingsApp
+import xyz.quaver.pupil.util.checkUpdate
 
 class SettingsActivity : BaseActivity() {
 
@@ -36,14 +32,10 @@ class SettingsActivity : BaseActivity() {
         const val EXTRA_HIGHLIGHT_PREFERENCE = "highlight_preference"
     }
 
-    private fun openReleases() {
-        val path = if (settings.value.beta) "releases" else "releases/latest"
-        val url = "${getString(R.string.github)}/$path".toUri()
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, url))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, url.toString(), Toast.LENGTH_LONG).show()
-        }
+    private var updateCheck: Job? = null
+
+    private fun checkForUpdates() {
+        if (updateCheck?.isActive != true) updateCheck = checkUpdate(this, force = true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +49,7 @@ class SettingsActivity : BaseActivity() {
                 SettingsApp(
                     highlight = highlight,
                     onClose = ::finish,
-                    onCheckUpdate = ::openReleases,
+                    onCheckUpdate = ::checkForUpdates,
                 )
             }
         }

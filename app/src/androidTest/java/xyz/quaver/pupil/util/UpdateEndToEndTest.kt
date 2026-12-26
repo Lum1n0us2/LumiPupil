@@ -92,6 +92,7 @@ class UpdateEndToEndTest {
     private var feed = "[]"
     private var beta = false
     private var lastUpdateCheck = -1L
+    private var lastAttempt = -1L
     private var updateIgnoredAt = -1L
 
     private val releasesUrl get() = "http://127.0.0.1:${server.port}/releases"
@@ -108,6 +109,7 @@ class UpdateEndToEndTest {
 
         beta = settings.value.beta
         lastUpdateCheck = Preferences[LAST_UPDATE_CHECK]
+        lastAttempt = Preferences[LAST_UPDATE_ATTEMPT]
         updateIgnoredAt = Preferences[UPDATE_IGNORED_AT]
 
         server = MockWebServer().apply {
@@ -116,6 +118,7 @@ class UpdateEndToEndTest {
                     val path = request.path.orEmpty()
 
                     return when {
+                        path == "/gone" -> MockResponse().setResponseCode(404)
                         path == "/releases" -> MockResponse()
                             .setHeader("Content-Type", "application/json")
                             .setBody(feed)
@@ -134,6 +137,7 @@ class UpdateEndToEndTest {
     fun tearDown() {
         settings.update { it.copy(beta = beta) }
         Preferences[LAST_UPDATE_CHECK] = lastUpdateCheck
+        Preferences[LAST_UPDATE_ATTEMPT] = lastAttempt
         Preferences[UPDATE_IGNORED_AT] = updateIgnoredAt
 
         val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
@@ -219,8 +223,8 @@ class UpdateEndToEndTest {
 
         feed = feed(release("99.99.99", prerelease = false, assetName = "Pupil.zip"))
         assertNull(
-            "a release without an apk asset must not produce a download url",
-            getApkUrl(checkUpdate(releasesUrl)!!)
+            "a release without an apk asset must not be offered",
+            checkUpdate(releasesUrl)
         )
 
         assertNull(
@@ -249,6 +253,22 @@ class UpdateEndToEndTest {
             "REQUEST_INSTALL_PACKAGES is not requested, so the apk can never be installed",
             requested.contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)
         )
+    }
+
+    @Test
+    fun failedDownloadsNeverOfferInstallation() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+        notificationManager.cancel(R.id.notification_id_update)
+        val target = downloadTarget.also { it.delete() }
+        val id = downloadManager.enqueue(
+            DownloadManager.Request(Uri.parse("http://127.0.0.1:${server.port}/gone"))
+                .setDestinationUri(Uri.fromFile(target))
+        )
+        Preferences[UPDATE_DOWNLOAD_ID] = id
+        assertEquals(DownloadManager.STATUS_FAILED, awaitDownload(id))
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { offerUpdateInstall(context, id) }
+        assertNull(activeUpdateNotification())
     }
 
     @Test
@@ -370,6 +390,7 @@ class UpdateEndToEndTest {
         assumeTrue("we are already running the newest release", update != null)
 
         Preferences.remove(LAST_UPDATE_CHECK)
+        Preferences.remove(LAST_UPDATE_ATTEMPT)
         Preferences.remove(UPDATE_IGNORED_AT)
 
         ActivityScenario.launch(MainComposeActivity::class.java).use {

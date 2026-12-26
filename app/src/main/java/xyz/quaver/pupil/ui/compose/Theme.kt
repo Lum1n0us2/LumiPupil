@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -27,6 +28,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +86,39 @@ internal val DarkColorScheme = darkColorScheme(
     surfaceContainerLow = Ink,
     surfaceContainerLowest = Color(0xFF141414),
 )
+
+internal data class TagColors(val container: Color, val content: Color)
+
+internal class TagPalette(
+    val female: TagColors,
+    val male: TagColors,
+    val favorite: TagColors,
+    val neutral: TagColors,
+) {
+    fun colors(area: String?, isFavorite: Boolean) = when {
+        isFavorite -> favorite
+        area == "female" -> female
+        area == "male" -> male
+        else -> neutral
+    }
+}
+
+private val LightTags = TagPalette(
+    female = TagColors(Color(0xFFFFE5EF), Color(0xFFA31651)),
+    male = TagColors(LightColorScheme.primaryContainer, Color(0xFF084DAF)),
+    favorite = TagColors(Color(0xFFFFEEC5), Color(0xFF834800)),
+    neutral = TagColors(LightColorScheme.surfaceVariant, LightColorScheme.onSurfaceVariant),
+)
+
+private val DarkTags = TagPalette(
+    female = TagColors(Color(0xFF502138), Color(0xFFFFB3D1)),
+    male = TagColors(DarkColorScheme.primaryContainer, Color(0xFFABCDFF)),
+    favorite = TagColors(Color(0xFF493415), Color(0xFFFFD179)),
+    neutral = TagColors(DarkColorScheme.surfaceVariant, DarkColorScheme.onSurfaceVariant),
+)
+
+internal val ColorScheme.tags: TagPalette
+    get() = if (surface.luminance() < 0.5f) DarkTags else LightTags
 
 private val FlatShapes = Shapes(
     extraSmall = RoundedCornerShape(2.dp),

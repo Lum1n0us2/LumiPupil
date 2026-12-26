@@ -22,20 +22,28 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
+import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 import ru.noties.markwon.Markwon
 import xyz.quaver.pupil.*
@@ -48,180 +56,137 @@ import java.util.concurrent.TimeUnit
 
 const val UPDATE_DOWNLOAD_ID = "update_download_id"
 const val UPDATE_DOWNLOAD_VERSION = "update_download_version"
-const val LAST_UPDATE_CHECK = "last_update_check"
+const val LAST_UPDATE_CHECK = "last_github_update_success"
+internal const val LAST_UPDATE_ATTEMPT = "last_github_update_attempt"
 const val UPDATE_IGNORED_AT = "update_ignored_at"
 
 val UPDATE_CHECK_INTERVAL = TimeUnit.DAYS.toMillis(3)
+private val UPDATE_RETRY_INTERVAL = TimeUnit.MINUTES.toMillis(15)
 val IGNORED_UPDATE_INTERVAL = TimeUnit.DAYS.toMillis(7)
 
 private fun hasElapsed(interval: Long, since: Long, now: Long): Boolean =
     now - since !in 0 until interval
 
-fun isUpdateCheckDue(lastCheck: Long, ignoredAt: Long, now: Long): Boolean =
-    hasElapsed(UPDATE_CHECK_INTERVAL, lastCheck, now) && hasElapsed(IGNORED_UPDATE_INTERVAL, ignoredAt, now)
+fun isUpdateCheckDue(lastCheck: Long, ignoredAt: Long, now: Long, lastAttempt: Long = 0L): Boolean =
+    hasElapsed(UPDATE_CHECK_INTERVAL, lastCheck, now) && hasElapsed(IGNORED_UPDATE_INTERVAL, ignoredAt, now) &&
+        hasElapsed(UPDATE_RETRY_INTERVAL, lastAttempt, now)
 
-suspend fun getReleases(url: String) : JsonArray {
-    return try {
-        pupilClient.getReleases(url)
-    } catch (e: Exception) {
-        JsonArray(emptyList())
+suspend fun getReleases(url: String): JsonArray = try {
+    withTimeoutOrNull(15_000L) { pupilClient.getReleases(url) } ?: JsonArray(emptyList())
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    JsonArray(emptyList())
+}
+
+suspend fun checkUpdate(url: String): JsonObject? =
+    selectUpdate(getReleases(url), BuildConfig.VERSION_NAME, settings.value.beta)
+
+private fun ComponentActivity.openReleases() {
+    val path = if (settings.value.beta) "releases" else "releases/latest"
+    val url = Uri.parse("${getString(R.string.github)}/$path")
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, url))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, url.toString(), Toast.LENGTH_LONG).show()
     }
 }
 
-suspend fun checkUpdate(url: String) : JsonObject? {
-    val releases = getReleases(url)
-
-    if (releases.isEmpty())
-        return null
-
-    return releases.firstOrNull {
-        settings.value.beta || it.jsonObject["prerelease"]?.jsonPrimitive?.booleanOrNull == false
-    }?.let {
-        val version = it.jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v")
-        if (version == null || version == BuildConfig.VERSION_NAME) null else it.jsonObject
-    }
+private fun ComponentActivity.showUpdateStatus(message: Int) {
+    AlertDialog.Builder(this)
+        .setTitle("${getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}")
+        .setMessage(message)
+        .setNeutralButton(R.string.update_open_releases) { _, _ -> openReleases() }
+        .setPositiveButton(android.R.string.ok, null)
+        .show()
 }
 
-fun getApkUrl(releases: JsonObject) : String? {
-    return releases["assets"]?.jsonArray?.firstOrNull {
-        Regex("LumiPupil-v.+\\.apk").matches(it.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: "")
-    }.let {
-        it?.jsonObject?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
+fun checkUpdate(context: ComponentActivity, force: Boolean = false): Job = context.lifecycleScope.launch {
+    if (!force && offerFinishedDownload(context)) return@launch
+    val now = System.currentTimeMillis()
+    if (!force && !isUpdateCheckDue(
+            Preferences[LAST_UPDATE_CHECK, 0L], Preferences[UPDATE_IGNORED_AT, 0L], now,
+            Preferences[LAST_UPDATE_ATTEMPT, 0L],
+        )
+    ) return@launch
+
+    if (force) Toast.makeText(context, R.string.update_checking, Toast.LENGTH_SHORT).show()
+    Preferences[LAST_UPDATE_ATTEMPT] = now
+    val releases = withContext(Dispatchers.IO) { getReleases(context.getString(R.string.release_url)) }
+    if (!context.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || context.isFinishing) return@launch
+
+    val update = latestRelease(releases, settings.value.beta)
+    val version = update?.releaseVersion()
+    val url = update?.let(::getApkUrl)
+    val repository = context.getString(R.string.github)
+    if (update == null || version == null || url == null ||
+        !url.startsWith("$repository/releases/download/")) {
+        if (force) context.showUpdateStatus(R.string.update_check_failed)
+        return@launch
     }
-}
 
-fun checkUpdate(context: Context, force: Boolean = false) {
+    Preferences[LAST_UPDATE_CHECK] = now
+    if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) {
+        if (force) context.showUpdateStatus(R.string.update_current)
+        return@launch
+    }
 
-    fun extractReleaseNote(update: JsonObject, locale: Locale) : String {
-        val markdown = update["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
-
-        val target = when(locale.language) {
-            "ko" -> "한국어"
-            "ja" -> "日本語"
-            else -> "English"
+    val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val queued: Long = Preferences[UPDATE_DOWNLOAD_ID]
+    if (queued != -1L && Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == version) {
+        when (withContext(Dispatchers.IO) { downloadStatusOf(downloadManager, queued) }) {
+            DownloadManager.STATUS_SUCCESSFUL -> {
+                offerUpdateInstall(context, queued)
+                return@launch
+            }
+            DownloadManager.STATUS_PENDING,
+            DownloadManager.STATUS_RUNNING,
+            DownloadManager.STATUS_PAUSED -> {
+                if (force) Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
         }
-
-        val releaseNote = Regex("^# Release Note.+$")
-        val language = Regex("^## $target$")
-        val end = Regex("^#.+$")
-
-        var releaseNoteFlag = false
-        var languageFlag = false
-
-        val result = StringBuilder()
-
-        for(line in markdown.lines()) {
-            if (releaseNote.matches(line)) {
-                releaseNoteFlag = true
-                continue
-            }
-
-            if (releaseNoteFlag) {
-                if (language.matches(line)) {
-                    languageFlag = true
-                    continue
-                }
-            }
-
-            if (languageFlag) {
-                if (end.matches(line))
-                    break
-
-                result.append(line+"\n")
-            }
-        }
-
-        return context.getString(R.string.update_release_note, update["tag_name"]?.jsonPrimitive?.contentOrNull, result.toString())
     }
 
-    CoroutineScope(Dispatchers.Default).launch {
-        if (!force && offerFinishedDownload(context)) return@launch
-
-        val now = System.currentTimeMillis()
-
-        if (!force && !isUpdateCheckDue(Preferences[LAST_UPDATE_CHECK, 0L], Preferences[UPDATE_IGNORED_AT, 0L], now))
-            return@launch
-
-        Preferences[LAST_UPDATE_CHECK] = now
-
-        val update =
-            checkUpdate(context.getString(R.string.release_url)) ?: return@launch
-
-        val version = update["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v") ?: return@launch
-        val url = getApkUrl(update) ?: return@launch
-
-        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val queued: Long = Preferences[UPDATE_DOWNLOAD_ID]
-
-        if (queued != -1L && Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == version)
-            when (downloadStatusOf(downloadManager, queued)) {
-                DownloadManager.STATUS_SUCCESSFUL -> {
-                    withContext(Dispatchers.Main) { offerUpdateInstall(context, queued) }
-                    return@launch
-                }
-                DownloadManager.STATUS_PENDING,
-                DownloadManager.STATUS_RUNNING,
-                DownloadManager.STATUS_PAUSED -> return@launch
-            }
-
-        val dialog = AlertDialog.Builder(context).apply {
-            setTitle(R.string.update_title)
-            val msg = extractReleaseNote(update, Locale.getDefault())
-            setMessage(Markwon.create(context).toMarkdown(msg))
-            setPositiveButton(android.R.string.ok) { _, _ ->
-                if (!checkNotificationEnabled(context)) {
-                    showNotificationPermissionExplanationDialog(context)
-                    return@setPositiveButton
-                }
-
-                if (queued != -1L)
-                    downloadManager.remove(queued)
-
-                val target = File(context.getExternalFilesDir(null), "LumiPupil.apk").also {
-                    it.delete()
-                }
-
+    val note = context.getString(R.string.update_release_note, version, releaseNotes(update, Locale.getDefault()))
+    AlertDialog.Builder(context)
+        .setTitle(R.string.update_title)
+        .setMessage(Markwon.create(context).toMarkdown(note))
+        .setNeutralButton(R.string.update_open_releases) { _, _ -> context.openReleases() }
+        .setPositiveButton(R.string.main_download) { _, _ ->
+            try {
+                if (queued != -1L) downloadManager.remove(queued)
+                val target = File(context.getExternalFilesDir(null), "LumiPupil.apk").also { it.delete() }
                 val request = DownloadManager.Request(Uri.parse(url))
                     .setTitle(context.getText(R.string.update_notification_description))
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationUri(Uri.fromFile(target))
 
                 val id = downloadManager.enqueue(request)
-
                 Preferences[UPDATE_DOWNLOAD_VERSION] = version
                 Preferences[UPDATE_DOWNLOAD_ID] = id
-            }
-            setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
-                if (!force)
-                    Preferences[UPDATE_IGNORED_AT] = System.currentTimeMillis()
+                Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
+            } catch (_: RuntimeException) {
+                context.openReleases()
             }
         }
-
-        show(context, dialog)
-    }
+        .setNegativeButton(if (force) android.R.string.cancel else R.string.ignore) { _, _ ->
+            if (!force) Preferences[UPDATE_IGNORED_AT] = System.currentTimeMillis()
+        }
+        .show()
 }
 
 private suspend fun offerFinishedDownload(context: Context): Boolean {
     val id: Long = Preferences[UPDATE_DOWNLOAD_ID]
-
-    if (id == -1L || Preferences.get<String>(UPDATE_DOWNLOAD_VERSION) == BuildConfig.VERSION_NAME)
+    if (id == -1L || !isNewerVersion(Preferences[UPDATE_DOWNLOAD_VERSION], BuildConfig.VERSION_NAME))
         return false
 
     val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-    if (downloadStatusOf(downloadManager, id) != DownloadManager.STATUS_SUCCESSFUL)
+    if (withContext(Dispatchers.IO) { downloadStatusOf(downloadManager, id) } != DownloadManager.STATUS_SUCCESSFUL)
         return false
 
-    withContext(Dispatchers.Main) { offerUpdateInstall(context, id) }
-
+    offerUpdateInstall(context, id)
     return true
-}
-
-private suspend fun show(context: Context, dialog: AlertDialog.Builder) = withContext(Dispatchers.Main) {
-    if (context is Activity && (context.isFinishing || context.isDestroyed))
-        return@withContext
-
-    dialog.show()
 }
 
 private fun installDialog(activity: Activity, id: Long, uri: Uri) =
@@ -263,6 +228,9 @@ private fun installUriOf(context: Context, id: Long): Uri? {
 
     return downloadManager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
+
+        val status = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+        if (status < 0 || cursor.getInt(status) != DownloadManager.STATUS_SUCCESSFUL) return@use null
 
         val localUri = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
 

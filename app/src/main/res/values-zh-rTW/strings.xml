@@ -31,7 +31,7 @@
 
     <string name="unaccessible_download_folder">從Android11及以後，默認的下載資料夾沒法被外界的應用訪問。是否要改變下載目的地？</string>
 
-    <string name="notification_denied">在背景下載需要通知權限。如果拒絕此權限則應用內更新和背景下載功能都會被停用。</string>
+    <string name="notification_denied">請允許通知，以便在背景下載作品，並在應用程式更新準備好安裝時收到提醒。</string>
 
     <string name="main_drawer_home">首頁</string>
     <string name="main_drawer_history">歷史記錄</string>
@@ -66,6 +66,10 @@
     <string name="main_download">下載</string>
     <string name="main_delete">刪除</string>
 
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_current">已是最新版本。</string>
+    <string name="update_check_failed">無法檢查更新。請再試一次或前往 GitHub 發行頁面。</string>
+    <string name="update_open_releases">GitHub 發行頁面</string>
     <string name="update_title">有可用更新</string>
     <string name="update_download_completed">下載已完成</string>
     <string name="update_download_completed_description">按此更新</string>
