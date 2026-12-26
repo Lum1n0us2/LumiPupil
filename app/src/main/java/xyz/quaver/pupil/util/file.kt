@@ -23,46 +23,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import xyz.quaver.pupil.histories
-import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
-import xyz.quaver.pupil.util.downloader.Cache
-import java.io.File
+import xyz.quaver.pupil.util.downloader.clearIdleCache
+import xyz.quaver.pupil.util.downloader.imageCacheUsage
 
-val mutex = Mutex()
+private val eviction = Mutex()
+
 fun cleanCache(context: Context) = CoroutineScope(Dispatchers.IO).launch {
-    if (mutex.isLocked) return@launch
-
-    mutex.withLock {
-        val cacheFolder = File(context.cacheDir, "imageCache")
-
-        val limit = settings.value.cacheLimitGigabytes.toLong()*1024*1024*1024
-
-        if (limit == 0L) return@withLock
-
-        val cacheSize = {
-            var size = 0L
-
-            cacheFolder.walk().forEach {
-                size += it.length()
-            }
-
-            size
+    val limit = settings.value.cacheLimitGigabytes.toLong() * 1024 * 1024 * 1024
+    if (limit <= 0L || !eviction.tryLock()) return@launch
+    try {
+        val entries = runCatching { imageCacheUsage(context.cacheDir) }.getOrNull() ?: return@launch
+        var size = entries.sumOf { it.bytes }
+        if (size <= limit) return@launch
+        val byId = entries.associateBy { it.galleryID }
+        for (id in histories.items) {
+            val entry = byId[id] ?: continue
+            if (clearIdleCache(context, id)) size -= entry.bytes
+            if (size <= limit / 2) break
         }
-
-        if (cacheSize.invoke() > limit)
-            while (cacheSize.invoke() > limit/2) {
-                val caches = cacheFolder.list() ?: return@withLock
-
-                // Any gallery with a job on it, saved or merely being read: the
-                // folder about to be deleted is the one being written to.
-                val oldest = histories.items.firstOrNull {
-                    caches.contains(it.toString()) && !DownloadService.isDownloading(it) &&
-                        !Cache.hasPendingSave(context, it)
-                } ?: return@withLock
-
-                Cache.delete(context, oldest)
-            }
+    } finally {
+        eviction.unlock()
     }
 }

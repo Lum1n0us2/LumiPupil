@@ -64,6 +64,7 @@ class ReaderViewModel(
     val currentPage: Int get() = visiblePages.first
 
     private var furthestPage = 0
+    private var lastDisplayedPage = 0
 
     var cameraEnabled by mutableStateOf(false)
 
@@ -111,13 +112,15 @@ class ReaderViewModel(
         visiblePages = first..last
     }
 
-    fun onSpreadDisplayed(last: Int) {
+    fun onSpreadDisplayed(first: Int, last: Int) {
         furthestPage = maxOf(furthestPage, last)
+        if (lastDisplayedPage !in visiblePages || first < lastDisplayedPage)
+            lastDisplayedPage = first
     }
 
     fun recordProgress() {
         if (furthestPage > 0 && pageCount > 0)
-            readProgress.record(galleryID, furthestPage, pageCount)
+            readProgress.record(galleryID, furthestPage, pageCount, lastDisplayedPage)
     }
 
     /** Where the downloader should start, including before the gallery info says how many pages there are. */

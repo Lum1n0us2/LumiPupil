@@ -131,7 +131,11 @@ class ArchiveTest {
         )
 
         val cache = Cache.getInstance(context, GALLERY_ID)
-        cache.setMetadata { it.imageList = MutableList(pages.size) { null } }
+        cache.setMetadata {
+            it.galleryBlock = GalleryBlock(GALLERY_ID, "", emptyList(), "Offline", emptyList(),
+                emptyList(), "imageset", "", emptyList())
+            it.imageList = MutableList(pages.size) { null }
+        }
         pages.forEachIndexed { index, (name, content) -> cache.putImage(index, name, content) }
 
         assertTrue(cache.saveToArchive(keepImages = false))
@@ -143,10 +147,11 @@ class ArchiveTest {
         assertTrue(cache.cacheFolder.getChild("00.webp").exists())
         assertFalse(cache.cacheFolder.getChild("01.webp").exists())
 
-        Cache.delete(context, GALLERY_ID)
+        assertTrue(clearIdleCache(context, GALLERY_ID))
+        assertEquals("Offline", cachedTitle(context, GALLERY_ID))
 
         val reopened = Cache.getInstance(context, GALLERY_ID)
-
+        assertEquals("Offline", reopened.getGalleryBlock()?.title)
         assertTrue(reopened.restoreFromArchive())
         assertEquals(pages.map { it.first }, reopened.metadata.imageList)
 

@@ -438,4 +438,36 @@
     <string name="downloads_no_match">None of your downloads match this search.</string>
     <string name="reader_next_page">Next page</string>
     <string name="reader_previous_page">Previous page</string>
+
+    <string name="continue_reading">Continue reading · %1$d / %2$d</string>
+
+    <string name="download_manage">Manage downloads</string>
+    <string name="download_pause">Pause</string>
+    <string name="download_resume">Resume</string>
+    <string name="download_paused">Paused</string>
+    <string name="download_retry_failed">Retry failed</string>
+
+    <string name="cache_management">Cache management</string>
+    <string name="cache_refresh">Refresh usage</string>
+    <string name="cache_read_failed">Could not measure cache size.</string>
+    <string name="cache_empty">No cached works</string>
+    <string name="cache_protection">Works in use or waiting to finish saving are protected. Clearing the cache keeps downloads and reading history.</string>
+    <string name="cache_protected">Protected</string>
+    <string name="cache_delete_title">Clear cache for %1$s</string>
+    <string name="cache_confirm">Clear up to %1$s of cached files? Protected files will be kept.</string>
+    <string name="cache_kept">Some caches were in use or could not be cleared (%1$d).</string>
+    <string name="pause_before_folder_change">Close the reader and pause active downloads before changing the folder.</string>
+
+    <string name="backup_and_restore">Backup and restore</string>
+    <string name="full_backup_summary">Favorites, Read Later, reading history and settings</string>
+    <string name="save_full_backup">Save full backup</string>
+    <string name="full_backup_privacy">Save the unencrypted JSON file somewhere private. Images, download location, lock, security and proxy settings are excluded.</string>
+    <string name="restore_full_backup">Restore full backup</string>
+    <string name="full_restore_summary">Merge lists and history. Use the settings and last reading positions from the backup.</string>
+    <string name="favorites_restore_preview">Add %1$d favorites and %2$d tags to your existing lists?</string>
+    <string name="full_restore_preview">Favorites  %1$d\nFavorite tags  %2$d\nRead later  %3$d\nReading history  %4$d\nReading positions  %5$d</string>
+    <string name="backup_restore_action">Restore</string>
+    <string name="backup_save_failed">Could not save the backup. Check free space and the save location.</string>
+    <string name="backup_invalid_file">Cannot read this file. Choose a valid backup up to 16 MB.</string>
+    <string name="full_restore_success">Lists, reading history and settings restored.</string>
 </resources>

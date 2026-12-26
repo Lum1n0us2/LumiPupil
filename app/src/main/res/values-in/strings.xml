@@ -405,4 +405,36 @@
     <string name="downloads_no_match">Tidak ada unduhanmu yang cocok dengan pencarian ini.</string>
     <string name="reader_next_page">Halaman berikutnya</string>
     <string name="reader_previous_page">Halaman sebelumnya</string>
+
+    <string name="continue_reading">Lanjut membaca · %1$d / %2$d</string>
+
+    <string name="download_manage">Kelola unduhan</string>
+    <string name="download_pause">Jeda</string>
+    <string name="download_resume">Lanjutkan</string>
+    <string name="download_paused">Dijeda</string>
+    <string name="download_retry_failed">Coba lagi yang gagal</string>
+
+    <string name="cache_management">Kelola cache</string>
+    <string name="cache_refresh">Perbarui penggunaan</string>
+    <string name="cache_read_failed">Tidak dapat menghitung ukuran cache.</string>
+    <string name="cache_empty">Cache kosong</string>
+    <string name="cache_protection">Karya yang sedang dibaca atau belum selesai disimpan dilindungi. Unduhan dan riwayat baca tetap tersimpan.</string>
+    <string name="cache_protected">Dilindungi</string>
+    <string name="cache_delete_title">Hapus cache %1$s</string>
+    <string name="cache_confirm">Hapus cache hingga %1$s? Berkas yang dilindungi tetap tersimpan.</string>
+    <string name="cache_kept">Cache untuk %1$d karya sedang digunakan atau gagal dihapus.</string>
+    <string name="pause_before_folder_change">Tutup pembaca dan jeda unduhan sebelum mengganti folder.</string>
+
+    <string name="backup_and_restore">Pencadangan dan pemulihan</string>
+    <string name="full_backup_summary">Favorit, Baca nanti, riwayat baca, dan setelan</string>
+    <string name="save_full_backup">Simpan cadangan lengkap</string>
+    <string name="full_backup_privacy">Simpan berkas JSON yang tidak terenkripsi ini di tempat aman. Gambar, lokasi unduhan, kunci, keamanan, dan setelan proksi tidak disertakan.</string>
+    <string name="restore_full_backup">Pulihkan cadangan lengkap</string>
+    <string name="full_restore_summary">Gabungkan daftar dan riwayat. Gunakan setelan dan posisi baca terakhir dari cadangan.</string>
+    <string name="favorites_restore_preview">Tambahkan %1$d favorit dan %2$d tag ke daftar yang ada?</string>
+    <string name="full_restore_preview">Favorit %1$d\nTag favorit %2$d\nBaca nanti %3$d\nRiwayat baca %4$d\nPosisi baca %5$d</string>
+    <string name="backup_restore_action">Pulihkan</string>
+    <string name="backup_save_failed">Gagal menyimpan cadangan. Periksa lokasi dan ruang penyimpanan.</string>
+    <string name="backup_invalid_file">Berkas tidak dapat dibaca. Pilih cadangan yang valid hingga 16 MB.</string>
+    <string name="full_restore_success">Daftar, riwayat baca, dan setelan dipulihkan.</string>
 </resources>

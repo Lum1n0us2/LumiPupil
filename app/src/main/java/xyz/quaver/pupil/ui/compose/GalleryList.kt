@@ -19,6 +19,7 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -64,6 +66,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,11 +80,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
@@ -118,13 +123,16 @@ fun GalleryList(
     emptyMessage: String? = null,
     onBrowse: (() -> Unit)? = null,
     noMatchMessage: String? = null,
+    leadingContent: @Composable () -> Unit = {},
     menuActions: @Composable ColumnScope.(onDismissRequest: () -> Unit) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
     val searchBarSpace = galleryHeaderHeight()
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val searchBarTravelPx = with(density) { (statusBarHeight + searchBarSpace).roundToPx() }
+    var leadingHeight by remember { mutableIntStateOf(0) }
+    val contentInset = statusBarHeight + searchBarSpace + with(density) { leadingHeight.toDp() }
+    val searchBarTravelPx = with(density) { contentInset.roundToPx() }
 
     // Slides the search bar away as the list scrolls down, mirroring the
     // reference implementation's SearchLayout.
@@ -267,7 +275,7 @@ fun GalleryList(
             canTurnNext = canTurnNext,
             onPageTurn = viewModel::goToPage,
             modifier = modifier.fillMaxSize(),
-            topInset = statusBarHeight + searchBarSpace,
+            topInset = contentInset,
         ) {
             Box(
                 modifier = Modifier
@@ -283,7 +291,6 @@ fun GalleryList(
             ) {
                 val exception = viewModel.exception
                 val empty = viewModel.galleries.isEmpty()
-                val contentInset = statusBarHeight + searchBarSpace
                 val stateModifier = Modifier.align(Alignment.Center).padding(top = contentInset)
 
                 when {
@@ -333,7 +340,7 @@ fun GalleryList(
                             contentPadding = PaddingValues(
                                 start = 12.dp,
                                 end = 12.dp,
-                                top = statusBarHeight + searchBarSpace + 8.dp,
+                                top = contentInset + 8.dp,
                                 bottom = 8.dp,
                             ),
                             horizontalArrangement = Arrangement.SpaceAround,
@@ -354,7 +361,7 @@ fun GalleryList(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .fillMaxHeight()
-                                .padding(top = statusBarHeight + searchBarSpace),
+                                .padding(top = contentInset),
                         )
                     }
 
@@ -369,7 +376,7 @@ fun GalleryList(
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
-                                    top = statusBarHeight + searchBarSpace + 8.dp,
+                                    top = contentInset + 8.dp,
                                     bottom = 8.dp,
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -390,7 +397,7 @@ fun GalleryList(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .fillMaxHeight()
-                                .padding(top = statusBarHeight + searchBarSpace),
+                                .padding(top = contentInset),
                         )
                     }
                 }
@@ -408,6 +415,17 @@ fun GalleryList(
                     )
                 }
             }
+        }
+
+        Box(
+            Modifier
+                .offset { IntOffset(0, viewModel.searchBarOffset) }
+                .padding(top = statusBarHeight + searchBarSpace)
+                .fillMaxWidth()
+                .onSizeChanged { leadingHeight = it.height }
+                .background(MaterialTheme.colorScheme.surface),
+        ) {
+            leadingContent()
         }
     }
 }

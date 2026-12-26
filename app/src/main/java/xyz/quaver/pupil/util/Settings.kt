@@ -31,11 +31,14 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -45,6 +48,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Proxy
@@ -121,6 +125,7 @@ class SettingsStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private lateinit var store: DataStore<Settings>
+    private val writes = Mutex()
 
     var value: Settings by mutableStateOf(Settings())
         private set
@@ -138,14 +143,27 @@ class SettingsStore(private val fileName: String) {
         )
 
         value = runBlocking { store.data.first() }
-
-        scope.launch { store.data.collect { value = it } }
     }
 
+    // The selected folder also selects its download queue. An older disk write
+    // must never switch a running transfer back to a previously selected folder.
+    @Synchronized
     fun update(transform: (Settings) -> Settings) {
-        value = transform(value)
+        val selected = transform(value)
+        value = selected
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            writes.withLock {
+                try {
+                    store.updateData { selected }
+                } catch (failure: IOException) {
+                    Crashlytics.recordException(failure)
+                }
+            }
+        }
+    }
 
-        scope.launch { store.updateData(transform) }
+    internal suspend fun restore(value: Settings) {
+        writes.withLock { this.value = store.updateData { value } }
     }
 }
 

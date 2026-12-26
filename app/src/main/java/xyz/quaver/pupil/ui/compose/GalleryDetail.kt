@@ -338,7 +338,9 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
 
         is GalleryDownload.Running -> FilledTonalButton(
             shape = RectangleShape,
-            onClick = { DownloadService.unsave(context, galleryID) },
+            onClick = {
+                if (download.paused) save() else DownloadService.pause(context, galleryID)
+            },
             modifier = modifier,
             contentPadding = PaddingValues(0.dp),
         ) {
@@ -358,6 +360,7 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
 
                 Text(
                     text = when {
+                        download.paused -> stringResource(R.string.download_resume)
                         download.packing -> stringResource(R.string.download_packing)
                         download.total == 0 -> stringResource(R.string.reader_notification_text)
                         else -> stringResource(R.string.gallery_download_progress, download.completed, download.total)

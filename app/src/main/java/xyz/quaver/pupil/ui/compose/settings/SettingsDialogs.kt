@@ -60,22 +60,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import java.io.File
+import java.net.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.quaver.io.FileX
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.GalleryBlock
+import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.setProxy
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.ProxyInfo
 import xyz.quaver.pupil.util.byteToString
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.formatDownloadFolderTest
 import xyz.quaver.pupil.util.formatMap
 import xyz.quaver.pupil.util.isSafeDownloadName
-import java.io.File
-import java.net.Proxy
 
 @Composable
 fun DefaultQueryMovedDialog(onDismiss: () -> Unit) {
@@ -186,8 +188,21 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
     }
     val selected = locations.firstOrNull { it.dir.canonicalPath == current }
 
+    fun canChangeFolder(): Boolean {
+        if (!DownloadService.hasJobs() && Downloads.reading == 0) return true
+        Toast.makeText(context, R.string.pause_before_folder_change, Toast.LENGTH_LONG).show()
+        return false
+    }
+
+    fun selectFolder(uri: String) {
+        if (settings.value.downloadFolder == uri || !canChangeFolder()) return
+        settings.update { it.copy(downloadFolder = uri) }
+        Cache.instances.clear()
+        Downloads.forgetAll()
+    }
+
     val pickFolder = rememberLauncherForActivityResult(OpenDocumentTreeShowingAdvanced()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
+        if (uri == null || !canChangeFolder()) return@rememberLauncherForActivityResult
 
         context.contentResolver.takePersistableUriPermission(
             uri,
@@ -195,7 +210,7 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
         )
 
         if (runCatching { FileX(context, uri).canWrite() }.getOrDefault(false))
-            settings.update { it.copy(downloadFolder = uri.toString()) }
+            selectFolder(uri.toString())
         else
             Toast.makeText(context, R.string.settings_download_folder_not_writable, Toast.LENGTH_LONG).show()
     }
@@ -214,7 +229,7 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
                         ),
                         selected = location == selected,
                         onClick = {
-                            settings.update { it.copy(downloadFolder = location.dir.toUri().toString()) }
+                            selectFolder(location.dir.toUri().toString())
                         },
                     )
                 }
@@ -223,7 +238,7 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
                     title = stringResource(R.string.settings_download_folder_custom),
                     subtitle = if (selected == null) current else null,
                     selected = selected == null,
-                    onClick = { pickFolder.launch(null) },
+                    onClick = { if (canChangeFolder()) pickFolder.launch(null) },
                 )
             }
         },

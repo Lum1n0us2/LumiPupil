@@ -81,6 +81,10 @@ class NightModeStore(private val fileName: String) {
 
         scope.launch { store.updateData { newMode } }
     }
+
+    internal suspend fun restore(value: NightMode) {
+        this.mode = store.updateData { value }
+    }
 }
 
 private object NightModeSerializer : Serializer<NightMode> {

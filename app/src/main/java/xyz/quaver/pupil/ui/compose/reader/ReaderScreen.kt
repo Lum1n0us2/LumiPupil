@@ -66,6 +66,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -143,6 +144,7 @@ import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
 import xyz.quaver.pupil.util.copyImage
+import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
@@ -392,6 +394,15 @@ fun ReaderScreen(model: ReaderViewModel) {
             DownloadService.download(context, galleryID, priority = true)
     }
     val failure = (downloadState as? DownloadState.Failed)?.reason
+    LaunchedEffect(downloadState == DownloadState.Paused) {
+        if (downloadState != DownloadState.Paused) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            context.getString(R.string.download_paused),
+            actionLabel = context.getString(R.string.download_resume),
+            duration = SnackbarDuration.Indefinite,
+        )
+        if (result == SnackbarResult.ActionPerformed) DownloadService.resume(context, galleryID)
+    }
 
     LaunchedEffect(notFound) {
         if (notFound)
@@ -412,8 +423,11 @@ fun ReaderScreen(model: ReaderViewModel) {
             duration = SnackbarDuration.Indefinite,
         )
 
-        if (result == SnackbarResult.ActionPerformed)
-            DownloadService.download(context, galleryID)
+        if (result == SnackbarResult.ActionPerformed) {
+            if (DownloadManager.getInstance(context).isPending(galleryID))
+                DownloadService.resume(context, galleryID)
+            else DownloadService.download(context, galleryID)
+        }
     }
 
     var optionsOpen by remember { mutableStateOf(false) }
@@ -543,14 +557,16 @@ fun ReaderScreen(model: ReaderViewModel) {
         ReaderAction(
             label = stringResource(
                 when (download) {
-                    is GalleryDownload.Running -> R.string.reader_fab_download_cancel
+                    is GalleryDownload.Running -> if (download.paused) R.string.download_resume
+                        else R.string.download_pause
                     GalleryDownload.Saved -> R.string.gallery_remove_download
                     else -> R.string.reader_fab_download
                 }
             ),
             icon = {
                 when (download) {
-                    is GalleryDownload.Running -> downloadingPainter()
+                    is GalleryDownload.Running -> if (download.paused) rememberVectorPainter(Icons.Default.PlayArrow)
+                        else downloadingPainter()
                     GalleryDownload.Saved -> rememberVectorPainter(Icons.Default.Close)
                     else -> painterResource(R.drawable.ic_download)
                 }
@@ -561,7 +577,8 @@ fun ReaderScreen(model: ReaderViewModel) {
             },
         ) {
             when (download) {
-                is GalleryDownload.Running -> DownloadService.unsave(context, galleryID)
+                is GalleryDownload.Running -> if (download.paused) save()
+                    else DownloadService.pause(context, galleryID)
                 GalleryDownload.Saved -> confirmRemove = true
                 else -> save()
             }
@@ -668,7 +685,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     contentScale = contentScale,
                     onTap = onTap,
                     visiblePages = model.visiblePages,
-                    onDisplayed = model::onSpreadDisplayed,
+                    onDisplayed = { last -> model.onSpreadDisplayed(spread.first() + 1, last) },
                     onReadyChange = { ready ->
                         if (ready) readySpreads[spread] = true else readySpreads.remove(spread)
                     },

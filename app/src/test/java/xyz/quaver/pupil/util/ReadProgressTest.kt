@@ -21,6 +21,7 @@ package xyz.quaver.pupil.util
 import androidx.datastore.core.CorruptionException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -42,6 +43,42 @@ class ReadProgressTest {
         )
 
         assertEquals(progress, read(write(progress)))
+    }
+
+    @Test
+    fun `pre 1_1_4 progress can be resumed without a lastPage field`() = runTest {
+        val old = read("""{"10":{"page":5,"pageCount":20}}""")
+        assertEquals(ReadingPosition(10, 5, 20), lastReadingPosition(listOf(10), old))
+    }
+
+    @Test
+    fun `moving back to a previous spread persists the exact position and retains the furthest page`() = runTest {
+        val moved = ReadProgress(18, 20).advancedTo(page = 10, pageCount = 20, lastPage = 9)
+        val stored = read(write(mapOf(7 to moved)))
+        assertEquals(18, stored[7]?.page)
+        assertEquals(ReadingPosition(7, 9, 20), lastReadingPosition(listOf(7), stored))
+    }
+
+    @Test
+    fun `home reopens even the last page while a normal open starts a finished work again`() {
+        val entry = ReadProgress(14, 14)
+        assertEquals(ReadingPosition(5, 14, 14), lastReadingPosition(listOf(5), mapOf(5 to entry)))
+        assertEquals(1, entry.resumePage(14))
+    }
+
+    @Test
+    fun `most recent displayed work wins regardless of map order or failed opens`() {
+        val progress = mapOf(3 to ReadProgress(8, 20), 4 to ReadProgress(1, 2))
+        assertEquals(ReadingPosition(3, 8, 20), lastReadingPosition(listOf(4, 3, 5), progress))
+        assertEquals(ReadingPosition(4, 1, 2), lastReadingPosition(listOf(3, 4), progress))
+    }
+
+    @Test
+    fun `no continue action after clearing history or when only invalid positions remain`() {
+        assertNull(lastReadingPosition(emptyList(), mapOf(3 to ReadProgress(2, 10))))
+        assertNull(lastReadingPosition(listOf(3), emptyMap()))
+        assertNull(lastReadingPosition(listOf(3), mapOf(3 to ReadProgress(5, 10, 0))))
+        assertNull(lastReadingPosition(listOf(3), mapOf(3 to ReadProgress(15, 10))))
     }
 
     @Test

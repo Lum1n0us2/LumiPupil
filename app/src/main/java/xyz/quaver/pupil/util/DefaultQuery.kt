@@ -127,6 +127,10 @@ object DefaultQuery {
         save()
     }
 
+    internal fun restore(query: List<String>) {
+        check(Preferences.edit().putString(PREFERENCE_KEY, json.encodeToString(query)).commit())
+    }
+
     private fun save() {
         Preferences[PREFERENCE_KEY] = signature
     }

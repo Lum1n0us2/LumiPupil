@@ -139,9 +139,10 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         }
 
         @Synchronized
-        fun delete(context: Context, galleryID: Int) {
-            File(context.cacheDir, "imageCache/$galleryID").deleteRecursively()
+        fun delete(context: Context, galleryID: Int): Boolean {
+            val removed = deleteCachedFiles(context.cacheDir, galleryID)
             instances.remove(galleryID)
+            return removed
         }
     }
 
@@ -216,6 +217,11 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
 
     suspend fun getGalleryBlock(): GalleryBlock? {
         val cached = metadata.galleryBlock?.takeIf { it.id == galleryID }
+        if (cached == null) {
+            // After clearing the cache, a saved ZIP still belongs in the offline list.
+            val archived = withContext(Dispatchers.IO) { downloadArchive?.archivedMetadata()?.galleryBlock }
+            if (archived?.id == galleryID) return archived
+        }
 
         val galleryBlock =
             if (isGalleryBlockExpired()) {
@@ -335,7 +341,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
 
         if (cached()) return@withContext true
 
-        val entries = unpackArchive(archive, cacheFolder)
+        val entries = unpackArchive(archive, cacheFolder) { ensureActive() }
         if (".metadata" !in entries) return@withContext false
 
         metadata = readMetadata()
@@ -371,7 +377,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         if (!part.createNewFile()) throw IOException("Cannot create temporary ZIP")
         var published = false
         try {
-            packArchive(part, files)
+            packArchive(part, files) { ensureActive() }
             val size = part.length()
             ensureActive()
             if (downloadArchive?.uri != archive.uri || !part.renameTo(archive))

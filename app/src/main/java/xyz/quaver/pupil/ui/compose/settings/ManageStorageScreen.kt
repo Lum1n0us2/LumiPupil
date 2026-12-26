@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui.compose.settings
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
@@ -45,30 +46,40 @@ import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.json
 import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.util.byteToString
-import xyz.quaver.pupil.util.downloader.Cache
+import xyz.quaver.pupil.util.downloader.CacheUsage
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.Metadata
+import xyz.quaver.pupil.util.downloader.imageCacheUsage
 import xyz.quaver.pupil.util.downloader.isArchiveName
 import xyz.quaver.pupil.util.downloader.readArchiveEntry
-import java.io.File
 
 private enum class StorageTask { RECOVER_DOWNLOADS, RESTORE_DOWNLOAD_ORDER }
-
-private enum class StorageConfirmation { CLEAR_CACHE, CLEAR_HISTORY }
 
 @Composable
 fun ManageStorageScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val cacheDir = remember { File(context.cacheDir, "imageCache") }
-    var cacheRevision by remember { mutableIntStateOf(0) }
-    val cacheSize by produceState(0L, cacheRevision) {
-        value = withContext(Dispatchers.IO) { cacheDir.walk().sumOf { it.length() } }
+    var showCache by rememberSaveable { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    val scan by produceState<Result<List<CacheUsage>>?>(null, revision) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            runCatching { imageCacheUsage(context.cacheDir) }
+        }
+    }
+    if (showCache) {
+        val close = {
+            revision++
+            showCache = false
+        }
+        BackHandler(onBack = close)
+        ImageCacheScreen(scan, revision, onBack = close, onRefresh = { revision++ })
+        return
     }
 
     var running by remember { mutableStateOf<StorageTask?>(null) }
-    var confirming by rememberSaveable { mutableStateOf<StorageConfirmation?>(null) }
+    var clearHistory by rememberSaveable { mutableStateOf(false) }
 
     val run = { task: StorageTask, work: suspend () -> Unit ->
         running = task
@@ -81,9 +92,13 @@ fun ManageStorageScreen(onBack: () -> Unit) {
 
     SettingsScaffold(title = stringResource(R.string.settings_manage_storage), onBack = onBack) {
         Preference(
-            title = stringResource(R.string.settings_clear_cache),
-            summary = stringResource(R.string.settings_storage_usage, byteToString(cacheSize)),
-            onClick = { confirming = StorageConfirmation.CLEAR_CACHE },
+            title = stringResource(R.string.cache_management),
+            summary = scan?.getOrNull()?.let { stringResource(R.string.settings_storage_usage, byteToString(it.sumOf(CacheUsage::bytes))) },
+            onClick = {
+                revision++
+                showCache = true
+            },
+            enabled = running == null,
         )
         Preference(
             title = stringResource(R.string.settings_recover_downloads),
@@ -107,32 +122,18 @@ fun ManageStorageScreen(onBack: () -> Unit) {
         Preference(
             title = stringResource(R.string.settings_clear_history),
             summary = stringResource(R.string.settings_clear_history_summary, histories.size),
-            onClick = { confirming = StorageConfirmation.CLEAR_HISTORY },
+            onClick = { clearHistory = true },
         )
     }
 
-    when (confirming) {
-        StorageConfirmation.CLEAR_CACHE -> ConfirmDialog(
-            message = stringResource(R.string.settings_clear_cache_alert_message),
-            onConfirm = {
-                scope.launch {
-                    withContext(Dispatchers.IO) { cacheDir.deleteRecursively() }
-                    Cache.instances.clear()
-                    cacheRevision++
-                }
-            },
-            onDismiss = { confirming = null },
-        )
-        StorageConfirmation.CLEAR_HISTORY -> ConfirmDialog(
-            message = stringResource(R.string.settings_clear_history_alert_message),
-            onConfirm = {
-                histories.clear()
-                readProgress.clear()
-            },
-            onDismiss = { confirming = null },
-        )
-        null -> Unit
-    }
+    if (clearHistory) ConfirmDialog(
+        message = stringResource(R.string.settings_clear_history_alert_message),
+        onConfirm = {
+            histories.clear()
+            readProgress.clear()
+        },
+        onDismiss = { clearHistory = false },
+    )
 }
 
 private fun progressWhile(running: Boolean): (@Composable () -> Unit)? =

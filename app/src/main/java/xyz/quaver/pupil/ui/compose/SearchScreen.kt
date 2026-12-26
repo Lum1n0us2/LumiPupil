@@ -39,9 +39,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.drop
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.histories
 import xyz.quaver.pupil.hitomi.SortMode
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.ui.viewmodel.SearchViewModel
 import xyz.quaver.pupil.util.DefaultQuery
+import xyz.quaver.pupil.util.lastReadingPosition
 
 private val sortModeLabels = listOf(
     SortMode.DATE_ADDED to R.string.main_menu_sort_date_added,
@@ -57,6 +60,7 @@ private val sortModeLabels = listOf(
 fun SearchScreen(
     modifier: Modifier = Modifier,
     onGalleryClick: (Int) -> Unit = {},
+    onGalleryPageClick: (Int, Int) -> Unit = { id, _ -> onGalleryClick(id) },
     onShowDetail: (Int) -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
@@ -71,12 +75,22 @@ fun SearchScreen(
             .collect { viewModel.onDefaultQueryChange() }
     }
 
+    val position = remember(histories.items, readProgress.progress) {
+        lastReadingPosition(histories.items, readProgress.progress)
+    }
+    LaunchedEffect(position) {
+        if (position != null) viewModel.searchBarOffset = 0
+    }
+
     GalleryList(
         title = stringResource(R.string.app_name),
         viewModel = viewModel,
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
+        leadingContent = {
+            if (position != null) ContinueReading(position, onGalleryPageClick)
+        },
         menuActions = { onDismissRequest ->
             WatchQueryMenuItem(
                 query = viewModel.query,

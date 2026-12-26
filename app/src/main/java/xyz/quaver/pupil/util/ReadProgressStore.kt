@@ -31,6 +31,7 @@ import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -39,15 +40,29 @@ import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.io.OutputStream
 
-/** The furthest page read in a gallery, out of the pages it had then. */
+/** The progress bar tracks the furthest page. Home reopens the spread the reader actually left. */
 @Serializable
-data class ReadProgress(val page: Int, val pageCount: Int) {
+data class ReadProgress(val page: Int, val pageCount: Int, val lastPage: Int = page) {
     val fraction: Float
         get() = if (pageCount > 0) (page.toFloat() / pageCount).coerceIn(0f, 1f) else 0f
 }
 
-fun ReadProgress?.advancedTo(page: Int, pageCount: Int) =
-    ReadProgress(maxOf(page, this?.page ?: 0).coerceAtMost(pageCount), pageCount)
+fun ReadProgress?.advancedTo(page: Int, pageCount: Int, lastPage: Int? = null): ReadProgress {
+    val furthest = maxOf(page, this?.page ?: 0).coerceAtMost(pageCount)
+    return ReadProgress(furthest, pageCount, lastPage?.takeIf { it in 1..furthest } ?: furthest)
+}
+
+internal data class ReadingPosition(val galleryID: Int, val page: Int, val pageCount: Int)
+
+internal fun lastReadingPosition(history: List<Int>, progress: Map<Int, ReadProgress>): ReadingPosition? {
+    // Opening the reader adds to history even if loading failed before any image appeared.
+    for (galleryID in history.asReversed()) {
+        val entry = progress[galleryID] ?: continue
+        if (galleryID > 0 && entry.lastPage in 1..entry.page && entry.page <= entry.pageCount)
+            return ReadingPosition(galleryID, entry.lastPage, entry.pageCount)
+    }
+    return null
+}
 
 /** The page the reader opens at: the furthest read, or the first one once the gallery was finished. */
 fun ReadProgress?.resumePage(pageCount: Int) =
@@ -81,13 +96,19 @@ class ReadProgressStore(private val fileName: String) {
 
     operator fun get(galleryID: Int) = progress[galleryID]
 
-    fun record(galleryID: Int, page: Int, pageCount: Int) = update {
-        it + (galleryID to it[galleryID].advancedTo(page, pageCount))
+    fun record(galleryID: Int, page: Int, pageCount: Int, lastPage: Int = page) = update {
+        it + (galleryID to it[galleryID].advancedTo(page, pageCount, lastPage))
     }
 
     fun remove(galleryID: Int) = update { it - galleryID }
 
     fun clear() = update { emptyMap() }
+
+    internal suspend fun snapshot() = store.data.first()
+
+    internal suspend fun restore(value: Map<Int, ReadProgress>) {
+        this.progress = store.updateData { value }
+    }
 
     private fun update(transform: (Map<Int, ReadProgress>) -> Map<Int, ReadProgress>) {
         progress = transform(progress)

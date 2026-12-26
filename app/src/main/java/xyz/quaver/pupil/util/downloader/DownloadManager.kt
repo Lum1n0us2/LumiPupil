@@ -89,6 +89,27 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         return requireNotNull(downloadFolder.directChild(name))
     }
 
+    private val queuePrefs by lazy { getSharedPreferences("download_queue", Context.MODE_PRIVATE) }
+    private val queues = mutableMapOf<String, DownloadQueue>()
+
+    private fun queueFor(folder: String) = queues.getOrPut(folder) {
+        DownloadQueue(queuePrefs.getString(folder, null) ?: "{}") {
+            queuePrefs.edit().putString(folder, it).apply()
+        }
+    }
+
+    // A paused item must never silently resume into a different destination.
+    internal val queue: DownloadQueue
+        @Synchronized get() = queueFor(settings.value.downloadFolder.ifEmpty { defaultDownloadFolder.uri.toString() })
+
+    fun isPending(galleryID: Int): Boolean = galleryID in queue.items
+
+    // Cache paths are shared by all download locations, including locations
+    // other than the one currently selected in Settings.
+    @Synchronized
+    fun hasPendingSaveAnywhere(galleryID: Int): Boolean =
+        isPending(galleryID) || queuePrefs.all.keys.any { galleryID in queueFor(it).items }
+
     private var prevDownloadFolder: FileX? = null
 
     // An ordered map in snapshot state, rather than a SnapshotStateMap: a screen

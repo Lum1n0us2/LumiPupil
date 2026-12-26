@@ -39,6 +39,7 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
+import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.isSavedArchive
 import xyz.quaver.io.util.getChild
 import xyz.quaver.pupil.util.requestNotificationPermission
@@ -49,7 +50,7 @@ sealed interface GalleryDownload {
     /** Not saved. A cache fill the reader started is not the list's business. */
     data object None : GalleryDownload
 
-    data class Running(val completed: Int, val total: Int, val packing: Boolean = false) : GalleryDownload
+    data class Running(val completed: Int, val total: Int, val packing: Boolean = false, val paused: Boolean = false) : GalleryDownload
 
     data object Saved : GalleryDownload
 
@@ -70,8 +71,16 @@ sealed interface GalleryDownload {
 fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
     val context = LocalContext.current.applicationContext
 
-    val destination = DownloadManager.getInstance(context).downloadFolderMap[galleryID]
-        ?: return GalleryDownload.None
+    val manager = DownloadManager.getInstance(context)
+    val pending = manager.queue.items[galleryID]
+    when (pending?.status) {
+        TransferStatus.PAUSED -> return GalleryDownload.Running(pending.completed, pending.total, paused = true)
+        TransferStatus.FAILED -> return GalleryDownload.Missing
+        else -> Unit
+    }
+
+    val destination = manager.downloadFolderMap[galleryID]
+        ?: return if (pending == null) GalleryDownload.None else GalleryDownload.Running(0, 0)
 
     when (val state = Downloads.state(galleryID)) {
         is DownloadState.Downloading -> return GalleryDownload.Running(state.completed, state.total)
@@ -79,7 +88,7 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
         is DownloadState.Complete -> return GalleryDownload.Saved
         is DownloadState.Failed, DownloadState.NotFound -> return GalleryDownload.Missing
         DownloadState.Preparing -> return GalleryDownload.Running(0, 0)
-        null -> Unit
+        DownloadState.Paused, null -> Unit
     }
 
     val onDisk by produceState<GalleryDownload?>(null, galleryID, destination) {
@@ -93,7 +102,7 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
             val completed = images.count { it != null }
             when {
                 completed == 0 || cache.cacheFolder.getChild(".metadata").exists() -> GalleryDownload.Missing
-                completed < images.size -> GalleryDownload.Running(completed, images.size)
+                completed < images.size -> GalleryDownload.Running(completed, images.size, paused = true)
                 else -> GalleryDownload.Saved
             }
         }

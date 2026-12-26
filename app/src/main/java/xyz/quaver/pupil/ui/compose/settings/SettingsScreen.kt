@@ -283,7 +283,8 @@ private fun SettingsScreen(
             },
         )
         Preference(
-            title = stringResource(R.string.settings_manage_favorites),
+            title = stringResource(R.string.backup_and_restore),
+            summary = stringResource(R.string.full_backup_summary),
             onClick = onManageFavorites,
         )
         UserIdPreference()

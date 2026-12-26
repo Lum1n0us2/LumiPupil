@@ -49,6 +49,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import xyz.quaver.pupil.*
 import xyz.quaver.pupil.hitomi.HitomiHttpException
 import xyz.quaver.pupil.hitomi.HitomiResponseException
@@ -63,6 +65,8 @@ import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
+import xyz.quaver.pupil.util.downloader.GalleryAccess
+import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.message
 
 class DownloadService : Service() {
@@ -82,7 +86,7 @@ class DownloadService : Service() {
 
     private val notification = ConcurrentHashMap<Int, NotificationCompat.Builder?>()
 
-    private fun initNotification(galleryID: Int) {
+    private fun initNotification(galleryID: Int, saving: Boolean) {
         val intent = Intent(this, ReaderActivity::class.java)
             .putExtra("galleryID", galleryID)
 
@@ -91,12 +95,12 @@ class DownloadService : Service() {
             getPendingIntent(galleryID, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
         }
         val action =
-            NotificationCompat.Action.Builder(0, getText(android.R.string.cancel),
+            NotificationCompat.Action.Builder(0, getText(if (saving) R.string.download_pause else android.R.string.cancel),
                 PendingIntent.getService(
                     this,
-                    R.id.notification_download_cancel_action.normalizeID(),
+                    galleryID,
                     Intent(this, DownloadService::class.java)
-                        .putExtra(KEY_COMMAND, COMMAND_CANCEL)
+                        .putExtra(KEY_COMMAND, if (saving) COMMAND_PAUSE else COMMAND_CANCEL)
                         .putExtra(KEY_ID, galleryID),
                     PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0),
             ).build()
@@ -111,7 +115,7 @@ class DownloadService : Service() {
             setOngoing(true)
         }
 
-        notify(galleryID)
+        notify(galleryID, requestedSave = saving)
     }
 
     @SuppressLint("RestrictedApi", "MissingPermission")
@@ -169,6 +173,7 @@ class DownloadService : Service() {
         var limit = MAX_RETRY
 
         while (true) {
+            currentCoroutineContext().ensureActive()
             val attempt = kotlin.runCatching {
                 hitomiClient.getImage(url) { bytesRead, contentLength ->
                     if (contentLength != null && contentLength > 0L)
@@ -208,6 +213,7 @@ class DownloadService : Service() {
             throw ImageFailure(DownloadFailure.NETWORK, e)
         }
 
+        currentCoroutineContext().ensureActive()
         val padding = ceil(log10(total.toFloat())).toInt()
         val ext = url.substringBefore('?').substringAfterLast('.')
 
@@ -221,6 +227,7 @@ class DownloadService : Service() {
             )
         }
 
+        currentCoroutineContext().ensureActive()
         Downloads.complete(galleryID, index)
         notify(galleryID)
     }
@@ -229,95 +236,132 @@ class DownloadService : Service() {
     //region Downloader
     private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    /** Stops the service only once nothing else is still downloading. */
-    private fun stopIfIdle(startId: Int?) {
-        if (startId != null && downloadJobs.values.none { it.isActive })
-            stopSelf(startId)
+    private val manager by lazy { DownloadManager.getInstance(applicationContext) }
+    private val priorityGallery = MutableStateFlow(0)
+    private var lastStartId = 0
+
+    // An older request can finish last. Only the most recent start id can stop
+    // this service, even if that command was a pause or a duplicate.
+    @Synchronized
+    private fun stopIfIdle() {
+        if (lastStartId > 0 && downloadJobs.isEmpty()) stopSelf(lastStartId)
     }
 
-    fun cancel(startId: Int? = null) {
-        downloadJobs.keys.toList().forEach { cancel(it) }
-
-        Downloads.forgetAll()
-        notification.clear()
-        notificationManager.cancelAll()
-
-        stopIfIdle(startId)
-    }
-
-    fun cancel(galleryID: Int, startId: Int? = null) {
-        downloadJobs.remove(galleryID)?.cancel()
-
-        Downloads.forget(galleryID)
-        notification.remove(galleryID)
-        notificationManager.cancel(galleryID)
-
-        stopIfIdle(startId)
-    }
-
-    /** The job goes first: the folder is deleted out from under it otherwise. */
-    private fun stopSaving(galleryID: Int) {
-        cancel(galleryID)
-        DownloadManager.getInstance(this).deleteDownloadFolder(galleryID)
-    }
-
-    /**
-     * Stops saving [galleryID] to the download folder, leaving what is cached alone.
-     *
-     * A download still running carries on into the cache, which is where a reader
-     * showing the gallery expects to keep finding it.
-     */
-    fun unsave(galleryID: Int, startId: Int? = null) = downloadScope.launch {
-        val wasDownloading = isDownloading(galleryID)
-
-        stopSaving(galleryID)
-
-        if (wasDownloading) download(galleryID)
-
-        stopIfIdle(startId)
-    }
-
-    fun delete(galleryID: Int, startId: Int? = null) = downloadScope.launch {
-        stopSaving(galleryID)
-        Cache.delete(this@DownloadService, galleryID)
-
-        stopIfIdle(startId)
+    private fun clearNotification(id: Int) {
+        notification.remove(id)
+        notificationManager.cancel(id)
     }
 
     @Synchronized
-    fun download(galleryID: Int, priority: Boolean = false, save: Boolean = false, startId: Int? = null): Job {
-        // A gallery already on its way into the cache has to start again to be
-        // saved, since where a job writes is settled before it fetches anything.
-        if (save && !DownloadManager.getInstance(this).isSaved(galleryID))
-            cancel(galleryID)
+    private fun pause(id: Int) {
+        if (!manager.queue.pause(id, Downloads.state(id))) return
+        downloadJobs[id]?.cancel()
+        Downloads.paused(id)
+        clearNotification(id)
+    }
 
-        downloadJobs[galleryID]?.let { if (it.isActive) return it }
+    @Synchronized
+    private fun cancel(id: Int) {
+        // A reader may have closed while an explicit save was still waiting
+        // for a folder. Its stale cache-cancel command must not cancel that save.
+        if (manager.isPending(id) || manager.isSaved(id)) return
+        downloadJobs[id]?.cancel()
+        Downloads.forget(id)
+        clearNotification(id)
+    }
 
+    @Synchronized
+    private fun runGallery(id: Int, action: suspend () -> Unit) {
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
+            GalleryAccess.run(id) {
+                currentCoroutineContext().ensureActive()
+                action()
+            }
+        }
+        downloadJobs[id] = job
+        job.invokeOnCompletion {
+            synchronized(this) {
+                if (downloadJobs.remove(id, job) && manager.queue.items[id]?.status == TransferStatus.PAUSED) {
+                    Downloads.paused(id)
+                    clearNotification(id)
+                }
+                stopIfIdle()
+            }
+        }
+        job.start()
+    }
+
+    @Synchronized
+    private fun remove(id: Int, deleteCache: Boolean) {
+        downloadJobs[id]?.cancel()
+        val queue = manager.queue
+        queue.remove(id)
+        clearNotification(id)
+        runGallery(id) {
+            if (manager.queue !== queue) return@runGallery
+            manager.deleteDownloadFolder(id)
+            if (deleteCache) Cache.delete(this@DownloadService, id)
+            Downloads.forget(id)
+        }
+    }
+
+    @Synchronized
+    private fun download(galleryID: Int, priority: Boolean = false, save: Boolean = false) {
+        val queue = manager.queue
+        val pending = queue.items[galleryID]
+        val previous = downloadJobs[galleryID]
+        if (previous?.isActive == true) {
+            // Promote a cache fill to a save. Cancellation can take a moment,
+            // so the new worker waits for GalleryAccess before touching files.
+            if (!save || pending?.status == TransferStatus.ACTIVE) return
+            previous.cancel()
+        }
+
+        if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
+            // Opening a paused or failed save should not implicitly retry it. Restore
+            // enough per-image state to display pages already on disk offline.
+            runGallery(galleryID) {
+                try {
+                    val cache = Cache.getInstance(this@DownloadService, galleryID)
+                    val files = cache.metadata.imageList.orEmpty()
+                    Downloads.begin(galleryID, files.size)
+                    for (index in files.indices) {
+                        currentCoroutineContext().ensureActive()
+                        if (cache.getImage(index) != null) Downloads.complete(galleryID, index)
+                    }
+                } catch (failure: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    Crashlytics.recordException(failure)
+                }
+                Downloads.restoreStopped(galleryID, pending)
+            }
+            return
+        }
+
+        val saving = save || manager.isSaved(galleryID)
+        Downloads.preparing(galleryID)
+        if (saving) queue.start(galleryID)
+        runGallery(galleryID) {
             try {
                 downloadGallery(galleryID, priority, save)
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 Downloads.failed(galleryID, storageFailure(failure))
                 notify(galleryID, requestedSave = save)
+            } finally {
+                val worker = currentCoroutineContext()[Job]
+                synchronized(this@DownloadService) {
+                    if (saving && downloadJobs[galleryID] === worker)
+                        queue.finish(galleryID, Downloads.state(galleryID))
+                }
             }
         }
-
-        downloadJobs[galleryID] = job
-        job.invokeOnCompletion {
-            downloadJobs.remove(galleryID, job)
-            stopIfIdle(startId)
-        }
-        job.start()
-
-        return job
     }
 
     private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
         cleanCache(this)
 
-        Downloads.preparing(galleryID)
-        initNotification(galleryID)
+        initNotification(galleryID, saving = save || manager.isSaved(galleryID))
         if (save && !DownloadManager.getInstance(this).addDownloadFolder(galleryID))
             throw IOException("Unable to register download folder")
 
@@ -328,6 +372,7 @@ class DownloadService : Service() {
         val archived = cache.restoreFromArchive()
 
         val galleryInfo = kotlin.runCatching { cache.getGalleryInfo() }.getOrElse { failure ->
+            currentCoroutineContext().ensureActive()
             // Hitomi answering that it has no such gallery is the gallery being gone.
             // Hitomi not answering is not, so nothing is deleted over it.
             if ((failure as? HitomiResponseException)?.statusCode != NOT_FOUND) {
@@ -368,15 +413,16 @@ class DownloadService : Service() {
             return
         }
 
-        // A priority gallery jumps the queue: everything else is parked and resumed after.
-        val preempted = if (priority)
-            downloadJobs.keys.filterNot { it == galleryID }.onEach { cancel(it) }
-        else
-            emptyList()
-
-        downloadImages(galleryID, galleryInfo.getImageUrls())
-        if (Downloads.state(galleryID) is DownloadState.Packing) saveArchive(cache)
-        preempted.forEach { download(it) }
+        // Park other workers between images. Cancelling and replaying their
+        // commands would lose a manual pause or restart an unsaved gallery.
+        if (priority) priorityGallery.value = galleryID
+        try {
+            downloadImages(galleryID, galleryInfo.getImageUrls())
+            currentCoroutineContext().ensureActive()
+            if (Downloads.state(galleryID) is DownloadState.Packing) saveArchive(cache)
+        } finally {
+            if (priority) priorityGallery.compareAndSet(galleryID, 0)
+        }
     }
 
     private fun storageFailure(failure: Exception): DownloadFailure {
@@ -419,6 +465,8 @@ class DownloadService : Service() {
         repeat(minOf(concurrentImages(), pending.size)) {
             launch {
                 while (true) {
+                    currentCoroutineContext().ensureActive()
+                    priorityGallery.first { it == 0 || it == galleryID }
                     val index = queue.take(Downloads.focusOf(galleryID)) ?: break
 
                     if (outOfSpace.get()) {
@@ -429,6 +477,7 @@ class DownloadService : Service() {
                     kotlin.runCatching {
                         downloadImage(galleryID, index, urls[index], urls.size)
                     }.onFailure { failure ->
+                        currentCoroutineContext().ensureActive()
                         val reason =
                             (failure as? ImageFailure)?.reason ?: DownloadFailure.STORAGE
 
@@ -464,6 +513,9 @@ class DownloadService : Service() {
 
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
         const val COMMAND_CANCEL = "CANCEL"
+        private const val COMMAND_PAUSE = "PAUSE"
+        private const val COMMAND_RETRY_FAILED = "RETRY_FAILED"
+        private const val COMMAND_RESUME = "RESUME"
         const val COMMAND_UNSAVE = "UNSAVE"
         const val COMMAND_DELETE = "DELETE"
 
@@ -480,7 +532,11 @@ class DownloadService : Service() {
          */
         private val downloadJobs = ConcurrentHashMap<Int, Job>()
 
-        fun isDownloading(galleryID: Int) = downloadJobs[galleryID]?.isActive == true
+        fun isDownloading(galleryID: Int) = downloadJobs.containsKey(galleryID)
+        fun hasJobs() = downloadJobs.isNotEmpty()
+
+        internal fun tryWhileIdle(galleryID: Int, block: () -> Boolean) =
+            GalleryAccess.tryRun(galleryID) { !isDownloading(galleryID) && block() }
 
         private fun command(context: Context, extras: Intent.() -> Unit) {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).apply(extras))
@@ -494,6 +550,20 @@ class DownloadService : Service() {
                 putExtra(KEY_SAVE, save)
                 putExtra(KEY_ID, galleryID)
             }
+        }
+
+        fun pause(context: Context, galleryID: Int) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_PAUSE)
+            putExtra(KEY_ID, galleryID)
+        }
+
+        fun resume(context: Context, galleryID: Int) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_RESUME)
+            putExtra(KEY_ID, galleryID)
+        }
+
+        fun retryFailed(context: Context) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_RETRY_FAILED)
         }
 
         fun unsave(context: Context, galleryID: Int) {
@@ -537,32 +607,32 @@ class DownloadService : Service() {
         Crashlytics.recordException(failure)
     }.isSuccess
 
+    @Synchronized
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val command = intent?.getStringExtra(KEY_COMMAND)
         val galleryID = intent?.getIntExtra(KEY_ID, -1) ?: -1
 
-        // Cancelling is the one command left worth honouring: it asks for work to
-        // stop rather than start, and it is what takes the stale notification down.
-        if (!promoteToForeground()) {
-            if (command == COMMAND_CANCEL) if (galleryID > 0) cancel(galleryID) else cancel()
-
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-
-        when (command) {
-            COMMAND_DOWNLOAD -> if (galleryID > 0)
-                download(
+        val foreground = promoteToForeground()
+        when {
+            command == COMMAND_PAUSE && galleryID > 0 -> pause(galleryID)
+            command == COMMAND_CANCEL -> {
+                if (galleryID > 0) cancel(galleryID) else downloadJobs.keys.toList().forEach { cancel(it) }
+            }
+            foreground && command == COMMAND_RETRY_FAILED -> {
+                for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, save = true)
+            }
+            foreground && galleryID > 0 -> when (command) {
+                COMMAND_DOWNLOAD -> download(
                     galleryID,
-                    intent?.getBooleanExtra(KEY_PRIORITY, false) == true,
-                    intent?.getBooleanExtra(KEY_SAVE, false) == true,
-                    startId,
+                    intent.getBooleanExtra(KEY_PRIORITY, false),
+                    intent.getBooleanExtra(KEY_SAVE, false),
                 )
-            COMMAND_CANCEL -> if (galleryID > 0) cancel(galleryID, startId) else cancel(startId = startId)
-            COMMAND_UNSAVE -> if (galleryID > 0) unsave(galleryID, startId)
-            COMMAND_DELETE -> if (galleryID > 0) delete(galleryID, startId)
+                COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, save = true)
+                COMMAND_UNSAVE, COMMAND_DELETE -> remove(galleryID, deleteCache = command == COMMAND_DELETE)
+            }
         }
-
+        stopIfIdle()
         return START_NOT_STICKY
     }
 

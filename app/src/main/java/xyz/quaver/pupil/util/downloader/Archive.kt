@@ -43,7 +43,7 @@ fun isArchiveName(name: String) = name.endsWith(ARCHIVE_EXTENSION, ignoreCase = 
  * they are compressed already, and a gallery is large enough that the pass would
  * cost seconds for a percent.
  */
-fun packArchive(target: FileX, files: List<FileX>) {
+fun packArchive(target: FileX, files: List<FileX>, checkActive: () -> Unit = {}) {
     if (!target.exists()) target.createNewFile()
 
     val stream = target.outputStream() ?: throw IOException("Could not write ${target.name}")
@@ -66,6 +66,7 @@ fun packArchive(target: FileX, files: List<FileX>) {
         zip.setLevel(Deflater.NO_COMPRESSION)
 
         files.forEach { file ->
+            checkActive()
             zip.putNextEntry(ZipEntry(file.name))
 
             val copied = file.inputStream()?.use { it.copyTo(zip) }
@@ -92,13 +93,14 @@ internal fun FileX.isSavedArchive(): Boolean = runCatching {
  * An archive cut short by a process that died while writing it reads as the
  * entries that did land: the caller is left to fill in the rest.
  */
-fun unpackArchive(source: FileX, into: FileX): Set<String> {
+fun unpackArchive(source: FileX, into: FileX, checkActive: () -> Unit = {}): Set<String> {
     val stream = source.inputStream() ?: return emptySet()
 
     val written = mutableSetOf<String>()
 
     ZipInputStream(stream.buffered()).use { zip ->
         while (true) {
+            checkActive()
             val entry = zip.nextEntry ?: break
 
             // A gallery is a flat archive, and a path is how an archive from

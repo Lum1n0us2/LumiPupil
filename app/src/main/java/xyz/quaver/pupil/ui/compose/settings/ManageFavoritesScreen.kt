@@ -20,50 +20,118 @@ package xyz.quaver.pupil.ui.compose.settings
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
-import xyz.quaver.io.FileX
-import xyz.quaver.io.util.readText
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
-import xyz.quaver.pupil.util.restoreFavoritesBackup
+import xyz.quaver.pupil.ui.viewmodel.BackupViewModel
 import java.io.File
 
 @Composable
 fun ManageFavoritesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-
-    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-
-        val restored = restoreFavorites(context, uri)
-
-        Toast.makeText(
-            context,
-            restored?.let { context.getString(R.string.settings_restore_success, it) }
-                ?: context.getString(R.string.error),
-            Toast.LENGTH_LONG,
-        ).show()
+    val model: BackupViewModel = viewModel()
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        if (it != null) model.export(it)
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.preview(it, favoritesOnly = false)
+    }
+    val openFavorites = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.preview(it, favoritesOnly = true)
     }
 
-    SettingsScaffold(title = stringResource(R.string.settings_manage_favorites), onBack = onBack) {
+    fun launchPicker(failure: Int, action: () -> Unit) {
+        try {
+            action()
+        } catch (_: Exception) {
+            Toast.makeText(context, failure, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    BackHandler(enabled = model.busy) {}
+    SettingsScaffold(
+        title = stringResource(R.string.backup_and_restore),
+        onBack = { if (!model.busy) onBack() },
+    ) {
+        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        PreferenceCategory(stringResource(R.string.full_backup_summary))
+        Preference(
+            title = stringResource(R.string.save_full_backup),
+            summary = stringResource(R.string.full_backup_privacy),
+            enabled = !model.busy,
+            onClick = {
+                launchPicker(R.string.backup_save_failed) { create.launch("LumiPupil-backup.json") }
+            },
+        )
+        Preference(
+            title = stringResource(R.string.restore_full_backup),
+            summary = stringResource(R.string.full_restore_summary),
+            enabled = !model.busy,
+            onClick = {
+                launchPicker(R.string.settings_restore_failed) { open.launch(arrayOf("*/*")) }
+            },
+        )
+
+        PreferenceCategory(stringResource(R.string.settings_manage_favorites))
         Preference(
             title = stringResource(R.string.settings_backup_title),
-            onClick = { shareFavoritesBackup(context) },
+            enabled = !model.busy,
+            onClick = { launchPicker(R.string.backup_save_failed) { shareFavoritesBackup(context) } },
         )
         Preference(
             title = stringResource(R.string.settings_restore_title),
-            onClick = { pickBackup.launch(arrayOf("*/*")) },
+            enabled = !model.busy,
+            onClick = {
+                launchPicker(R.string.settings_restore_failed) { openFavorites.launch(arrayOf("*/*")) }
+            },
+        )
+    }
+
+    model.pending?.let { preview ->
+        val data = preview.full
+        val entries = preview.entries
+        AlertDialog(
+            onDismissRequest = model::cancel,
+            title = {
+                Text(stringResource(if (data == null) R.string.settings_restore_title else R.string.restore_full_backup))
+            },
+            text = {
+                val value = if (data == null) {
+                    stringResource(R.string.favorites_restore_preview, entries.galleries.size, entries.tags.size)
+                } else {
+                    stringResource(
+                        R.string.full_restore_preview, entries.galleries.size, entries.tags.size,
+                        data.readLater.size, data.history.size, data.progress.size,
+                    ) + "\n\n" + stringResource(R.string.full_restore_summary)
+                }
+                Text(value, Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = {
+                TextButton(onClick = model::restore) { Text(stringResource(R.string.backup_restore_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = model::cancel) { Text(stringResource(android.R.string.cancel)) }
+            },
         )
     }
 }
@@ -84,7 +152,3 @@ private fun shareFavoritesBackup(context: Context) {
 
     context.startActivity(Intent.createChooser(share, context.getString(R.string.settings_backup_share)))
 }
-
-private fun restoreFavorites(context: Context, uri: Uri): Int? = runCatching {
-    FileX(context, uri).readText()?.let { restoreFavoritesBackup(Json.parseToJsonElement(it)) }
-}.getOrNull()

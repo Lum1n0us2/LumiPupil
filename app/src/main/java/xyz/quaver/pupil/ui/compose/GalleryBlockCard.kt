@@ -48,6 +48,8 @@ import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -347,7 +349,9 @@ fun GalleryBlockCard(
                     Text(
                         style = MaterialTheme.typography.labelLarge,
                         text = when (download) {
-                            is GalleryDownload.Running -> if (download.packing)
+                            is GalleryDownload.Running -> if (download.paused)
+                                stringResource(R.string.download_paused)
+                            else if (download.packing)
                                 stringResource(R.string.download_packing)
                             else if (download.total == 0) stringResource(R.string.reader_notification_text)
                             else stringResource(
@@ -434,12 +438,12 @@ private fun GallerySwipeActions(
         )
 
         is GalleryDownload.Running -> SwipeAction(
-            text = stringResource(R.string.gallery_cancel_download),
-            icon = painterResource(R.drawable.cancel),
+            text = stringResource(if (download.paused) R.string.download_resume else R.string.download_pause),
+            icon = rememberVectorPainter(if (download.paused) Icons.Default.PlayArrow else Icons.Default.Pause),
             color = MaterialTheme.colorScheme.primary,
             onClick = {
                 onActionClick()
-                DownloadService.unsave(context, galleryBlock.id)
+                if (download.paused) save() else DownloadService.pause(context, galleryBlock.id)
             },
         )
 
@@ -660,16 +664,26 @@ internal fun GalleryBlockMenu(
                 },
             )
 
-            // Nothing is finished to lose yet, so this goes without asking, the
-            // same as the detail page's running button.
-            is GalleryDownload.Running -> MenuItem(
-                text = stringResource(R.string.gallery_cancel_download),
-                icon = { Icon(painterResource(R.drawable.cancel), contentDescription = null) },
-                onClick = {
-                    onDismissRequest()
-                    DownloadService.unsave(context, galleryBlock.id)
-                },
-            )
+            is GalleryDownload.Running -> {
+                MenuItem(
+                    text = stringResource(if (download.paused) R.string.download_resume else R.string.download_pause),
+                    icon = {
+                        Icon(if (download.paused) Icons.Default.PlayArrow else Icons.Default.Pause, null)
+                    },
+                    onClick = {
+                        onDismissRequest()
+                        if (download.paused) save() else DownloadService.pause(context, galleryBlock.id)
+                    },
+                )
+                MenuItem(
+                    text = stringResource(R.string.gallery_cancel_download),
+                    icon = { Icon(painterResource(R.drawable.cancel), contentDescription = null) },
+                    onClick = {
+                        onDismissRequest()
+                        confirmRemove = true
+                    },
+                )
+            }
 
             GalleryDownload.Saved -> MenuItem(
                 text = stringResource(R.string.gallery_remove_download),
@@ -692,13 +706,13 @@ internal fun GalleryBlockMenu(
                     },
                 )
 
-                // Nothing is left on the device to lose, so this goes without asking.
+                // Failed saves can still contain usable pages.
                 MenuItem(
                     text = stringResource(R.string.gallery_remove_download),
                     icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
                     onClick = {
                         onDismissRequest()
-                        DownloadService.unsave(context, galleryBlock.id)
+                        confirmRemove = true
                     },
                 )
             }

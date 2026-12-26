@@ -73,6 +73,10 @@ class ListStyleStore(private val fileName: String) {
 
         scope.launch { store.updateData { newStyle } }
     }
+
+    internal suspend fun restore(value: ListStyle) {
+        this.style = store.updateData { value }
+    }
 }
 
 internal object ListStyleSerializer : Serializer<ListStyle> {

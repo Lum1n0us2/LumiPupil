@@ -62,6 +62,9 @@ sealed interface DownloadState {
     /** [completed] of [total] images are on disk. */
     data class Downloading(val completed: Int, val total: Int) : DownloadState
 
+    /** The user stopped this save. Already written images remain readable. */
+    data object Paused : DownloadState
+
     /** The images are cached, but the requested ZIP has not been saved yet. */
     data class Packing(val total: Int) : DownloadState
 
@@ -160,6 +163,16 @@ object Downloads {
 
     internal fun preparing(galleryID: Int) {
         states[galleryID] = DownloadState.Preparing
+    }
+
+    internal fun paused(galleryID: Int) {
+        states[galleryID] = DownloadState.Paused
+    }
+
+    /** Restores a reader's status without discarding the local pages it can display. */
+    internal fun restoreStopped(galleryID: Int, task: PendingDownload) {
+        states[galleryID] = if (task.reason == null) DownloadState.Paused
+            else DownloadState.Failed(task.reason, task.completed, task.total)
     }
 
     internal fun notFound(galleryID: Int) {

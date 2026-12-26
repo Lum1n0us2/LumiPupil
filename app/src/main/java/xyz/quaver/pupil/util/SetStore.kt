@@ -109,6 +109,10 @@ class SetStore<T : Any>(
 
     fun clear() = update { emptyList() }
 
+    internal suspend fun restore(value: List<T>) {
+        this.items = store.updateData { value }
+    }
+
     // Applied to the mirror first: the reader's menu reads the set back the
     // moment it writes to it, and cannot wait for the file. DataStore skips the
     // write when the transform is a no-op, so an update that changes nothing

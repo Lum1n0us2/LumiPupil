@@ -210,6 +210,7 @@ fun PupilApp(
                     composable(Destination.Home.route) {
                         SearchScreen(
                             onGalleryClick = onGalleryClick,
+                            onGalleryPageClick = onGalleryPageClick,
                             onShowDetail = { detailStack.add(it) },
                             viewModel = searchViewModel,
                         )
