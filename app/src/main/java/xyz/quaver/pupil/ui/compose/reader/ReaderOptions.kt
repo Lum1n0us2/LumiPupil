@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -357,6 +358,27 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .toggleable(options.readerPaperTurn, role = Role.Switch) { enabled ->
+                    onChange { it.copy(readerPaperTurn = enabled) }
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.reader_option_paper_turn), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.reader_option_paper_turn_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = options.readerPaperTurn, onCheckedChange = null)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
                 .clickable { advanced = !advanced }
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -374,11 +396,12 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
             return@Column
         }
 
+        val paper = !vertical && options.readerPaperTurn
         OrientationPreview(
             vertical = vertical,
             reversed = options.readerReverse,
-            snap = options.readerSnap,
-            padding = options.readerPadding,
+            snap = paper || options.readerSnap,
+            padding = paper || options.readerPadding,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
 
@@ -428,11 +451,13 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
             SwitchOption(stringResource(R.string.reader_option_reverse), options.readerReverse) { reverse ->
                 onChange { it.copy(readerReverse = reverse) }
             }
-        SwitchOption(stringResource(R.string.reader_option_snap), options.readerSnap) { snap ->
-            onChange { it.copy(readerSnap = snap) }
-        }
-        SwitchOption(stringResource(R.string.reader_option_padding), options.readerPadding) { padding ->
-            onChange { it.copy(readerPadding = padding) }
+        if (!paper) {
+            SwitchOption(stringResource(R.string.reader_option_snap), options.readerSnap) { snap ->
+                onChange { it.copy(readerSnap = snap) }
+            }
+            SwitchOption(stringResource(R.string.reader_option_padding), options.readerPadding) { padding ->
+                onChange { it.copy(readerPadding = padding) }
+            }
         }
 
         Box(Modifier.height(8.dp))

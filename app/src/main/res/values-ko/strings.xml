@@ -207,6 +207,8 @@
     <string name="reader_option_horizontal">가로</string>
     <string name="reader_option_vertical">세로</string>
     <string name="reader_option_reverse">역방향</string>
+    <string name="reader_option_paper_turn">종이 넘김</string>
+    <string name="reader_option_paper_turn_summary">가로 보기에서 책장처럼 넘깁니다.</string>
     <string name="reader_option_snap">페이지 단위로 넘기기</string>
     <string name="reader_option_padding">페이지를 화면에 맞추기</string>
     <string name="camera_denied">카메라 권한이 거부되었기 때문에 눈 깜빡임 감지가 불가능합니다</string>

@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListPrefetchScope
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
@@ -195,7 +196,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     val directionFromTap = !vertical && settings.readerDirectionFromFirstTap
     val reverse = if (directionFromTap) rightToLeftByTap == true else settings.readerReverse
     val snap = paged || settings.readerSnap
-    val fitToScreen = paged || settings.readerPadding
+    val paperEnabled = !vertical && settings.readerPaperTurn
+    val fitToScreen = paperEnabled || paged || settings.readerPadding
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -212,6 +214,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val listState = rememberLazyListState(prefetchStrategy = remember { NeighbourPrefetchStrategy() })
+    val paper = if (paperEnabled && spreads.isNotEmpty()) rememberPaperPager(spreads, model::onPagesShown) else null
     val reversed = !vertical && reverse
 
     val insetsController = remember(activity, view) {
@@ -275,6 +278,10 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     fun turn(delta: Int) {
         if (spreads.isEmpty()) return
+        if (paper != null) {
+            paper.turn(delta)
+            return
+        }
 
         showSpread(((turnTarget ?: listState.firstVisibleItemIndex) + delta).coerceIn(0, spreads.lastIndex))
     }
@@ -284,7 +291,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     val jumpToPage: (Int) -> Unit = { page ->
         val spread = spreadOf(page)
 
-        if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
+        if (paper != null) paper.jump(spread)
+        else if (spread >= 0 && spread != listState.firstVisibleItemIndex) {
             turnTarget = null
             scope.launch { listState.scrollToItem(spread) }
         }
@@ -315,10 +323,14 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     val currentOnTap by rememberUpdatedState(onTap)
 
-    LaunchedEffect(spreads, vertical) {
+    LaunchedEffect(spreads, vertical, paper) {
         if (spreads.isEmpty()) return@LaunchedEffect
 
         val spread = spreadOf(model.pageToShow())
+        if (paper != null) {
+            paper.jump(spread.coerceAtLeast(0))
+            return@LaunchedEffect
+        }
         if (spread >= 0) listState.scrollToItem(spread)
 
         snapshotFlow { listState.shownSpreads() }
@@ -350,14 +362,15 @@ fun ReaderScreen(model: ReaderViewModel) {
             onDispose { view.keepScreenOn = false }
         }
 
-        LaunchedEffect(interval) {
+        LaunchedEffect(interval, paper, spreads) {
             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     delay(interval * 1000L)
 
-                    if (listState.layoutInfo.totalItemsCount == 0) continue
+                    if (paper == null && listState.layoutInfo.totalItemsCount == 0) continue
 
-                    if (!listState.canScrollForward) {
+                    val atEnd = if (paper != null) paper.current == paper.lastIndex else !listState.canScrollForward
+                    if (atEnd) {
                         model.pageTurnInterval = null
                         return@repeatOnLifecycle
                     }
@@ -633,45 +646,50 @@ fun ReaderScreen(model: ReaderViewModel) {
         ) {
             val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
 
-            val content: LazyListScope.() -> Unit = {
-                items(spreads, key = { it.first() }) { spread ->
-                    val files = galleryInfo!!.files
-                    val width = spread.sumOf { files[it].width }
-                    val height = spread.maxOf { files[it].height }
-                    val ratio = if (width > 0 && height > 0) width.toFloat() / height else 1f
-
-                    ReaderSpread(
-                        galleryID = galleryID,
-                        cache = model.cache,
-                        pages = if (spreadRtl) spread.asReversed() else spread,
-                        label = spread.joinToString("-") { (it + 1).toString() },
-                        size = spreadSize(viewport, ratio, fitToScreen, vertical),
-                        contentScale = contentScale,
-                        onTap = onTap,
-                        onLongPress = { page ->
-                            keepChrome()
-                            targetPage = page + 1
-                            optionsOpen = true
-                        },
-                        modifier = when {
-                            fitToScreen -> Modifier.fillParentMaxSize()
-                            vertical -> Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(ratio)
-                            else -> Modifier
+            @Composable
+            fun SpreadContent(spread: List<Int>, item: LazyItemScope? = null) {
+                val files = galleryInfo!!.files
+                val width = spread.sumOf { files[it].width }
+                val height = spread.maxOf { files[it].height }
+                val ratio = if (width > 0 && height > 0) width.toFloat() / height else 1f
+                ReaderSpread(
+                    galleryID = galleryID,
+                    cache = model.cache,
+                    pages = if (spreadRtl) spread.asReversed() else spread,
+                    label = spread.joinToString("-") { (it + 1).toString() },
+                    size = spreadSize(viewport, ratio, fitToScreen, vertical),
+                    contentScale = contentScale,
+                    onTap = onTap,
+                    onLongPress = { page ->
+                        keepChrome()
+                        targetPage = page + 1
+                        optionsOpen = true
+                    },
+                    modifier = when {
+                        item == null -> Modifier.fillMaxSize()
+                        fitToScreen -> with(item) { Modifier.fillParentMaxSize() }
+                        vertical -> Modifier.fillMaxWidth().aspectRatio(ratio)
+                        else -> with(item) {
+                            Modifier
                                 .widthIn(max = maxWidth)
                                 .fillParentMaxHeight()
                                 .aspectRatio(ratio, matchHeightConstraintsFirst = true)
-                        },
-                    )
-                }
+                        }
+                    },
+                )
+            }
+
+            val content: LazyListScope.() -> Unit = {
+                items(spreads, key = { it.first() }) { SpreadContent(it, this) }
             }
 
             val flingBehavior =
                 if (snap) rememberPageFlingBehavior(listState)
                 else ScrollableDefaults.flingBehavior()
 
-            if (vertical)
+            if (paper != null)
+                PaperPager(paper, reversed = forward == ScreenDirection.LEFT) { SpreadContent(spreads[it]) }
+            else if (vertical)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier

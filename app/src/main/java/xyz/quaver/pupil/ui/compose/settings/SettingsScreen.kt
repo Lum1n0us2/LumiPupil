@@ -154,6 +154,12 @@ private fun SettingsScreen(
 
         PreferenceCategory(stringResource(R.string.settings_reader_title))
         SwitchPreference(
+            title = stringResource(R.string.reader_option_paper_turn),
+            summary = stringResource(R.string.reader_option_paper_turn_summary),
+            checked = current.readerPaperTurn,
+            onCheckedChange = { enabled -> settings.update { it.copy(readerPaperTurn = enabled) } },
+        )
+        SwitchPreference(
             title = stringResource(R.string.settings_tap_sides_title),
             summary = stringResource(R.string.settings_tap_sides_summary),
             checked = current.tapSides,

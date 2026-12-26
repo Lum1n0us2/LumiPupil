@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="launcher_blue">#0066FF</color>
     <color name="colorPrimary">#0066FF</color>
     <color name="colorPrimaryDark">#004AC2</color>
     <color name="colorAccent">#0066FF</color>

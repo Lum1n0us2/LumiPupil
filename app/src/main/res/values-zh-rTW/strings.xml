@@ -141,6 +141,8 @@
     <string name="reader_option_horizontal">橫向</string>
     <string name="reader_option_vertical">縱向</string>
     <string name="reader_option_reverse">反向</string>
+    <string name="reader_option_paper_turn">仿真翻頁</string>
+    <string name="reader_option_paper_turn_summary">橫向閱讀時，點一下或拖曳即可像翻書一樣翻頁。</string>
     <string name="reader_option_snap">按頁對齊</string>
     <string name="reader_option_padding">頁面符合螢幕</string>
     <string name="reader_fab_download">背景下載</string>

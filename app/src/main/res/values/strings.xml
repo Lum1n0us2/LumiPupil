@@ -171,6 +171,8 @@
     <string name="reader_option_horizontal">Horizontal</string>
     <string name="reader_option_vertical">Vertical</string>
     <string name="reader_option_reverse">Reverse</string>
+    <string name="reader_option_paper_turn">Paper page turn</string>
+    <string name="reader_option_paper_turn_summary">In horizontal mode, tap or drag to turn one sheet at a time.</string>
     <string name="reader_option_snap">Snap to pages</string>
     <string name="reader_option_padding">Fit each page to the screen</string>
     <string name="reader_fab_download">Background download</string>

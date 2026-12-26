@@ -93,6 +93,7 @@ data class Settings(
     val readerDirectionFromFirstTap: Boolean = false,
     val readerPagedOnTap: Boolean = false,
     val readerPresetsIntroduced: Boolean = false,
+    val readerPaperTurn: Boolean = false,
     val readerSnap: Boolean = true,
     val readerPadding: Boolean = true,
     val multipagePortrait: Boolean = false,

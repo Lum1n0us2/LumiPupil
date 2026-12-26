@@ -28,6 +28,17 @@ import java.net.Proxy
 class SettingsMigrationTest {
 
     @Test
+    fun paperTurnIsOptInAndSurvivesRestart() = runTest {
+        val previous = SettingsSerializer.readFrom(
+            ByteArrayInputStream("""{"readerLayout":"single","readerReverse":true}""".encodeToByteArray())
+        )
+        assertEquals(false, previous.readerPaperTurn)
+        val updated = previous.copy(readerPaperTurn = true)
+        val bytes = ByteArrayOutputStream().also { SettingsSerializer.writeTo(updated, it) }
+        assertEquals(updated, SettingsSerializer.readFrom(ByteArrayInputStream(bytes.toByteArray())))
+    }
+
+    @Test
     fun `reads the preference screen's string lists as numbers`() {
         val settings = settingsFromLegacy(
             mapOf(
