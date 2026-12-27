@@ -41,8 +41,13 @@ fun FavoritesScreen(
         modifier = modifier,
         onGalleryClick = onGalleryClick,
         onShowDetail = onShowDetail,
-        onBrowse = onBrowse,
-        emptyMessage = stringResource(R.string.favorites_empty),
+        onBrowse = onBrowse.takeIf { viewModel.folder == null },
+        emptyMessage = stringResource(when (viewModel.folder) {
+            null -> R.string.favorites_empty
+            "" -> R.string.folder_unfiled_empty
+            else -> R.string.folder_empty
+        }),
         noMatchMessage = stringResource(R.string.favorites_no_match),
+        leadingContent = { FavoriteFolderBar(viewModel) },
     )
 }

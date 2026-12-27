@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">收藏資料夾</string>
+    <string name="folder_create">新增資料夾</string>
+    <string name="folder_all">全部收藏</string>
+    <string name="folder_unfiled">未分類</string>
+    <string name="folder_unfiled_empty">沒有未分類的作品。</string>
+    <string name="folder_empty">在收藏作品的選單中選擇「收藏資料夾」即可加入作品。</string>
+    <string name="folder_rename">重新命名資料夾</string>
+    <string name="folder_edit_item">重新命名 %1$s</string>
+    <string name="folder_delete_item">刪除資料夾 %1$s</string>
+    <string name="folder_delete">刪除資料夾</string>
+    <string name="folder_confirm">刪除「%1$s」？其中的作品仍會保留在收藏和其他資料夾中。</string>
+    <string name="folder_name">資料夾名稱</string>
+    <string name="folder_invalid">請輸入不重複的名稱，長度為 1 到 60 個字元。</string>
+    <string name="folder_apply">套用</string>
+    <string name="folder_first">新增資料夾來整理收藏的作品。</string>
+</resources>

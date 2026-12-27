@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -47,6 +50,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.GalleryBlock
@@ -58,7 +65,8 @@ import xyz.quaver.pupil.util.downloader.PendingDownload
 import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.canStartVerification
 
-internal val SelectionBarHeight = 64.dp
+internal val SelectionBarHeight: Dp
+    @Composable get() = 60.dp + with(LocalDensity.current) { 40.sp.toDp() }
 
 internal fun Set<Int>.toggleItem(id: Int): Set<Int> = if (id in this) this - id else this + id
 
@@ -92,7 +100,18 @@ internal fun GallerySelectionBar(
     val manager = DownloadManager.getInstance(context.applicationContext)
     val starred = remember(favorites.items) { favorites.items.toHashSet() }
     val targets = SelectionTargets(selected, manager.downloadFolderMap.keys, manager.queue.items, starred)
+    val mark = selected.filter { readProgress[it]?.finished != true }
+    val undo = selected.filter { readProgress[it]?.manuallyFinished == true }
     val folder = settings.value.downloadFolder
+    var assigningFolder by rememberSaveable { mutableStateOf(false) }
+    if (assigningFolder) FavoriteFolderDialog(
+        targets.removeFavorites.toSet(),
+        onDismiss = { assigningFolder = false },
+        onDone = {
+            assigningFolder = false
+            onChange(null)
+        },
+    )
     var expanded by remember { mutableStateOf(false) }
     var deleting by rememberSaveable(folder) { mutableStateOf<IntArray?>(null) }
     var requested by rememberSaveable(folder) { mutableStateOf<IntArray?>(null) }
@@ -114,68 +133,84 @@ internal fun GallerySelectionBar(
         onChange(null)
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onChange(null) }) {
-            Icon(Icons.Default.Close, stringResource(R.string.close))
-        }
-        Text(
-            stringResource(R.string.selection_count, selected.size),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val all = page.isNotEmpty() && selected == page
-        IconButton(
-            enabled = !loading && page.isNotEmpty(),
-            onClick = { onChange(if (all) emptySet() else page) },
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                if (all) Icons.Default.Deselect else Icons.Default.SelectAll,
-                stringResource(if (all) R.string.selection_clear else R.string.selection_page),
+            IconButton(onClick = { onChange(null) }) {
+                Icon(Icons.Default.Close, stringResource(R.string.close))
+            }
+            Text(
+                stringResource(R.string.selection_count, selected.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-        Box {
-            FilledTonalButton(
-                enabled = selected.isNotEmpty() && !loading,
-                onClick = { expanded = true },
-                shape = MaterialTheme.shapes.small,
+            val all = page.isNotEmpty() && selected == page
+            IconButton(
+                enabled = !loading && page.isNotEmpty(),
+                onClick = { onChange(if (all) emptySet() else page) },
             ) {
-                Text(stringResource(R.string.selection_actions), maxLines = 1)
-                Icon(Icons.Default.ExpandMore, null)
+                Icon(
+                    if (all) Icons.Default.Deselect else Icons.Default.SelectAll,
+                    stringResource(if (all) R.string.selection_clear else R.string.selection_page),
+                )
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                SelectionAction(R.string.gallery_download, Icons.Default.Download, targets.download.size) {
-                    expanded = false
-                    checking = false
-                    requested = targets.download.toIntArray()
-                    requestPermission()
+            Box {
+                FilledTonalButton(
+                    enabled = selected.isNotEmpty() && !loading,
+                    onClick = { expanded = true },
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(stringResource(R.string.selection_actions), maxLines = 1)
+                    Icon(Icons.Default.ExpandMore, null)
                 }
-                SelectionAction(R.string.download_verify, Icons.AutoMirrored.Filled.FactCheck, targets.verify.size) {
-                    expanded = false
-                    checking = true
-                    requested = targets.verify.toIntArray()
-                    requestPermission()
-                }
-                HorizontalDivider()
-                SelectionAction(R.string.selection_add_favorites, Icons.Default.Star, targets.addFavorites.size) {
-                    favorites.addAll(targets.addFavorites)
-                    onChange(null)
-                }
-                SelectionAction(R.string.selection_remove_favorites, Icons.Default.StarOutline, targets.removeFavorites.size) {
-                    favorites.removeAll(targets.removeFavorites)
-                    onChange(null)
-                }
-                HorizontalDivider()
-                SelectionAction(R.string.gallery_remove_download, Icons.Default.DeleteOutline, targets.delete.size) {
-                    expanded = false
-                    deleting = targets.delete.toIntArray()
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    SelectionAction(R.string.gallery_download, Icons.Default.Download, targets.download.size) {
+                        expanded = false
+                        checking = false
+                        requested = targets.download.toIntArray()
+                        requestPermission()
+                    }
+                    SelectionAction(R.string.download_verify, Icons.AutoMirrored.Filled.FactCheck, targets.verify.size) {
+                        expanded = false
+                        checking = true
+                        requested = targets.verify.toIntArray()
+                        requestPermission()
+                    }
+                    HorizontalDivider()
+                    SelectionAction(R.string.selection_add_favorites, Icons.Default.Star, targets.addFavorites.size) {
+                        favorites.addAll(targets.addFavorites)
+                        onChange(null)
+                    }
+                    SelectionAction(R.string.selection_remove_favorites, Icons.Default.StarOutline, targets.removeFavorites.size) {
+                        favorites.removeAll(targets.removeFavorites)
+                        onChange(null)
+                    }
+                    SelectionAction(R.string.folder_assign, Icons.Default.Folder, targets.removeFavorites.size) {
+                        expanded = false
+                        assigningFolder = true
+                    }
+                    HorizontalDivider()
+                    if (mark.isNotEmpty()) SelectionAction(R.string.read_mark_finished, Icons.Default.DoneAll, mark.size) {
+                        readProgress.markFinished(mark, true)
+                        onChange(null)
+                    }
+                    if (undo.isNotEmpty()) SelectionAction(R.string.read_undo_finished, Icons.AutoMirrored.Filled.Undo, undo.size) {
+                        readProgress.markFinished(undo, false)
+                        onChange(null)
+                    }
+                    HorizontalDivider()
+                    SelectionAction(R.string.gallery_remove_download, Icons.Default.DeleteOutline, targets.delete.size) {
+                        expanded = false
+                        deleting = targets.delete.toIntArray()
+                    }
                 }
             }
         }
+        SelectionSpaceSummary(targets.download, manager)
     }
 
     deleting?.let { ids ->

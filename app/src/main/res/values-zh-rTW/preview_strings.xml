@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">還原預覽</string>
+    <string name="preview_summary">選取要還原的項目。點選箭頭可逐項比較。清單會合併，選取的設定將改為備份中的值。</string>
+    <string name="preview_legacy">請選取要新增的收藏和標籤。點選箭頭可逐項選取。</string>
+    <string name="preview_tags">收藏標籤</string>
+    <string name="preview_folders">收藏資料夾</string>
+    <string name="preview_progress">閱讀進度</string>
+    <string name="preview_readers">各作品的閱讀設定</string>
+    <string name="preview_settings">應用程式設定</string>
+    <string name="preview_presets">閱讀器初始設定已完成</string>
+    <string name="preview_list">清單樣式</string>
+    <string name="preview_compare">目前 %1$d 項 · 備份 %2$d 項</string>
+    <string name="preview_values">目前  %1$s\n備份  %2$s</string>
+    <string name="preview_delta">新增 %1$d 項 · 變更 %2$d 項</string>
+    <string name="preview_new">新增</string>
+    <string name="preview_existing">已儲存</string>
+    <string name="preview_all">全選</string>
+    <string name="preview_clear">取消全選</string>
+    <string name="preview_count">已選 %1$d/%2$d 項</string>
+    <string name="preview_choose">比較並選取%1$s</string>
+    <string name="preview_folder_hint">同名資料夾會合併。僅加入還原後仍在收藏中的作品。</string>
+    <string name="preview_progress_hint">保留最遠閱讀進度及手動讀完標記。除非備份的總頁數較少，否則使用備份中的續讀位置。</string>
+    <string name="preview_position">%1$d/%2$d 頁 · 從第 %3$d 頁繼續</string>
+    <string name="preview_finished">已手動標記讀完</string>
+    <string name="preview_restored">已還原選取的項目。</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">收藏夹</string>
+    <string name="folder_create">新建文件夹</string>
+    <string name="folder_all">全部收藏</string>
+    <string name="folder_unfiled">未分类</string>
+    <string name="folder_unfiled_empty">没有未分类的作品。</string>
+    <string name="folder_empty">在收藏作品的菜单中选择“收藏夹”即可添加作品。</string>
+    <string name="folder_rename">重命名文件夹</string>
+    <string name="folder_edit_item">重命名 %1$s</string>
+    <string name="folder_delete_item">删除文件夹 %1$s</string>
+    <string name="folder_delete">删除文件夹</string>
+    <string name="folder_confirm">删除“%1$s”？其中的作品仍会保留在收藏和其他文件夹中。</string>
+    <string name="folder_name">文件夹名称</string>
+    <string name="folder_invalid">请输入不重复的名称，长度为 1 到 60 个字符。</string>
+    <string name="folder_apply">应用</string>
+    <string name="folder_first">新建文件夹来整理收藏的作品。</string>
+</resources>

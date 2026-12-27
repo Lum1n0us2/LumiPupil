@@ -19,10 +19,14 @@
 package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.favoritesState
+import xyz.quaver.pupil.util.FavoriteFolders
+import xyz.quaver.pupil.util.inFavoriteFolder
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.FavoritesScreen].
@@ -43,6 +47,19 @@ class FavoritesViewModel(application: Application) :
 
     // The superclass can start the first IO load during construction.
     @Volatile private var shown: FavoriteRows? = null
+    private val selected: MutableState<String?>? = mutableStateOf(null)
+    internal val folder: String?
+        get() = selected?.value?.takeIf { name ->
+            name.isEmpty() || FavoriteFolders.items.any { it.name == name }
+        }
+
+    internal fun showFolder(name: String?) {
+        if (selected?.value == name) return
+        selected?.value = name
+        shown = null
+        searchBarOffset = 0
+        goToFirstPage()
+    }
 
     private fun rows(): FavoriteRows {
         // A load racing a removal must never mark the pre-removal list as current.
@@ -50,11 +67,17 @@ class FavoritesViewModel(application: Application) :
         return (shown ?: FavoriteRows()).update(favorites.items, batch)
     }
 
-    override fun localIDs(): List<Int> = rows().also { shown = it }.ids
+    override fun localIDs(): List<Int> =
+        rows().also { shown = it }.ids.inFavoriteFolder(folder, FavoriteFolders.items)
 
-    // Observe the same rows the loader will use. If an optimistic removal
-    // fails, DataStore restoring the IDs must trigger a second load.
-    override fun source(): Flow<*> = snapshotFlow { rows() }
+    // A new empty folder must not reload the list and dismiss the card or
+    // selection dialog where it was created. Observe only visible rows.
+    override fun source(): Flow<*> = snapshotFlow {
+        val rows = rows()
+        val name = folder
+        if (name == null) rows
+        else rows.copy(ids = rows.ids.inFavoriteFolder(name, FavoriteFolders.items))
+    }
 
     override fun refresh() {
         shown = null

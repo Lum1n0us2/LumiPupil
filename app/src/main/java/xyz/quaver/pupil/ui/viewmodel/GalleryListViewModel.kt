@@ -45,6 +45,9 @@ import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.usesReadLater
 import xyz.quaver.pupil.readLater
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.readProgress
+import xyz.quaver.pupil.util.ReadingFilter
+import xyz.quaver.pupil.util.filterReading
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.GalleryListState
 import xyz.quaver.pupil.util.GalleryListStateStore
@@ -71,6 +74,16 @@ abstract class GalleryListViewModel(
 ) : AndroidViewModel(application) {
 
     val galleries = mutableStateListOf<GalleryBlock>()
+
+    internal var readingFilter by mutableStateOf(ReadingFilter.ALL)
+        private set
+
+    internal fun filterByReading(filter: ReadingFilter) {
+        if (filter == readingFilter) return
+        readingFilter = filter
+        refreshing = false
+        goToFirstPage()
+    }
 
     /** Structured query supporting AND / OR / NOT grouping. */
     var query by mutableStateOf<SearchQuery?>(null)
@@ -143,6 +156,15 @@ abstract class GalleryListViewModel(
             }
         }
 
+        // Scrolling within the same reading state should not reload a page.
+        viewModelScope.launch {
+            var previous = readProgress.progress
+            snapshotFlow { readProgress.progress }.collect { current ->
+                if (loadJob != null && readingFilter.membershipChanged(previous, current)) load()
+                previous = current
+            }
+        }
+
         // Read later is the one term a query answers out of local state, and the
         // card menu changes it from inside the results: a gallery unmarked there
         // has to leave the list it was unmarked from.
@@ -192,6 +214,7 @@ abstract class GalleryListViewModel(
      * navigation bar button, tapped while its list is already on screen.
      */
     fun reset() {
+        readingFilter = ReadingFilter.ALL
         query = null
         onQueryCleared()
         currentPage = 1
@@ -270,6 +293,7 @@ abstract class GalleryListViewModel(
         // One load must use the same bounds even if preferences change mid-fetch.
         val size = itemsPerPage
         val requested = currentPage
+        val filter = readingFilter
         loadJob = viewModelScope.launch {
             previous?.cancelAndJoin()
 
@@ -293,8 +317,9 @@ abstract class GalleryListViewModel(
 
                     Crashlytics.log("$listName: loading page $requested, ${heapUsage()}")
 
-                    val ids =
+                    val source =
                         if (replacing) withContext(Revalidate()) { galleryIDs() } else galleryIDs()
+                    val ids = source.filterReading(filter, readProgress.progress)
 
                     Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
 
@@ -350,7 +375,7 @@ abstract class GalleryListViewModel(
                     refreshing = false
                 }
 
-                if (exception == null && totalItems == 0) {
+                if (exception == null && totalItems == 0 && filter == ReadingFilter.ALL) {
                     val reason = try {
                         diagnoseNoResult()
                     } catch (e: CancellationException) {

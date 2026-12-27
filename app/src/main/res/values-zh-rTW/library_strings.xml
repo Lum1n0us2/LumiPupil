@@ -1,0 +1,24 @@
+<resources>
+    <string name="read_filter">閱讀狀態</string>
+    <string name="read_filter_all">全部</string>
+    <string name="read_unread">未讀</string>
+    <string name="read_in_progress">閱讀中</string>
+    <string name="read_finished">已讀完</string>
+    <string name="read_mark_finished">標為已讀完</string>
+    <string name="read_undo_finished">取消讀完標記</string>
+    <string name="read_clear_filter">清除閱讀狀態篩選</string>
+    <string name="read_no_matches">沒有符合此閱讀狀態的作品。</string>
+    <string name="estimate_empty">請選擇要下載的作品。</string>
+    <string name="estimate_loading">正在估算大小…</string>
+    <string name="estimate_unknown">無法確認可用空間</string>
+    <string name="estimate_ok">空間充足</string>
+    <string name="estimate_short">空間不足</string>
+    <string name="estimate_unavailable">無法存取下載資料夾</string>
+    <string name="estimate_no_data">無法估算大小</string>
+    <string name="estimate_total">預計下載 %1$s</string>
+    <string name="estimate_partial">已知 %1$s · 未知 %2$d 個</string>
+    <string name="estimate_details">預計下載大小</string>
+    <string name="estimate_space">需要 %1$s · 可用 %2$s</string>
+    <string name="estimate_stage">暫存空間需要 %1$s · 可用 %2$s</string>
+    <string name="estimate_help">估算待下載頁面的大小。所需空間包含產生 ZIP 的暫存空間。實際大小因圖片而異。</string>
+</resources>

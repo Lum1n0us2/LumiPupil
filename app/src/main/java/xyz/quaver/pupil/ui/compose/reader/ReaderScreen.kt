@@ -130,7 +130,6 @@ import xyz.quaver.pupil.R
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.services.DownloadService
-import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.compose.FastScroller
 import xyz.quaver.pupil.ui.compose.GalleryDownload
 import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
@@ -144,6 +143,7 @@ import xyz.quaver.pupil.util.MultipageFit
 import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.PageImage
 import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.readerOverrides
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.buildSpreads
@@ -183,8 +183,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
 
-    val settings = settings.value
     val galleryID = model.galleryID
+    val settings = readerOverrides.effective(galleryID)
     val galleryInfo = model.galleryInfo
 
     val multipage = when (settings.readerLayout) {
@@ -195,8 +195,8 @@ fun ReaderScreen(model: ReaderViewModel) {
                 settings.multipagePortrait && configuration.screenWidthDp >= MULTIPAGE_PORTRAIT_MIN_WIDTH_DP
     }
 
-    var pagedByTap by rememberSaveable { mutableStateOf(false) }
-    var rightToLeftByTap by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var pagedByTap by rememberSaveable(galleryID, settings.readerOrientation, settings.readerPagedOnTap) { mutableStateOf(false) }
+    var rightToLeftByTap by rememberSaveable(galleryID, settings.readerDirectionFromFirstTap) { mutableStateOf<Boolean?>(null) }
 
     val pagingOnTap = settings.readerOrientation == ReaderOrientation.VERTICAL && settings.readerPagedOnTap
     val paged = pagingOnTap && pagedByTap
@@ -208,7 +208,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     val fitToScreen = paperEnabled || paged || settings.readerPadding
     val webtoonSession = settings.usesWebtoonPosition
     val webtoon = webtoonSession && !paged && !multipage
-    val scroll = remember(galleryID, webtoon) { if (webtoon) WebtoonScroll() else null }
+    val scroll = remember(galleryID, webtoon) { if (webtoon) WebtoonScroll(galleryID = galleryID) else null }
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -901,6 +901,7 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     if (optionsOpen)
         ReaderOptionsSheet(
+            galleryID = galleryID,
             quickActions = quickActions,
             actions = actions,
             onDismiss = { optionsOpen = false },

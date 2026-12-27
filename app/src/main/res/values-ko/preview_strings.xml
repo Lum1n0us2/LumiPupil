@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">복원 미리보기</string>
+    <string name="preview_summary">복원할 항목을 선택하세요. 화살표를 누르면 개별 항목을 비교할 수 있습니다. 목록은 합치고 선택한 설정은 백업 값으로 바꿉니다.</string>
+    <string name="preview_legacy">추가할 즐겨찾기와 태그를 선택하세요. 화살표를 누르면 개별 항목을 고를 수 있습니다.</string>
+    <string name="preview_tags">즐겨찾기 태그</string>
+    <string name="preview_folders">즐겨찾기 폴더</string>
+    <string name="preview_progress">읽기 진도</string>
+    <string name="preview_readers">작품별 뷰어 설정</string>
+    <string name="preview_settings">앱 설정</string>
+    <string name="preview_presets">뷰어 초기 설정 완료</string>
+    <string name="preview_list">목록 표시 방식</string>
+    <string name="preview_compare">현재 %1$d개 · 백업 %2$d개</string>
+    <string name="preview_values">현재  %1$s\n백업  %2$s</string>
+    <string name="preview_delta">추가 %1$d개 · 변경 %2$d개</string>
+    <string name="preview_new">새 항목</string>
+    <string name="preview_existing">기존 항목</string>
+    <string name="preview_all">전체 선택</string>
+    <string name="preview_clear">전체 해제</string>
+    <string name="preview_count">%1$d/%2$d개 선택</string>
+    <string name="preview_choose">%1$s 비교 및 선택</string>
+    <string name="preview_folder_hint">이름이 같은 폴더는 합칩니다. 복원 후 즐겨찾기에 있는 작품만 폴더에 포함됩니다.</string>
+    <string name="preview_progress_hint">더 멀리 읽은 진도와 수동 완독 표시는 유지합니다. 백업의 전체 쪽수가 더 적으면 현재 이어보기 위치를 유지하고, 그 외에는 백업 위치를 적용합니다.</string>
+    <string name="preview_position">%1$d/%2$d쪽 · 이어보기 %3$d쪽</string>
+    <string name="preview_finished">수동 완독</string>
+    <string name="preview_restored">선택한 항목을 복원했습니다.</string>
+</resources>

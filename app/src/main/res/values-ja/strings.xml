@@ -251,7 +251,6 @@
     <string name="settings_backup_file_created">バックアップファイルを作成しました</string>
     <string name="settings_restore_title">ブックマーク復元</string>
     <string name="settings_restore_failed">復元に失敗しました</string>
-    <string name="settings_restore_success">%1$d項目を復元しました</string>
 
     <string name="settings_lock_confirm">ロック確認のためもう一回入力してください。</string>
     <string name="settings_lock_enabled">有効</string>
@@ -401,13 +400,9 @@
     <string name="save_full_backup">全体のバックアップを保存</string>
     <string name="full_backup_privacy">暗号化されていない JSON ファイルです。安全な場所に保存してください。画像、保存先、ロック、セキュリティ、プロキシ設定は含みません。</string>
     <string name="restore_full_backup">全体のバックアップを復元</string>
-    <string name="full_restore_summary">リストと閲覧履歴を統合します。アプリ設定と最後に読んだ位置にはバックアップの内容を適用します。バックアップの総ページ数が少ない場合は、現在の読書位置を保持します。</string>
-    <string name="favorites_restore_preview">お気に入り %1$d 件とタグ %2$d 件を既存のリストに追加しますか？</string>
-    <string name="full_restore_preview">お気に入り %1$d 件\nお気に入りタグ %2$d 件\nあとで読む %3$d 件\n閲覧履歴 %4$d 件\n読んだ位置 %5$d 件</string>
     <string name="backup_restore_action">復元</string>
     <string name="backup_save_failed">バックアップを保存できません。保存先と空き容量を確認してください。</string>
     <string name="backup_invalid_file">ファイルを読み込めません。16 MB 以下の有効なバックアップを選んでください。</string>
-    <string name="full_restore_success">リスト、閲覧履歴、設定を復元しました。</string>
     <string name="download_pending_elsewhere">別の保存先にこの作品のダウンロードが残っています。そちらで再開またはキャンセルしてください。</string>
     <string name="recovery_wait">ダウンロードを完了または一時停止してから再度復旧してください。</string>
     <string name="storage_scan_failed">ダウンロード一覧を更新できません。フォルダーの権限と空き容量を確認してください。</string>

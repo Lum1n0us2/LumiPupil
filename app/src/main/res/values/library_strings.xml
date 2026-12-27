@@ -1,0 +1,24 @@
+<resources>
+    <string name="read_filter">Reading status</string>
+    <string name="read_filter_all">All</string>
+    <string name="read_unread">Unread</string>
+    <string name="read_in_progress">Reading</string>
+    <string name="read_finished">Finished</string>
+    <string name="read_mark_finished">Mark as finished</string>
+    <string name="read_undo_finished">Undo manual finish</string>
+    <string name="read_clear_filter">Clear reading filter</string>
+    <string name="read_no_matches">No titles match this reading status.</string>
+    <string name="estimate_empty">Select titles to download.</string>
+    <string name="estimate_loading">Estimating size…</string>
+    <string name="estimate_unknown">Cannot confirm available space</string>
+    <string name="estimate_ok">Enough space</string>
+    <string name="estimate_short">Not enough space</string>
+    <string name="estimate_unavailable">Download folder unavailable</string>
+    <string name="estimate_no_data">Size unavailable</string>
+    <string name="estimate_total">Estimated download %1$s</string>
+    <string name="estimate_partial">Known size %1$s · Unknown %2$d</string>
+    <string name="estimate_details">Download estimate</string>
+    <string name="estimate_space">Storage needed %1$s · Free %2$s</string>
+    <string name="estimate_stage">Temporary space needed %1$s · Free %2$s</string>
+    <string name="estimate_help">This estimate covers pages left to download. Storage includes space for ZIP creation. Actual file sizes may vary.</string>
+</resources>

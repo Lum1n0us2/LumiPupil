@@ -149,7 +149,8 @@ fun GalleryGridCard(
         }
 
         Text(
-            text = galleryBlock.displayTitle,
+            text = if (progress?.finished == true) stringResource(R.string.read_finished) + " · " + galleryBlock.displayTitle
+                else galleryBlock.displayTitle,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleSmall,
             minLines = 2,

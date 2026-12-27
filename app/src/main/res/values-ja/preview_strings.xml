@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">復元のプレビュー</string>
+    <string name="preview_summary">復元する項目を選んでください。矢印で個別に比較できます。リストは統合し、選択した設定はバックアップの値に変更します。</string>
+    <string name="preview_legacy">追加するお気に入りとタグを選んでください。矢印で個別に選択できます。</string>
+    <string name="preview_tags">お気に入りタグ</string>
+    <string name="preview_folders">お気に入りフォルダー</string>
+    <string name="preview_progress">読書の進捗</string>
+    <string name="preview_readers">作品別のリーダー設定</string>
+    <string name="preview_settings">アプリ設定</string>
+    <string name="preview_presets">リーダーの初期設定済み</string>
+    <string name="preview_list">一覧の表示形式</string>
+    <string name="preview_compare">現在 %1$d件 · バックアップ %2$d件</string>
+    <string name="preview_values">現在  %1$s\nバックアップ  %2$s</string>
+    <string name="preview_delta">追加 %1$d件 · 変更 %2$d件</string>
+    <string name="preview_new">新規</string>
+    <string name="preview_existing">保存済み</string>
+    <string name="preview_all">すべて選択</string>
+    <string name="preview_clear">すべて解除</string>
+    <string name="preview_count">%1$d/%2$d件を選択</string>
+    <string name="preview_choose">%1$sを比較して選択</string>
+    <string name="preview_folder_hint">同じ名前のフォルダーを統合します。復元後にお気に入りにある作品だけが対象です。</string>
+    <string name="preview_progress_hint">最も先まで読んだページと手動の読了状態を保持します。バックアップの総ページ数が少ない場合を除き、再開位置を復元します。</string>
+    <string name="preview_position">%1$d/%2$dページ · 再開 %3$dページ</string>
+    <string name="preview_finished">手動で読了</string>
+    <string name="preview_restored">選択した項目を復元しました。</string>
+</resources>

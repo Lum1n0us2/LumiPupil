@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.hitomi.GalleryInfo
 import xyz.quaver.pupil.readProgress
-import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.ReadProgress
@@ -40,6 +39,7 @@ import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.openingPage
+import xyz.quaver.pupil.util.readerOverrides
 
 private const val GALLERY_INFO_POLL_INTERVAL = 1000L
 private const val READER_PAGE = "reader.lastDisplayedPage"
@@ -203,7 +203,7 @@ class ReaderViewModel(
         opened && currentPage > 0 -> currentPage - 1
         position.page > 0 -> position.page - 1
         else -> readProgress[galleryID]?.let {
-            it.openingPage(it.pageCount, 0, restoring, settings.value.usesWebtoonPosition) - 1
+            it.openingPage(it.pageCount, 0, restoring, readerOverrides.effective(galleryID).usesWebtoonPosition) - 1
         }
     }
 }

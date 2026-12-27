@@ -143,6 +143,7 @@ class SettingsStore(private val fileName: String) {
         )
 
         value = runBlocking { store.data.first() }
+        readerOverrides.init(context.applicationContext)
     }
 
     // The selected folder also selects its download queue. An older disk write

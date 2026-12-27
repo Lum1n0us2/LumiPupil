@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 private const val FORMAT = "LumiPupil"
-private const val VERSION = 1
+private const val VERSION = 2
 private const val MAX_BYTES = 16 * 1024 * 1024
 
 private val backupFormat = Json { encodeDefaults = true }
@@ -60,14 +60,22 @@ internal data class FullBackup(
     val defaultQuery: List<String>,
     val format: String,
     val version: Int,
+    val favoriteFolders: List<FavoriteFolder> = emptyList(),
+    val readerOverrides: Map<Int, ReaderOverride> = emptyMap(),
 ) {
     fun validate() {
-        require(format == FORMAT && version == VERSION)
+        require(format == FORMAT && version in 1..VERSION)
+        if (version == 1) require(favoriteFolders.isEmpty() && readerOverrides.isEmpty())
+        validateFavoriteFolders(favoriteFolders)
+        require(readerOverrides.keys.all { it > 0 })
         require(listOf(favorites, history, readLater).all { ids -> ids.all { it > 0 } })
         require(favoriteTags.all { it.tag.isNotBlank() })
         require(progress.all { (id, p) ->
-            id > 0 && p.page in 1..p.pageCount && p.lastPage in 1..p.page &&
+            val manualOnly = p.manuallyFinished && p.page == 0 && p.pageCount == 0 &&
+                p.lastPage == 0 && p.verticalOffset == null
+            val position = p.page in 1..p.pageCount && p.lastPage in 1..p.page &&
                 (p.verticalOffset == null || p.verticalOffset in 0.0..1.0)
+            id > 0 && (manualOnly || position)
         })
         Settings().withBackupSettings(settings)
     }
@@ -84,9 +92,12 @@ internal data class FullBackup(
             favorites: List<Int>, favoriteTags: List<Tag>, history: List<Int>,
             progress: Map<Int, ReadProgress>, readLater: List<Int>, settings: Settings,
             nightMode: NightMode, listStyle: ListStyle, defaultQuery: List<String>,
+            favoriteFolders: List<FavoriteFolder> = emptyList(),
+            readerOverrides: Map<Int, ReaderOverride> = emptyMap(),
         ) = FullBackup(
             favorites, favoriteTags.normalizedFavorites(), history, progress, readLater,
             settings.portableSettings(), nightMode, listStyle, defaultQuery, FORMAT, VERSION,
+            favoriteFolders.onlyFavorites(favorites), readerOverrides,
         )
     }
 }
@@ -107,11 +118,18 @@ internal fun readBackup(input: InputStream, favoritesOnly: Boolean = false): Bac
     }
     val json = backupFormat.parseToJsonElement(bytes.toByteArray().decodeToString(throwOnInvalidSequence = true))
     if (!favoritesOnly && json is JsonObject &&
-        json.keys.any { it in listOf("format", "version", "history", "progress", "settings") }
+        json.keys.any { it in listOf("format", "version", "history", "progress", "settings", "favoriteFolders", "readerOverrides") }
     ) {
         val decoded = backupFormat.decodeFromJsonElement<FullBackup>(json)
         decoded.validate()
-        val data = decoded.copy(favoriteTags = decoded.favoriteTags.normalizedFavorites())
+        if (decoded.version == VERSION) require("favoriteFolders" in json && "readerOverrides" in json)
+        val data = decoded.copy(
+            favoriteTags = decoded.favoriteTags.normalizedFavorites(),
+            favorites = decoded.favorites.distinct(),
+            history = decoded.history.distinct(),
+            readLater = decoded.readLater.distinct(),
+            favoriteFolders = decoded.favoriteFolders.onlyFavorites(decoded.favorites),
+        )
         return BackupPreview(FavoritesBackup(data.favorites, data.favoriteTags), data)
     }
     val entries = decodeFavoritesBackup(json)

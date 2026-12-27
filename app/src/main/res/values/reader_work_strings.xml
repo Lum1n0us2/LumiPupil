@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">Only for this title</string>
+    <string name="reader_work_default">Turn on to save a separate layout, reading direction and scroll speed for this title.</string>
+    <string name="reader_work_reset">Turn off to clear these preferences and use the reader defaults.</string>
+</resources>

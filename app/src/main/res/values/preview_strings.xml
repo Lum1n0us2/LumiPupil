@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">Restore preview</string>
+    <string name="preview_summary">Choose what to restore. Tap the arrows to compare individual items. Lists are merged and selected settings use the backup values.</string>
+    <string name="preview_legacy">Select favorites and tags to merge. Tap the arrows to choose individual entries.</string>
+    <string name="preview_tags">Favorite tags</string>
+    <string name="preview_folders">Favorite folders</string>
+    <string name="preview_progress">Reading progress</string>
+    <string name="preview_readers">Per-title reader settings</string>
+    <string name="preview_settings">App settings</string>
+    <string name="preview_presets">Reader setup completed</string>
+    <string name="preview_list">List style</string>
+    <string name="preview_compare">Current %1$d · Backup %2$d</string>
+    <string name="preview_values">Current  %1$s\nBackup  %2$s</string>
+    <string name="preview_delta">New %1$d · Changed %2$d</string>
+    <string name="preview_new">New</string>
+    <string name="preview_existing">Already saved</string>
+    <string name="preview_all">Select all</string>
+    <string name="preview_clear">Deselect all</string>
+    <string name="preview_count">Selected %1$d/%2$d</string>
+    <string name="preview_choose">Compare and select %1$s</string>
+    <string name="preview_folder_hint">Folders with the same name merge. Only titles in Favorites after restoration can be filed.</string>
+    <string name="preview_progress_hint">Keeps the furthest page and manual completion. The backup sets the resume point unless it has fewer pages.</string>
+    <string name="preview_position">%1$d/%2$d · Resume at %3$d</string>
+    <string name="preview_finished">Marked as finished</string>
+    <string name="preview_restored">Selected items restored.</string>
+</resources>

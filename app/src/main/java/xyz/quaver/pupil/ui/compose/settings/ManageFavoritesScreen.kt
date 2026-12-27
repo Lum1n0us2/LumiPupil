@@ -25,12 +25,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -95,7 +90,7 @@ fun ManageFavoritesScreen(onBack: () -> Unit) {
         )
         Preference(
             title = stringResource(R.string.restore_full_backup),
-            summary = stringResource(R.string.full_restore_summary),
+            summary = stringResource(R.string.preview_summary),
             enabled = !model.busy,
             onClick = {
                 launchPicker(R.string.settings_restore_failed) { open.launch(arrayOf("*/*")) }
@@ -119,32 +114,8 @@ fun ManageFavoritesScreen(onBack: () -> Unit) {
         )
     }
 
-    model.pending?.let { preview ->
-        val data = preview.full
-        val entries = preview.entries
-        AlertDialog(
-            onDismissRequest = model::cancel,
-            title = {
-                Text(stringResource(if (data == null) R.string.settings_restore_title else R.string.restore_full_backup))
-            },
-            text = {
-                val value = if (data == null) {
-                    stringResource(R.string.favorites_restore_preview, entries.galleries.size, entries.tags.size)
-                } else {
-                    stringResource(
-                        R.string.full_restore_preview, entries.galleries.size, entries.tags.size,
-                        data.readLater.size, data.history.size, data.progress.size,
-                    ) + "\n\n" + stringResource(R.string.full_restore_summary)
-                }
-                Text(value, Modifier.verticalScroll(rememberScrollState()))
-            },
-            confirmButton = {
-                TextButton(onClick = model::restore) { Text(stringResource(R.string.backup_restore_action)) }
-            },
-            dismissButton = {
-                TextButton(onClick = model::cancel) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
+    model.pending?.let { review ->
+        BackupReviewDialog(review, model.selected, { model.selected = it }, model::restore, model::cancel)
     }
 }
 

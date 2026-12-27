@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">恢复预览</string>
+    <string name="preview_summary">选择要恢复的项目。点按箭头可逐项比较。列表会合并，选中的设置会改为备份中的值。</string>
+    <string name="preview_legacy">请选择要添加的收藏和标签。点按箭头可逐项选择。</string>
+    <string name="preview_tags">收藏标签</string>
+    <string name="preview_folders">收藏夹</string>
+    <string name="preview_progress">阅读进度</string>
+    <string name="preview_readers">作品阅读设置</string>
+    <string name="preview_settings">应用设置</string>
+    <string name="preview_presets">阅读器初始设置已完成</string>
+    <string name="preview_list">列表样式</string>
+    <string name="preview_compare">当前 %1$d 项 · 备份 %2$d 项</string>
+    <string name="preview_values">当前  %1$s\n备份  %2$s</string>
+    <string name="preview_delta">新增 %1$d 项 · 更改 %2$d 项</string>
+    <string name="preview_new">新增</string>
+    <string name="preview_existing">已有</string>
+    <string name="preview_all">全选</string>
+    <string name="preview_clear">取消全选</string>
+    <string name="preview_count">已选 %1$d/%2$d 项</string>
+    <string name="preview_choose">比较并选择%1$s</string>
+    <string name="preview_folder_hint">同名收藏夹会合并。只纳入恢复后仍在收藏中的作品。</string>
+    <string name="preview_progress_hint">保留最远阅读进度和手动读完标记。除非备份的总页数更少，否则使用备份中的续读位置。</string>
+    <string name="preview_position">%1$d/%2$d 页 · 从第 %3$d 页继续</string>
+    <string name="preview_finished">已手动标记读完</string>
+    <string name="preview_restored">已恢复所选项目。</string>
+</resources>

@@ -81,15 +81,19 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.settings
+import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
 import xyz.quaver.pupil.util.Settings
+import xyz.quaver.pupil.util.readerOverrides
 
 /** What the sheet offers as a row of buttons above everything else. */
 class ReaderQuickAction(
@@ -102,6 +106,7 @@ class ReaderQuickAction(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderOptionsSheet(
+    galleryID: Int,
     quickActions: List<ReaderQuickAction>,
     actions: List<ReaderAction>,
     onDismiss: () -> Unit,
@@ -144,6 +149,26 @@ fun ReaderOptionsSheet(
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
+            val personal = readerOverrides[galleryID] != null
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(personal, role = Role.Switch) { readerOverrides.setEnabled(galleryID, it) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.reader_work_only), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(if (personal) R.string.reader_work_reset else R.string.reader_work_default),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = personal, onCheckedChange = null)
+            }
+
             actions.forEach { action ->
                 ReaderActionItem(action) {
                     onDismiss()
@@ -153,7 +178,10 @@ fun ReaderOptionsSheet(
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-            ReaderOptions(settings.value) { transform -> settings.update(transform) }
+            ReaderOptions(readerOverrides.effective(galleryID), personal) { transform ->
+                if (personal) readerOverrides.edit(galleryID, transform)
+                else settings.update(transform)
+            }
         }
     }
 }
@@ -317,7 +345,7 @@ private fun Settings.with(preset: ReaderPreset) = copy(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+private fun ReaderOptions(options: Settings, personal: Boolean, onChange: ((Settings) -> Settings) -> Unit) {
     val vertical = options.readerOrientation == ReaderOrientation.VERTICAL
     var advanced by remember { mutableStateOf(false) }
 
@@ -342,7 +370,10 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
                     Triple(ReaderLayout.DOUBLE, DoubleImage, R.string.reader_option_layout_double),
                     Triple(ReaderLayout.AUTO, Icons.Default.AutoFixHigh, R.string.reader_option_layout_auto),
                 ).forEach { (layout, icon, label) ->
-                    IconButton(onClick = { onChange { it.copy(readerLayout = layout) } }) {
+                    IconButton(
+                        onClick = { onChange { it.copy(readerLayout = layout) } },
+                        modifier = Modifier.semantics { selected = options.readerLayout == layout },
+                    ) {
                         Icon(
                             icon,
                             contentDescription = stringResource(label),
@@ -433,6 +464,23 @@ private fun ReaderOptions(options: Settings, onChange: ((Settings) -> Settings) 
             ) { cover ->
                 onChange { it.copy(multipageCover = cover) }
             }
+
+        if (personal && options.readerLayout != ReaderLayout.SINGLE) {
+            Text(stringResource(R.string.settings_multipage_order), style = MaterialTheme.typography.titleMedium)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    MultipageOrder.AUTO to R.string.settings_multipage_order_auto,
+                    MultipageOrder.LTR to R.string.settings_multipage_order_ltr,
+                    MultipageOrder.RTL to R.string.settings_multipage_order_rtl,
+                ).forEach { (order, label) ->
+                    FilterChip(
+                        selected = options.multipageOrder == order,
+                        onClick = { onChange { it.copy(multipageOrder = order) } },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+        }
 
         if (vertical)
             SwitchOption(stringResource(R.string.reader_option_paged_on_tap), options.readerPagedOnTap) { paged ->

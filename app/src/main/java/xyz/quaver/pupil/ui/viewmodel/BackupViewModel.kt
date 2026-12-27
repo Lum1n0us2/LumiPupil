@@ -21,15 +21,18 @@ import xyz.quaver.pupil.util.AutoBackupPlan
 import xyz.quaver.pupil.util.AutoBackupState
 import xyz.quaver.pupil.util.AutoBackups
 import xyz.quaver.pupil.util.BackupIssue
-import xyz.quaver.pupil.util.BackupPreview
+import xyz.quaver.pupil.util.BackupPart
+import xyz.quaver.pupil.util.BackupReview
+import xyz.quaver.pupil.util.BackupSelection
 import xyz.quaver.pupil.util.currentBackup
 import xyz.quaver.pupil.util.readBackup
 import xyz.quaver.pupil.util.restoreBackup
 import xyz.quaver.pupil.util.updateTranslations
 
 internal class BackupViewModel(private val app: Application) : AndroidViewModel(app) {
-    var pending by mutableStateOf<BackupPreview?>(null)
+    var pending by mutableStateOf<BackupReview?>(null)
         private set
+    var selected by mutableStateOf(BackupSelection())
     var busy by mutableStateOf(false)
         private set
 
@@ -65,28 +68,32 @@ internal class BackupViewModel(private val app: Application) : AndroidViewModel(
     fun preview(uri: Uri, favoritesOnly: Boolean) = runTask(R.string.backup_invalid_file) {
         pending = withContext(Dispatchers.IO) {
             require(uri.scheme == "content")
-            checkNotNull(app.contentResolver.openInputStream(uri)).use { readBackup(it, favoritesOnly) }
+            val parsed = checkNotNull(app.contentResolver.openInputStream(uri)).use { readBackup(it, favoritesOnly) }
+            BackupReview(currentBackup(), parsed)
         }
+        selected = BackupSelection()
     }
 
     fun cancel() {
         pending = null
+        selected = BackupSelection()
     }
 
     fun restore() {
-        val backup = pending ?: return
+        val review = pending ?: return
+        val choices = selected
+        val count = review.groups.sumOf { choices[it.part].count(it.incoming) }
+        if (busy || count == 0) return
         pending = null
+        selected = BackupSelection()
         runTask(R.string.settings_restore_failed) {
-            restoreBackup(backup)
-            val data = backup.full
-            if (data == null) {
-                val count = backup.entries.galleries.size + backup.entries.tags.size
-                Toast.makeText(app, app.getString(R.string.settings_restore_success, count), Toast.LENGTH_LONG).show()
-            } else {
-                setMaxConcurrentRequests(settings.value.maxConcurrentDownload)
-                updateTranslations()
-                Toast.makeText(app, R.string.full_restore_success, Toast.LENGTH_LONG).show()
-                AppCompatDelegate.setDefaultNightMode(data.nightMode.delegateMode)
+            restoreBackup(review.source, choices)
+            val keys = choices[BackupPart.SETTINGS].filter(review.options)
+            if ("maxConcurrentDownload" in keys) setMaxConcurrentRequests(settings.value.maxConcurrentDownload)
+            if ("tagTranslation" in keys) updateTranslations()
+            Toast.makeText(app, R.string.preview_restored, Toast.LENGTH_LONG).show()
+            if ("nightMode" in keys) review.source.full?.let {
+                AppCompatDelegate.setDefaultNightMode(it.nightMode.delegateMode)
             }
         }
     }

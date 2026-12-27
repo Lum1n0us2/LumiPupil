@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import xyz.quaver.pupil.favoriteTags
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.histories
@@ -24,6 +25,7 @@ internal suspend fun currentBackup() = backupAccess.withLock {
     FullBackup.create(
         favorites.snapshot(), favoriteTags.snapshot(), histories.snapshot(), readProgress.snapshot(),
         readLater.snapshot(), settings.value, nightMode.mode, listStyle.style, defaultFilters(),
+        FavoriteFolders.snapshot(), readerOverrides.snapshot(),
     )
 }
 
@@ -38,14 +40,19 @@ internal fun mergeBackupProgress(
     current: Map<Int, ReadProgress>,
     saved: Map<Int, ReadProgress>,
 ): Map<Int, ReadProgress> = current + saved.mapValues { (id, position) ->
-    val local = current[id]
-    // An older, shorter edition must not make a longer work look finished or
-    // move its resume point. Still keep any additional pages read there.
-    if (local != null && local.pageCount > position.pageCount) {
+    mergeReadingPosition(current[id], position)
+}
+
+internal fun mergeReadingPosition(local: ReadProgress?, position: ReadProgress): ReadProgress {
+    if (local == null) return position
+    // Manual completion has no page when applied to an unopened gallery. Merge
+    // that flag independently, leaving the actual resume point in the longer edition.
+    val progress = if (local.pageCount > position.pageCount) {
         local.copy(page = maxOf(local.page, position.page))
     } else {
         local.advancedTo(position.page, position.pageCount, position.lastPage, position.verticalOffset)
     }
+    return progress.copy(manuallyFinished = local.manuallyFinished || position.manuallyFinished)
 }
 
 // The app has separate DataStores. Await each commit before announcing success
@@ -60,6 +67,7 @@ internal class BackupWrites {
     }
 
     suspend fun <T : Any> merge(store: SetStore<T>, items: List<T>) {
+        if (items.isEmpty()) return
         val current = store.snapshot()
         replace(current, mergeBackupItems(current, items), store::restore)
     }
@@ -80,25 +88,53 @@ internal class BackupWrites {
     }
 }
 
-internal suspend fun restoreBackup(backup: BackupPreview) = withContext(Dispatchers.IO + NonCancellable) {
-    backupAccess.withLock { applyBackup(backup) }
+internal suspend fun restoreBackup(
+    backup: BackupPreview,
+    selected: BackupSelection = BackupSelection(),
+) = withContext(Dispatchers.IO + NonCancellable) {
+    backupAccess.withLock { applyBackup(backup, selected) }
 }
 
-private suspend fun applyBackup(backup: BackupPreview) {
+private suspend fun applyBackup(backup: BackupPreview, selected: BackupSelection) {
     val data = backup.full
-    val mergedSettings = data?.let { settings.value.withBackupSettings(it.settings) }
     BackupWrites().commit {
-        merge(favorites, backup.entries.galleries)
-        merge(favoriteTags, backup.entries.tags)
-        if (data != null) {
-            val progress = readProgress.snapshot()
-            replace(progress, mergeBackupProgress(progress, data.progress), readProgress::restore)
-            merge(histories, data.history)
-            merge(readLater, data.readLater)
-            replace(settings.value, requireNotNull(mergedSettings), settings::restore)
-            replace(listStyle.style, data.listStyle, listStyle::restore)
-            replace(nightMode.mode, data.nightMode, nightMode::restore)
-            replace(defaultFilters(), data.defaultQuery) { DefaultQuery.restore(it) }
+        merge(favorites, selected[BackupPart.FAVORITES].filter(backup.entries.galleries))
+        merge(favoriteTags, selected[BackupPart.TAGS].filter(backup.entries.tags))
+        if (data == null) return@commit
+
+        val folders = selected[BackupPart.FOLDERS].filter(data.favoriteFolders)
+        if (folders.isNotEmpty()) {
+            val local = FavoriteFolders.snapshot()
+            val imported = folders.onlyFavorites(favorites.snapshot())
+            replace(local, mergeFavoriteFolders(local, imported), FavoriteFolders::restore)
         }
+        val savedProgress = selected[BackupPart.PROGRESS].filter(data.progress)
+        if (savedProgress.isNotEmpty()) {
+            val progress = readProgress.snapshot()
+            replace(progress, mergeBackupProgress(progress, savedProgress), readProgress::restore)
+        }
+        merge(histories, selected[BackupPart.HISTORY].filter(data.history))
+        merge(readLater, selected[BackupPart.LATER].filter(data.readLater))
+
+        val overrides = selected[BackupPart.READERS].filter(data.readerOverrides)
+        if (overrides.isNotEmpty()) {
+            val local = readerOverrides.snapshot()
+            replace(local, local + overrides, readerOverrides::restore)
+        }
+
+        // Merge against live values, so a change made after preview survives
+        // if its checkbox is off. Device paths and credentials are never imported.
+        val options = selected[BackupPart.SETTINGS].filter(data.optionKeys()).toSet()
+        val incoming = data.settings.filterKeys { it in options }
+        if (incoming.isNotEmpty()) {
+            val local = settings.value
+            val safe = local.withBackupSettings(JsonObject(local.portableSettings() + incoming))
+            val next = if ("downloadFolderName" in options) safe
+                else safe.copy(downloadFolderName = local.downloadFolderName)
+            replace(local, next, settings::restore)
+        }
+        if ("listStyle" in options) replace(listStyle.style, data.listStyle, listStyle::restore)
+        if ("nightMode" in options) replace(nightMode.mode, data.nightMode, nightMode::restore)
+        if ("defaultQuery" in options) replace(defaultFilters(), data.defaultQuery) { DefaultQuery.restore(it) }
     }
 }

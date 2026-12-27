@@ -39,6 +39,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkRemove
@@ -70,6 +73,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -242,8 +246,9 @@ fun GalleryBlockCard(
                         )
                     }
 
+                    val type = stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
                     Text(
-                        stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize(),
+                        if (progress?.finished == true) type + " · " + stringResource(R.string.read_finished) else type,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -633,6 +638,8 @@ internal fun GalleryBlockMenu(
     }
 
     val isReadLater = readLater.contains(galleryBlock.id)
+    var assigningFolder by rememberSaveable(galleryBlock.id) { mutableStateOf(false) }
+    if (assigningFolder) FavoriteFolderDialog(setOf(galleryBlock.id), onDismiss = { assigningFolder = false })
 
     var confirmRemove by remember(galleryBlock.id) { mutableStateOf(false) }
 
@@ -655,6 +662,24 @@ internal fun GalleryBlockMenu(
             },
         )
 
+        if (favorites.contains(galleryBlock.id)) MenuItem(
+            text = stringResource(R.string.folder_assign),
+            icon = { Icon(Icons.Default.Folder, null) },
+            onClick = {
+                onDismissRequest()
+                assigningFolder = true
+            },
+        )
+        val progress = readProgress[galleryBlock.id]
+        val undo = progress?.manuallyFinished == true
+        if (progress?.finished != true || undo) MenuItem(
+            text = stringResource(if (undo) R.string.read_undo_finished else R.string.read_mark_finished),
+            icon = { Icon(if (undo) Icons.AutoMirrored.Filled.Undo else Icons.Default.DoneAll, null) },
+            onClick = {
+                onDismissRequest()
+                readProgress.markFinished(setOf(galleryBlock.id), !undo)
+            },
+        )
         MenuItem(
             text = stringResource(
                 if (isReadLater) R.string.gallery_unmark_read_later

@@ -95,6 +95,7 @@ import xyz.quaver.pupil.hitomi.NoResultReason
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.without
 import xyz.quaver.pupil.listStyle
+import xyz.quaver.pupil.util.ReadingFilter
 import xyz.quaver.pupil.ui.viewmodel.GalleryListViewModel
 import xyz.quaver.pupil.util.ListStyle
 
@@ -236,6 +237,14 @@ fun GalleryList(
         if (!listShown || listAtTop) viewModel.searchBarOffset = 0
     }
 
+    val filter = viewModel.readingFilter
+    var choosingFilter by rememberSaveable { mutableStateOf(false) }
+    if (choosingFilter) ReadingFilterDialog(filter, dismiss = { choosingFilter = false }) {
+        choosingFilter = false
+        selection = null
+        viewModel.filterByReading(it)
+    }
+
     HitomiSearchBar(
         title = title,
         currentPage = viewModel.currentPage,
@@ -260,7 +269,13 @@ fun GalleryList(
                 randomAvailable = !viewModel.loading && viewModel.totalItems > 0,
                 onOpenRandom = { viewModel.randomGalleryID()?.let(onShowDetail) },
                 onStartSelection = if (listShown) ({ selection = intArrayOf() }) else null,
-                menuActions = menuActions,
+                menuActions = { dismiss ->
+                    ReadingFilterMenu(filter) {
+                        dismiss()
+                        choosingFilter = true
+                    }
+                    menuActions(dismiss)
+                },
             )
         },
         selectionBar = if (!selecting) null else ({
@@ -340,6 +355,12 @@ fun GalleryList(
                     empty && viewModel.totalItems > 0 -> PageLoadFailed(
                         modifier = stateModifier,
                         onRetry = viewModel::load,
+                    )
+
+                    empty && filter != ReadingFilter.ALL -> NothingYet(
+                        modifier = stateModifier,
+                        message = stringResource(R.string.read_no_matches),
+                        onBrowse = null,
                     )
 
                     empty && viewModel.query == null && emptyMessage != null -> NothingYet(
@@ -464,7 +485,14 @@ fun GalleryList(
                 .onSizeChanged { leadingHeight = it.height }
                 .background(MaterialTheme.colorScheme.surface),
         ) {
-            leadingContent()
+            Column {
+                if (filter != ReadingFilter.ALL) ActiveReadingFilter(
+                    filter, viewModel.totalItems,
+                    open = { choosingFilter = true },
+                    clear = { viewModel.filterByReading(ReadingFilter.ALL) },
+                )
+                leadingContent()
+            }
         }
     }
 }

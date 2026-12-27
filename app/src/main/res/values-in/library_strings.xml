@@ -1,0 +1,24 @@
+<resources>
+    <string name="read_filter">Status baca</string>
+    <string name="read_filter_all">Semua</string>
+    <string name="read_unread">Belum dibaca</string>
+    <string name="read_in_progress">Sedang dibaca</string>
+    <string name="read_finished">Selesai</string>
+    <string name="read_mark_finished">Tandai selesai</string>
+    <string name="read_undo_finished">Batalkan tanda selesai</string>
+    <string name="read_clear_filter">Hapus filter baca</string>
+    <string name="read_no_matches">Tidak ada karya dengan status ini.</string>
+    <string name="estimate_empty">Pilih karya untuk diunduh.</string>
+    <string name="estimate_loading">Menghitung ukuran…</string>
+    <string name="estimate_unknown">Ruang kosong belum diketahui</string>
+    <string name="estimate_ok">Ruang cukup</string>
+    <string name="estimate_short">Ruang tidak cukup</string>
+    <string name="estimate_unavailable">Folder tidak tersedia</string>
+    <string name="estimate_no_data">Ukuran tidak diketahui</string>
+    <string name="estimate_total">Perkiraan unduhan %1$s</string>
+    <string name="estimate_partial">Diketahui %1$s · Belum diketahui %2$d</string>
+    <string name="estimate_details">Perkiraan ukuran</string>
+    <string name="estimate_space">Diperlukan %1$s · Tersedia %2$s</string>
+    <string name="estimate_stage">Ruang sementara %1$s · Tersedia %2$s</string>
+    <string name="estimate_help">Perkiraan untuk halaman yang belum diunduh. Ruang penyimpanan mencakup ruang sementara untuk ZIP. Ukuran sebenarnya dapat berbeda.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">이 작품에만 적용</string>
+    <string name="reader_work_default">켜면 보기 방식과 자동 스크롤 속도를 이 작품에 따로 저장합니다.</string>
+    <string name="reader_work_reset">끄면 이 작품의 설정을 지우고 기본 설정을 사용합니다.</string>
+</resources>

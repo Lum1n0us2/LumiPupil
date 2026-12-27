@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">Hanya untuk judul ini</string>
+    <string name="reader_work_default">Aktifkan untuk menyimpan tata letak, arah baca, dan kecepatan gulir khusus judul ini.</string>
+    <string name="reader_work_reset">Nonaktifkan untuk menghapus pengaturan judul ini dan kembali ke pengaturan bawaan.</string>
+</resources>

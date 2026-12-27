@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">お気に入りフォルダー</string>
+    <string name="folder_create">新規作成</string>
+    <string name="folder_all">すべてのお気に入り</string>
+    <string name="folder_unfiled">未分類</string>
+    <string name="folder_unfiled_empty">未分類の作品はありません。</string>
+    <string name="folder_empty">お気に入りの作品のメニューから「お気に入りフォルダー」を選んで追加できます。</string>
+    <string name="folder_rename">フォルダー名の変更</string>
+    <string name="folder_edit_item">%1$s の名前を変更</string>
+    <string name="folder_delete_item">%1$s を削除</string>
+    <string name="folder_delete">フォルダーの削除</string>
+    <string name="folder_confirm">「%1$s」を削除しますか？作品はお気に入りと他のフォルダーに残ります。</string>
+    <string name="folder_name">フォルダー名</string>
+    <string name="folder_invalid">他と重複しない名前を1～60文字で入力してください。</string>
+    <string name="folder_apply">適用</string>
+    <string name="folder_first">フォルダーを作成してお気に入りを整理しましょう。</string>
+</resources>

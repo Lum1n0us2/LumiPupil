@@ -50,9 +50,14 @@ data class ReadProgress(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val verticalOffset: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val manuallyFinished: Boolean = false,
 ) {
+    internal val finished get() = manuallyFinished || pageCount > 0 && page >= pageCount
+
     val fraction: Float
-        get() = if (pageCount > 0) (page.toFloat() / pageCount).coerceIn(0f, 1f) else 0f
+        get() = if (manuallyFinished) 1f else if (pageCount > 0) (page.toFloat() / pageCount).coerceIn(0f, 1f) else 0f
 }
 
 fun ReadProgress?.advancedTo(
@@ -61,7 +66,7 @@ fun ReadProgress?.advancedTo(
     val furthest = maxOf(page, this?.page ?: 0).coerceAtMost(pageCount)
     val displayed = lastPage?.takeIf { it in 1..furthest }
     val offset = verticalOffset?.takeIf { displayed != null && it in 0.0..1.0 }
-    return ReadProgress(furthest, pageCount, displayed ?: furthest, offset)
+    return ReadProgress(furthest, pageCount, displayed ?: furthest, offset, this?.manuallyFinished == true)
 }
 
 internal data class ReadingPosition(val galleryID: Int, val page: Int, val pageCount: Int)
@@ -123,6 +128,11 @@ class ReadProgressStore(private val fileName: String) {
         galleryID: Int, page: Int, pageCount: Int, lastPage: Int = page, verticalOffset: Double? = null,
     ) = update {
         it + (galleryID to it[galleryID].advancedTo(page, pageCount, lastPage, verticalOffset))
+    }
+
+    internal fun markFinished(ids: Collection<Int>, finished: Boolean) {
+        val selected = ids.toSet()
+        if (selected.isNotEmpty()) update { it.markFinished(selected, finished) }
     }
 
     fun remove(galleryID: Int) = update { it - galleryID }

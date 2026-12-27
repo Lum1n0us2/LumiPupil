@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">즐겨찾기 폴더</string>
+    <string name="folder_create">새 폴더</string>
+    <string name="folder_all">전체 즐겨찾기</string>
+    <string name="folder_unfiled">미분류</string>
+    <string name="folder_unfiled_empty">분류되지 않은 작품이 없습니다.</string>
+    <string name="folder_empty">즐겨찾기한 작품의 메뉴에서 ‘즐겨찾기 폴더’를 눌러 작품을 추가하세요.</string>
+    <string name="folder_rename">폴더 이름 변경</string>
+    <string name="folder_edit_item">%1$s 폴더 이름 변경</string>
+    <string name="folder_delete_item">%1$s 폴더 삭제</string>
+    <string name="folder_delete">폴더 삭제</string>
+    <string name="folder_confirm">‘%1$s’ 폴더를 삭제할까요? 폴더 안의 작품은 즐겨찾기와 다른 폴더에 그대로 남습니다.</string>
+    <string name="folder_name">폴더 이름</string>
+    <string name="folder_invalid">다른 폴더와 겹치지 않는 이름을 1~60자로 입력하세요.</string>
+    <string name="folder_apply">적용</string>
+    <string name="folder_first">새 폴더를 만들어 즐겨찾기한 작품을 분류하세요.</string>
+</resources>

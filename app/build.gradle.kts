@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.lum1n0us2.lumipupil"
         minSdk = 21
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.3.0"
+        versionCode = 16
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }

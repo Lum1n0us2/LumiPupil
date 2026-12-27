@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">Favorite folders</string>
+    <string name="folder_create">New folder</string>
+    <string name="folder_all">All favorites</string>
+    <string name="folder_unfiled">Unfiled</string>
+    <string name="folder_unfiled_empty">All favorites are in folders.</string>
+    <string name="folder_empty">To file a favorite, open its menu and choose Favorite folders.</string>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_edit_item">Rename %1$s</string>
+    <string name="folder_delete_item">Delete folder %1$s</string>
+    <string name="folder_delete">Delete folder?</string>
+    <string name="folder_confirm">Delete “%1$s”? Its titles will stay in Favorites and any other folders.</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_invalid">Use a unique name of 1 to 60 characters.</string>
+    <string name="folder_apply">Apply</string>
+    <string name="folder_first">Create a folder to organize your favorites.</string>
+</resources>

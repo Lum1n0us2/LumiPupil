@@ -1,0 +1,17 @@
+<resources>
+    <string name="folder_assign">Folder favorit</string>
+    <string name="folder_create">Folder baru</string>
+    <string name="folder_all">Semua favorit</string>
+    <string name="folder_unfiled">Tanpa folder</string>
+    <string name="folder_unfiled_empty">Semua favorit telah masuk folder.</string>
+    <string name="folder_empty">Pilih Folder favorit dari menu karya favorit untuk menambahkannya.</string>
+    <string name="folder_rename">Ubah nama folder</string>
+    <string name="folder_edit_item">Ubah nama %1$s</string>
+    <string name="folder_delete_item">Hapus folder %1$s</string>
+    <string name="folder_delete">Hapus folder?</string>
+    <string name="folder_confirm">Hapus “%1$s”? Karya tetap ada di Favorit dan folder lain.</string>
+    <string name="folder_name">Nama folder</string>
+    <string name="folder_invalid">Masukkan nama unik sepanjang 1–60 karakter.</string>
+    <string name="folder_apply">Terapkan</string>
+    <string name="folder_first">Buat folder untuk menata favorit.</string>
+</resources>

@@ -276,7 +276,6 @@
     <string name="settings_backup_file_created">备份文件已创建</string>
     <string name="settings_restore_title">恢复收藏</string>
     <string name="settings_restore_failed">恢复失败</string>
-    <string name="settings_restore_success">已恢复 %1$d 个条目</string>
 
     <!-- SETTINGS/APP LOCK ACTIVITY -->
 
@@ -414,13 +413,9 @@
     <string name="save_full_backup">保存完整备份</string>
     <string name="full_backup_privacy">JSON 文件未经加密，请妥善保管。备份不包含图片、下载路径、应用锁、安全和代理设置。</string>
     <string name="restore_full_backup">恢复完整备份</string>
-    <string name="full_restore_summary">合并列表和阅读历史。应用设置和上次阅读位置将采用备份中的内容。如果备份的总页数较少，将保留当前阅读位置。</string>
-    <string name="favorites_restore_preview">将 %1$d 个收藏和 %2$d 个标签添加到现有列表吗？</string>
-    <string name="full_restore_preview">收藏 %1$d 项\n收藏标签 %2$d 项\n稍后阅读 %3$d 项\n阅读历史 %4$d 项\n阅读位置 %5$d 项</string>
     <string name="backup_restore_action">恢复</string>
     <string name="backup_save_failed">无法保存备份。请检查保存位置和可用空间。</string>
     <string name="backup_invalid_file">无法读取文件。请选择不超过 16 MB 的有效备份。</string>
-    <string name="full_restore_success">已恢复列表、阅读历史和设置。</string>
     <string name="download_pending_elsewhere">此作品在其他文件夹中有未完成的下载。请先在那里继续或取消下载。</string>
     <string name="recovery_wait">请等待下载完成或暂停后再恢复。</string>
     <string name="storage_scan_failed">无法更新下载列表。请检查文件夹权限和存储空间。</string>

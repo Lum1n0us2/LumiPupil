@@ -62,7 +62,10 @@ data class GalleryBlock(
     val language: String,
     val relatedTags: List<String>,
     val groups: List<String> = emptyList(),
-    val japaneseTitle: String? = null
+    val japaneseTitle: String? = null,
+    // Reuse the page dimensions already fetched for this card.
+    val estimatedBytes: Long = 0L,
+    val imageCount: Int = 0,
 )
 
 val GalleryBlock.displayTitle: String
@@ -82,6 +85,8 @@ suspend fun HitomiClient.getGalleryBlock(galleryID: Int) : GalleryBlock {
         info.language.orEmpty(),
         info.tags?.map { "${if (it.female.isNullOrEmpty()) "" else "female:"}${if (it.male.isNullOrEmpty()) "" else "male:"}${it.tag}" }.orEmpty(),
         info.groups?.map { it.group }.orEmpty(),
-        info.japanese_title
+        info.japanese_title,
+        info.files.sumOf { xyz.quaver.pupil.util.downloader.estimatedPageBytes(it) },
+        info.files.size,
     )
 }

@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">只套用至此作品</string>
+    <string name="reader_work_default">開啟後會為此作品單獨儲存版面配置、閱讀方向與自動捲動速度。</string>
+    <string name="reader_work_reset">關閉後將清除此作品的設定並使用預設值。</string>
+</resources>

@@ -42,28 +42,32 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.util.Preferences
+import xyz.quaver.pupil.util.WEBTOON_SPEED_RANGE
+import xyz.quaver.pupil.util.defaultWebtoonSeconds
+import xyz.quaver.pupil.util.readerOverrides
 import kotlin.math.roundToInt
 
-private const val SPEED_KEY = "reader_webtoon_seconds_per_screen"
-private const val FASTEST = 2
-private const val SLOWEST = 30
-private const val DEFAULT_SECONDS = 10
+private val FASTEST = WEBTOON_SPEED_RANGE.first
+private val SLOWEST = WEBTOON_SPEED_RANGE.last
 
 // Playback belongs to the current vertical reading session. Only its speed persists.
-internal class WebtoonScroll(initialSeconds: Int = Preferences[SPEED_KEY, DEFAULT_SECONDS]) {
+internal class WebtoonScroll(initialSeconds: Int = defaultWebtoonSeconds, private val galleryID: Int? = null) {
     var playing by mutableStateOf(false)
     var editing by mutableStateOf(false)
     var touching by mutableStateOf(false)
-    var seconds by mutableIntStateOf(initialSeconds.coerceIn(FASTEST, SLOWEST))
-        private set
+    private var globalSeconds by mutableIntStateOf(initialSeconds.coerceIn(WEBTOON_SPEED_RANGE))
+    val seconds: Int get() = galleryID?.let { readerOverrides[it]?.scrollSeconds } ?: globalSeconds
 
     fun canRun(resumed: Boolean, overlayOpen: Boolean, turning: Boolean, slider: ReaderPageSlider) =
         playing && resumed && !overlayOpen && !turning && !touching && !slider.active
 
     fun setSpeed(value: Int) {
-        seconds = value.coerceIn(FASTEST, SLOWEST)
-        Preferences[SPEED_KEY] = seconds
+        if (galleryID != null && readerOverrides[galleryID] != null) {
+            readerOverrides.setSpeed(galleryID, value)
+        } else {
+            globalSeconds = value.coerceIn(WEBTOON_SPEED_RANGE)
+            defaultWebtoonSeconds = globalSeconds
+        }
     }
 }
 

@@ -1,0 +1,24 @@
+<resources>
+    <string name="read_filter">読書状況</string>
+    <string name="read_filter_all">すべて</string>
+    <string name="read_unread">未読</string>
+    <string name="read_in_progress">読書中</string>
+    <string name="read_finished">読了</string>
+    <string name="read_mark_finished">読了にする</string>
+    <string name="read_undo_finished">読了マークを取り消す</string>
+    <string name="read_clear_filter">読書状況の絞り込みを解除</string>
+    <string name="read_no_matches">該当する作品がありません。</string>
+    <string name="estimate_empty">ダウンロードする作品を選択してください。</string>
+    <string name="estimate_loading">容量を計算中…</string>
+    <string name="estimate_unknown">空き容量を確認できません</string>
+    <string name="estimate_ok">保存可能</string>
+    <string name="estimate_short">空き容量不足</string>
+    <string name="estimate_unavailable">保存先にアクセスできません</string>
+    <string name="estimate_no_data">容量を確認できません</string>
+    <string name="estimate_total">ダウンロード予測 %1$s</string>
+    <string name="estimate_partial">確認済み %1$s · 不明 %2$d件</string>
+    <string name="estimate_details">ダウンロード予測容量</string>
+    <string name="estimate_space">必要容量 %1$s · 空き %2$s</string>
+    <string name="estimate_stage">一時領域 %1$s · 空き %2$s</string>
+    <string name="estimate_help">未取得ページの予測容量です。必要容量にはZIP作成時の一時領域を含みます。実際のサイズは画像によって異なります。</string>
+</resources>

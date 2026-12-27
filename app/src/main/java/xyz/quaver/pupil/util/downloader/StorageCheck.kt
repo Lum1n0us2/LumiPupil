@@ -106,6 +106,10 @@ internal class SpaceReservation : Closeable {
     private var zipVolume: String? = null
     private var zipBytes = 0L
 
+    // Selection previews observe outstanding writes without claiming any space.
+    internal fun remaining(staging: DiskSpace?, destination: DiskSpace?): Pair<DiskSpace?, DiskSpace?> =
+        synchronized(active) { available(staging) to available(destination) }
+
     private fun available(space: DiskSpace?): DiskSpace? {
         val volume = space?.volume ?: return space
         var free = space.available

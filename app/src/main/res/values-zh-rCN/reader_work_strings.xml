@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">仅应用于此作品</string>
+    <string name="reader_work_default">开启后将为此作品单独保存布局、阅读方向和自动滚动速度。</string>
+    <string name="reader_work_reset">关闭后将清除此作品的设置并使用默认设置。</string>
+</resources>

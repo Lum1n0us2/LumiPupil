@@ -354,6 +354,7 @@ class Pupil : Application(), SingletonImageLoader.Factory {
 
         histories.init(this)
         favorites.init(this)
+        xyz.quaver.pupil.util.FavoriteFolders.init(this)
         favoriteTags.init(this)
         readLater.init(this)
         searchHistory.init(this)

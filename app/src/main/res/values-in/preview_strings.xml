@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_title">Pratinjau pemulihan</string>
+    <string name="preview_summary">Pilih item yang ingin dipulihkan. Ketuk panah untuk membandingkan item. Daftar digabungkan dan pengaturan terpilih memakai nilai cadangan.</string>
+    <string name="preview_legacy">Pilih favorit dan tag yang ingin ditambahkan. Ketuk panah untuk memilih tiap item.</string>
+    <string name="preview_tags">Tag favorit</string>
+    <string name="preview_folders">Folder favorit</string>
+    <string name="preview_progress">Progres baca</string>
+    <string name="preview_readers">Pengaturan pembaca per karya</string>
+    <string name="preview_settings">Pengaturan aplikasi</string>
+    <string name="preview_presets">Penyetelan pembaca selesai</string>
+    <string name="preview_list">Gaya daftar</string>
+    <string name="preview_compare">Saat ini %1$d · Cadangan %2$d</string>
+    <string name="preview_values">Saat ini  %1$s\nCadangan  %2$s</string>
+    <string name="preview_delta">Baru %1$d · Berubah %2$d</string>
+    <string name="preview_new">Baru</string>
+    <string name="preview_existing">Sudah tersimpan</string>
+    <string name="preview_all">Pilih semua</string>
+    <string name="preview_clear">Batal pilih</string>
+    <string name="preview_count">%1$d/%2$d dipilih</string>
+    <string name="preview_choose">Bandingkan dan pilih %1$s</string>
+    <string name="preview_folder_hint">Folder bernama sama akan digabungkan. Hanya karya yang ada di Favorit setelah pemulihan yang disertakan.</string>
+    <string name="preview_progress_hint">Halaman terjauh dan tanda selesai manual dipertahankan. Posisi terakhir mengikuti cadangan kecuali jumlah halamannya lebih sedikit.</string>
+    <string name="preview_position">%1$d/%2$d · Lanjut %3$d</string>
+    <string name="preview_finished">Ditandai selesai</string>
+    <string name="preview_restored">Item terpilih dipulihkan.</string>
+</resources>

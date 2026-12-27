@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_only">この作品だけに適用</string>
+    <string name="reader_work_default">表示方法、読む方向、自動スクロール速度を作品ごとに保存します。</string>
+    <string name="reader_work_reset">オフにするとこの作品の設定を削除し、標準設定に戻ります。</string>
+</resources>
