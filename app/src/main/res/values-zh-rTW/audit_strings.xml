@@ -1,0 +1,16 @@
+<resources>
+    <string name="audit_all">檢查所有下載</string>
+    <string name="audit_running">正在檢查下載…</string>
+    <string name="audit_results">完整性檢查結果</string>
+    <string name="audit_progress">正在檢查第 %1$d 部，共 %2$d 部</string>
+    <string name="audit_pages">已檢查 %1$d / %2$d 頁</string>
+    <string name="audit_summary">共 %1$d 部 · 正常 %2$d 部 · 未檢查 %3$d 部</string>
+    <string name="audit_damage">受影響作品 %1$d 部 · 缺失或損壞 %2$d 頁</string>
+    <string name="audit_repair_hint">點選修復後只會重新下載缺失或損壞的頁面。</string>
+    <string name="audit_again">重新檢查</string>
+    <string name="audit_bad_pages">%2$d 頁中 %1$d 頁缺失或損壞</string>
+    <string name="audit_unreadable">無法讀取檔案或作品資訊</string>
+    <string name="audit_busy">使用中或尚未下載完成，已略過</string>
+    <string name="audit_repair">修復</string>
+    <string name="audit_requested">已請求</string>
+</resources>

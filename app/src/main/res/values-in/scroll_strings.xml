@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webtoon_scroll">Gulir otomatis webtoon</string>
+    <plurals name="webtoon_scroll_seconds">
+        <item quantity="other">%1$d detik per layar</item>
+    </plurals>
+    <string name="webtoon_scroll_slow">Lebih lambat</string>
+    <string name="webtoon_scroll_fast">Lebih cepat</string>
+    <string name="webtoon_scroll_start">Mulai</string>
+    <string name="webtoon_scroll_play">Mulai gulir otomatis</string>
+    <string name="webtoon_scroll_pause">Jeda gulir otomatis</string>
+    <string name="webtoon_scroll_hint">Ketuk gambar untuk menjeda. Tekan tombol putar di bagian atas untuk melanjutkan.</string>
+</resources>

@@ -294,13 +294,13 @@
     <string name="gallery_download_missing">파일 없음</string>
     <string name="gallery_download_again">다시 다운로드</string>
     <string name="gallery_remove_download_title">다운로드를 삭제할까요?</string>
-    <string name="gallery_remove_download_message">%1$s이(가) 이 기기에서 삭제됩니다. 기록에는 그대로 남아 있고, 언제든지 다시 다운로드할 수 있습니다.</string>
+    <string name="gallery_remove_download_message">%1$s의 저장 파일을 휴지통에 30일간 보관합니다. 미완료 작업은 중단되며 읽기 기록은 유지됩니다.</string>
     <string name="download_remove_failed">다운로드를 삭제하지 못했습니다. 파일과 폴더 접근 권한을 확인한 뒤 다시 시도하세요.</string>
     <string name="gallery_remove_download_confirm">삭제</string>
     <string name="gallery_remove_history">기록에서 삭제</string>
     <string name="gallery_remove_both">모두 삭제</string>
     <string name="gallery_remove_both_title">다운로드와 기록을 삭제할까요?</string>
-    <string name="gallery_remove_both_message">%1$s이(가) 이 기기에서 삭제되고 기록에서도 사라집니다.</string>
+    <string name="gallery_remove_both_message">%1$s의 저장 파일을 휴지통에 30일간 보관합니다. 읽기 기록은 즉시 삭제되며 복구할 수 없습니다.</string>
     <string name="gallery_copy_id">갤러리 ID 복사</string>
     <string name="gallery_copy_link">링크 복사</string>
     <string name="close">닫기</string>

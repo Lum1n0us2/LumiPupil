@@ -94,6 +94,7 @@ fun ReaderTopBar(
     favorite: Boolean,
     onBack: () -> Unit,
     onFavoriteToggle: () -> Unit,
+    playback: @Composable () -> Unit = {},
 ) {
     ReaderBar {
         Row(
@@ -117,6 +118,8 @@ fun ReaderTopBar(
                     .weight(1f)
                     .padding(horizontal = 12.dp),
             )
+
+            playback()
 
             IconButton(onClick = onFavoriteToggle) {
                 Icon(

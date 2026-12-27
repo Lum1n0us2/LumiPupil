@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -207,6 +208,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     val fitToScreen = paperEnabled || paged || settings.readerPadding
     val webtoonSession = settings.usesWebtoonPosition
     val webtoon = webtoonSession && !paged && !multipage
+    val scroll = remember(galleryID, webtoon) { if (webtoon) WebtoonScroll() else null }
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -313,10 +315,23 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
+    fun startScrolling(playback: WebtoonScroll) {
+        if (!listState.canScrollForward) return
+        model.pageTurnInterval = null
+        model.cameraEnabled = false
+        playback.playing = true
+        chromeVisible = false
+    }
+
     val onTap: (Float) -> Unit = { x ->
         val onSide = x !in CHROME_TAP_REGION
 
         when {
+            scroll?.playing == true -> {
+                scroll.playing = false
+                chromeVisible = true
+                keepChrome()
+            }
             pagingOnTap && !paged && onSide -> {
                 pagedByTap = true
                 chromeVisible = false
@@ -387,6 +402,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     fun toggleCamera() {
+        scroll?.playing = false
         when {
             model.cameraEnabled -> model.cameraEnabled = false
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED ->
@@ -571,7 +587,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     val save = rememberSaveAction(galleryID, priority = true)
     var confirmRemove by remember { mutableStateOf(false) }
 
-    val actions = listOf(
+    val actions = listOfNotNull(
         ReaderAction(
             label = stringResource(
                 when (download) {
@@ -614,6 +630,12 @@ fun ReaderScreen(model: ReaderViewModel) {
             if (model.pageTurnInterval != null) model.pageTurnInterval = null
             else timerDialogShown = true
         },
+        if (scroll == null) null else ReaderAction(
+            label = stringResource(R.string.webtoon_scroll),
+            icon = { rememberVectorPainter(Icons.Default.Speed) },
+        ) {
+            scroll.editing = true
+        },
     )
 
     val background = MaterialTheme.colorScheme.background
@@ -621,7 +643,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     val pageSlider = remember(galleryID) { ReaderPageSlider() }
 
     val overlayOpen = optionsOpen || pageGridOpen || timerDialogShown || confirmRemove ||
-        cameraDialogTitle != null || pageToSave > 0 || !settings.readerPresetsIntroduced
+        cameraDialogTitle != null || pageToSave > 0 || !settings.readerPresetsIntroduced ||
+        scroll?.editing == true
     val busy = if (paper != null) paper.target >= 0 else listState.isScrollInProgress || turnTarget != null
     val current = paper?.current ?: listState.firstVisibleItemIndex
     val interval = model.pageTurnInterval
@@ -638,12 +661,23 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
-    if (interval != null) {
+    if (scroll?.canRun(resumed, overlayOpen, turnTarget != null, pageSlider) == true) {
+        LaunchedEffect(listState, spreads, scroll, scroll.seconds, pageSlider.revision) {
+            listState.scrollWebtoon(scroll.seconds) { index ->
+                spreads.getOrNull(index)?.let { readySpreads[it] } == true
+            }
+            scroll.playing = false
+        }
+    }
+
+    if (interval != null || scroll?.playing == true) {
         DisposableEffect(view) {
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = false }
         }
+    }
 
+    if (interval != null) {
         val atEnd = current == spreads.lastIndex || (paper == null && !listState.canScrollForward)
         ReaderTurnTimer(
             seconds = interval,
@@ -689,6 +723,7 @@ fun ReaderScreen(model: ReaderViewModel) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
+                .pauseOnTouch(scroll)
                 .pointerInput(Unit) { detectTapGestures { currentOnTap(it.x / size.width.coerceAtLeast(1)) } }
         ) {
             val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -780,6 +815,14 @@ fun ReaderScreen(model: ReaderViewModel) {
                             keepChrome()
                             favorites.toggle(galleryID)
                         },
+                        playback = {
+                            if (scroll != null) {
+                                ScrollPlaybackButton(scroll.playing, listState.canScrollForward) {
+                                    keepChrome()
+                                    if (scroll.playing) scroll.playing = false else startScrolling(scroll)
+                                }
+                            }
+                        },
                     )
                 }
 
@@ -810,6 +853,18 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
+    if (scroll?.editing == true)
+        WebtoonSpeedDialog(
+            initial = scroll.seconds,
+            canStart = listState.canScrollForward,
+            onDismiss = { scroll.editing = false },
+            onApply = { seconds ->
+                scroll.editing = false
+                scroll.setSpeed(seconds)
+                startScrolling(scroll)
+            },
+        )
+
     if (timerDialogShown)
         NumberPickerDialog(
             title = stringResource(R.string.reader_timer_interval),
@@ -818,6 +873,7 @@ fun ReaderScreen(model: ReaderViewModel) {
             onConfirm = { interval ->
                 timerDialogShown = false
                 Preferences[PAGE_TURN_INTERVAL_KEY] = interval
+                scroll?.playing = false
                 model.pageTurnInterval = interval
             },
             onDismiss = { timerDialogShown = false },

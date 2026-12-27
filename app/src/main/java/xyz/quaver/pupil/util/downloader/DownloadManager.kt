@@ -24,6 +24,9 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.snapshots.Snapshot
@@ -38,6 +41,7 @@ import xyz.quaver.io.FileX
 import xyz.quaver.io.RawFileX
 import xyz.quaver.io.util.getChild
 import xyz.quaver.io.util.readText
+import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.downloadNameKey
@@ -174,24 +178,25 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
     // FileX.list() can turn a failed provider query into an empty list. An
     // unconfirmed lookup must not allow a new empty index to replace an old one.
-    private fun FileX.indexAbsent(): Boolean {
-        if (this is RawFileX) return list()?.contains(".download") == false
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
-            uri, DocumentsContract.getTreeDocumentId(uri),
-        )
+    internal fun FileX.confirmedNames(): Set<String> {
+        if (this is RawFileX) return list()?.toSet() ?: throw IOException("Unreadable folder")
+        val parent = if (DocumentsContract.isDocumentUri(this@DownloadManager, uri))
+            DocumentsContract.getDocumentId(uri) else DocumentsContract.getTreeDocumentId(uri)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, parent)
         val fields = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        val names = mutableSetOf<String>()
         contentResolver.query(children, fields, null, null, null)?.use { rows ->
-            while (rows.moveToNext()) if (rows.getString(0) == ".download") return false
-            return !rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
-                !rows.extras.containsKey(DocumentsContract.EXTRA_ERROR)
-        }
-        return false
+            while (rows.moveToNext()) names += rows.getString(0) ?: throw IOException("Missing name")
+            if (rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                rows.extras.containsKey(DocumentsContract.EXTRA_ERROR)) throw IOException("Incomplete folder")
+        } ?: throw IOException("Unreadable folder")
+        return names
     }
 
     private fun FileX.readIndex(): Map<Int, String>? = runCatching {
         if (!isDirectory || !canRead()) return null
         val index = directChild(".download")
-        if (index == null || !index.exists()) return if (indexAbsent()) emptyMap() else null
+        if (index == null || !index.exists()) return if (".download" !in confirmedNames()) emptyMap() else null
         if (!index.isFile) return null
         Json.decodeFromString<Map<Int, String>>(index.readText() ?: return null).safeDownloadEntries()
     }.getOrNull()
@@ -423,7 +428,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     private fun FileX.removeOwnedFiles(galleryID: Int, archive: Boolean): Boolean {
         if (archive) return ownedMetadata(galleryID, true) != null && deleteAndCheck()
         if (!isDirectory) return false
-        val names = list()?.toSet() ?: return false
+        val names = confirmedNames()
         // Cancellation or a previous failed directory removal may leave an
         // empty reservation. Never recursively remove an unrecognized folder.
         if (names.isEmpty()) return deleteAndCheck()
@@ -442,11 +447,124 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         if (mirror.readGalleryMetadata()?.belongsTo(galleryID) == true && !mirror.deleteAndCheck()) return false
         if (".metadata" in names && !primary.deleteAndCheck()) return false
         invalidate()
-        val remaining = list() ?: return false
+        val remaining = confirmedNames()
         if (remaining.any { it in pageNames || it == ".metadata" }) return false
         // Files the user added to the folder stay in place.
         return remaining.isNotEmpty() || deleteAndCheck()
     }
+
+    internal var trashRevision by mutableIntStateOf(0)
+        private set
+
+    private fun FileX.ledger() = TrashLedger(noBackupFilesDir, uri.toString())
+
+    // If the process stopped between writes, the current download always wins.
+    // A stale receipt can never authorize removing a live entry.
+    @Synchronized
+    internal fun trashEntries(root: FileX = downloadFolder): List<TrashedDownload> {
+        check(root.uri == downloadFolder.uri)
+        val current = downloadFolderMapState(root).value
+        val active = current.values.mapTo(hashSetOf()) { it.downloadNameKey() }
+        return root.ledger().read().filterNot { it.name.downloadNameKey() in active }
+    }
+
+    private fun FileX.trashStamp(metadata: Metadata): String {
+        val size = if (isFile) "${length()}:${lastModified()}" else ""
+        return (size + Json.encodeToString(metadata)).trashDigest()
+    }
+
+    private fun FileX.currentIndex(): Map<Int, String> {
+        check(uri == downloadFolder.uri && writable(this))
+        val current = downloadFolderMapState(this).value
+        check(loadedRoot == uri && readIndex() == current)
+        return current
+    }
+
+    // The service already holds GalleryAccess. Keep the actual pages in place,
+    // including files on providers that cannot rename or copy whole directories.
+    internal fun moveToTrash(id: Int): Boolean = runCatching {
+        val root = downloadFolder
+        val name = downloadFolderMapState(root).value[id]
+        if (name == null) return isPending(id) && root.uri == downloadFolder.uri && writable(root)
+        val target = root.directChild(name) ?: return false
+        if (!target.exists() || (target.isDirectory && target.confirmedNames().isEmpty())) {
+            // There is nothing to restore for an unpublished ZIP or an empty reservation.
+            // Do not call the permanent deletion path if a file appears during cancellation.
+            if (!target.exists() && name in root.confirmedNames()) return false
+            synchronized(this) {
+                val current = root.currentIndex()
+                if (current[id] != name) return false
+                if (target.exists() && (!target.isDirectory || target.confirmedNames().isNotEmpty() ||
+                        !target.deleteAndCheck())) return false
+                writeIndex(root, current - id)
+            }
+            return true
+        }
+        val metadata = target.ownedMetadata(id, isArchiveName(name)) ?: return false
+        val title = metadata.galleryInfo?.displayTitle ?: metadata.galleryBlock?.displayTitle ?: name
+        val stamp = target.trashStamp(metadata)
+        synchronized(this) {
+            val current = root.currentIndex()
+            if (current[id] != name) return false
+            val record = TrashedDownload(root.uri.toString(), id, name, title, System.currentTimeMillis(),
+                stamp, queue.items[id])
+            check(record.isValidFor(root.uri.toString()))
+            root.ledger().save(trashEntries(root) + record)
+            writeIndex(root, current - id)
+            if (Downloads.reading != id) Cache.instances.remove(id)
+            trashRevision++
+        }
+        true
+    }.getOrDefault(false)
+
+    internal fun restoreTrashed(entry: TrashedDownload): Boolean = runCatching {
+        DownloadService.tryWhileIdle(entry.id) {
+            val root = downloadFolder
+            if (!entry.isValidFor(root.uri.toString()) || Downloads.reading == entry.id) return@tryWhileIdle false
+            val target = root.directChild(entry.name) ?: return@tryWhileIdle false
+            val metadata = target.ownedMetadata(entry.id, isArchiveName(entry.name)) ?: return@tryWhileIdle false
+            if (target.trashStamp(metadata) != entry.stamp) return@tryWhileIdle false
+            synchronized(this) {
+                val current = root.currentIndex()
+                val records = trashEntries(root)
+                if (entry !in records || entry.conflictsWith(current) || hasPendingSaveAnywhere(entry.id) ||
+                    DownloadService.isDownloading(entry.id)) return@tryWhileIdle false
+                writeIndex(root, current + (entry.id to entry.name))
+                Cache.instances.remove(entry.id)
+                Downloads.forget(entry.id)
+                entry.pending?.let { queue.restorePaused(entry.id, it) }
+                // The live index protects this file even if receipt cleanup has to wait.
+                runCatching { root.ledger().save(records - entry) }
+                trashRevision++
+                true
+            }
+        }
+    }.getOrDefault(false)
+
+    internal fun purgeTrashed(entry: TrashedDownload): Boolean = runCatching {
+        DownloadService.tryWhileIdle(entry.id) {
+            val root = downloadFolder
+            if (!entry.isValidFor(root.uri.toString())) return@tryWhileIdle false
+            val target = root.directChild(entry.name) ?: return@tryWhileIdle false
+            val archive = isArchiveName(entry.name)
+            val metadata = target.ownedMetadata(entry.id, archive) ?: return@tryWhileIdle false
+            if (target.trashStamp(metadata) != entry.stamp) return@tryWhileIdle false
+            synchronized(this) {
+                root.currentIndex()
+                if (entry !in trashEntries(root)) return@tryWhileIdle false
+            }
+            // Delete only the registered pages of this exact copy. A new download
+            // with the same gallery ID can still have its own files and cache.
+            if (!target.removeOwnedFiles(entry.id, archive)) return@tryWhileIdle false
+            synchronized(this) {
+                val ledger = root.ledger()
+                ledger.save(ledger.read() - entry)
+                trashRevision++
+            }
+            true
+        }
+    }.getOrDefault(false)
+
 
     // GalleryAccess serializes per-work I/O. Only the final index change needs
     // the manager lock, so an unrelated cache lookup can proceed during deletion.

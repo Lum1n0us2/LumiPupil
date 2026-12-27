@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">전체 일시 정지</string>
+    <string name="queue_resume_all">전체 재개</string>
+    <string name="queue_first">우선 다운로드</string>
+    <string name="queue_verify_first">우선 검사</string>
+    <string name="queue_up">위로 이동</string>
+    <string name="queue_down">아래로 이동</string>
+    <string name="queue_waiting">다운로드 대기 %1$d번</string>
+    <string name="queue_verify_waiting">검사 대기 %1$d번</string>
+</resources>

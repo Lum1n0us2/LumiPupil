@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">全部暫停</string>
+    <string name="queue_resume_all">全部繼續</string>
+    <string name="queue_first">優先下載</string>
+    <string name="queue_verify_first">優先檢查</string>
+    <string name="queue_up">上移</string>
+    <string name="queue_down">下移</string>
+    <string name="queue_waiting">下載佇列第 %1$d 位</string>
+    <string name="queue_verify_waiting">檢查佇列第 %1$d 位</string>
+</resources>

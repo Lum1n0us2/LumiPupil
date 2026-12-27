@@ -7,5 +7,5 @@
     <string name="selection_add_favorites">즐겨찾기에 추가</string>
     <string name="selection_remove_favorites">즐겨찾기에서 삭제</string>
     <string name="selection_delete_title">다운로드 %1$d개를 삭제할까요?</string>
-    <string name="selection_delete_message">선택한 작품 중 다운로드 중인 작품은 저장을 중단합니다. 읽기 기록과 즐겨찾기는 유지됩니다.</string>
+    <string name="selection_delete_message">저장된 다운로드는 휴지통에 30일간 보관합니다. 미완료 작업은 중단되며 읽기 기록과 즐겨찾기는 유지됩니다.</string>
 </resources>

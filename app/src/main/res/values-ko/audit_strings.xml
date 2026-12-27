@@ -1,0 +1,16 @@
+<resources>
+    <string name="audit_all">전체 무결성 검사</string>
+    <string name="audit_running">무결성 검사 중…</string>
+    <string name="audit_results">무결성 검사 결과</string>
+    <string name="audit_progress">전체 %2$d개 중 %1$d번째 작품 검사 중</string>
+    <string name="audit_pages">%2$d쪽 중 %1$d쪽 확인</string>
+    <string name="audit_summary">전체 %1$d개 · 정상 %2$d개 · 미검사 %3$d개</string>
+    <string name="audit_damage">손상 작품 %1$d개 · 누락 또는 손상 %2$d쪽</string>
+    <string name="audit_repair_hint">복구를 누르면 누락되거나 손상된 페이지만 다시 받습니다.</string>
+    <string name="audit_again">다시 검사</string>
+    <string name="audit_bad_pages">%2$d쪽 중 %1$d쪽 누락 또는 손상</string>
+    <string name="audit_unreadable">파일이나 작품 정보를 읽을 수 없습니다.</string>
+    <string name="audit_busy">작업 중이거나 다운로드가 끝나지 않아 건너뛰었습니다.</string>
+    <string name="audit_repair">복구</string>
+    <string name="audit_requested">복구 요청됨</string>
+</resources>

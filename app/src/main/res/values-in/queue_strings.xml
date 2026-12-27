@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">Jeda semua</string>
+    <string name="queue_resume_all">Lanjutkan semua</string>
+    <string name="queue_first">Unduh berikutnya</string>
+    <string name="queue_verify_first">Periksa berikutnya</string>
+    <string name="queue_up">Geser ke atas</string>
+    <string name="queue_down">Geser ke bawah</string>
+    <string name="queue_waiting">Antrean unduhan ke-%1$d</string>
+    <string name="queue_verify_waiting">Antrean pemeriksaan ke-%1$d</string>
+</resources>

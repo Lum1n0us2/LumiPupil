@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">全部暂停</string>
+    <string name="queue_resume_all">全部继续</string>
+    <string name="queue_first">优先下载</string>
+    <string name="queue_verify_first">优先检查</string>
+    <string name="queue_up">上移</string>
+    <string name="queue_down">下移</string>
+    <string name="queue_waiting">下载队列第 %1$d 位</string>
+    <string name="queue_verify_waiting">检查队列第 %1$d 位</string>
+</resources>

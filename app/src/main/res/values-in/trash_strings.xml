@@ -1,0 +1,17 @@
+<resources>
+    <string name="trash_title">Sampah</string>
+    <string name="trash_info">Unduhan di sampah memakai ruang selama 30 hari. Setelah itu, berkas di folder unduhan yang dipilih dihapus otomatis.</string>
+    <string name="trash_empty">Sampah kosong.</string>
+    <string name="trash_restore">Pulihkan</string>
+    <string name="trash_expiry">Dihapus pada %1$s</string>
+    <string name="trash_erase">Hapus permanen</string>
+    <string name="trash_clear">Kosongkan sampah</string>
+    <string name="trash_confirm_one">Hapus “%1$s” secara permanen? Tindakan ini tidak dapat dibatalkan.</string>
+    <plurals name="trash_confirm_all">
+        <item quantity="other">Hapus %1$d unduhan di sampah secara permanen? Tindakan ini tidak dapat dibatalkan.</item>
+    </plurals>
+    <string name="trash_conflict">Tidak dapat dipulihkan karena sudah ada di Unduhan.</string>
+    <string name="trash_failed">Gagal memproses. Periksa berkas asli dan izin folder lalu coba lagi.</string>
+    <string name="trash_read_failed">Tidak dapat membuka sampah. Periksa folder unduhan.</string>
+    <string name="trash_loading">Memuat sampah</string>
+</resources>

@@ -361,13 +361,13 @@
     <string name="gallery_download_missing">Berkas hilang</string>
     <string name="gallery_download_again">Unduh lagi</string>
     <string name="gallery_remove_download_title">Hapus unduhan?</string>
-    <string name="gallery_remove_download_message">%1$s akan dihapus dari perangkat ini. Riwayatnya tetap ada, dan Anda bisa mengunduhnya lagi.</string>
+    <string name="gallery_remove_download_message">Berkas %1$s disimpan di sampah selama 30 hari. Unduhan yang belum selesai dihentikan. Riwayat tetap ada.</string>
     <string name="download_remove_failed">Unduhan tidak dapat dihapus. Periksa berkas dan izin folder, lalu coba lagi.</string>
     <string name="gallery_remove_download_confirm">Hapus</string>
     <string name="gallery_remove_history">Hapus dari riwayat</string>
     <string name="gallery_remove_both">Hapus keduanya</string>
     <string name="gallery_remove_both_title">Hapus unduhan dan riwayat?</string>
-    <string name="gallery_remove_both_message">%1$s akan dihapus dari perangkat ini dan dari riwayat Anda.</string>
+    <string name="gallery_remove_both_message">Berkas %1$s disimpan di sampah selama 30 hari. Riwayat baca segera dihapus secara permanen.</string>
     <string name="gallery_copy_id">Salin ID galeri</string>
     <string name="gallery_copy_link">Salin tautan</string>
     <string name="close">Tutup</string>

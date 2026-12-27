@@ -7,5 +7,5 @@
     <string name="selection_add_favorites">添加到收藏</string>
     <string name="selection_remove_favorites">从收藏中移除</string>
     <string name="selection_delete_title">删除 %1$d 个下载项？</string>
-    <string name="selection_delete_message">所选作品的未完成下载将停止。阅读记录和收藏将保留。</string>
+    <string name="selection_delete_message">下载文件将在回收站中保留 30 天。未完成的下载将停止，阅读记录和收藏将保留。</string>
 </resources>

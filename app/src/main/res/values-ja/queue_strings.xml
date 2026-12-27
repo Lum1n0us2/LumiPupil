@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">すべて一時停止</string>
+    <string name="queue_resume_all">すべて再開</string>
+    <string name="queue_first">次にダウンロード</string>
+    <string name="queue_verify_first">次に検査</string>
+    <string name="queue_up">上に移動</string>
+    <string name="queue_down">下に移動</string>
+    <string name="queue_waiting">ダウンロード待ち・%1$d番目</string>
+    <string name="queue_verify_waiting">検査待ち・%1$d番目</string>
+</resources>

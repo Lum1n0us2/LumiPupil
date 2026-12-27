@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
@@ -70,9 +72,11 @@ import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.DownloadQueue
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.PendingDownload
+import xyz.quaver.pupil.util.downloader.QueueMove
 import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.message
 
@@ -97,6 +101,7 @@ fun DownloadsScreen(
         leadingContent = {
             Column {
                 DownloadFolderWarning()
+                DownloadLibraryTools()
                 DownloadControls()
             }
         },
@@ -196,13 +201,35 @@ internal fun DownloadControls() {
                     Icon(Icons.Default.Close, stringResource(R.string.close))
                 }
             }
+            val waiting = tasks.filterValues { it.waiting }.keys.toList()
+            val paused = queue.ids(TransferStatus.PAUSED).toList()
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                if (tasks.values.any { it.status == TransferStatus.ACTIVE }) {
+                    TextButton(onClick = { DownloadService.pauseAll(context) }) {
+                        Icon(Icons.Default.Pause, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.queue_pause_all))
+                    }
+                }
+                if (paused.isNotEmpty()) {
+                    TextButton(onClick = rememberDownloadPermission { DownloadService.resumeAll(context) }) {
+                        Icon(Icons.Default.PlayArrow, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.queue_resume_all))
+                    }
+                }
+            }
             LazyColumn {
                 items(tasks.keys.toList(), key = { it }) { id ->
                     val item = tasks.getValue(id)
                     val metadata = Cache.instances[id]?.metadata
                     val title = metadata?.galleryInfo?.displayTitle ?: metadata?.galleryBlock?.displayTitle
                         ?: manager.downloadFolderMap[id] ?: "#$id"
-                    DownloadRow(id, title, item)
+                    val group = if (item.waiting) waiting else paused
+                    val position = group.indexOf(id)
+                    DownloadRow(id, title, item, position + 1)
+                    if (position >= 0 && (group.size > 1 || (!item.waiting && waiting.isNotEmpty())))
+                        QueueActions(queue, id, item, position, group.lastIndex)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp))
                 }
             }
@@ -210,8 +237,35 @@ internal fun DownloadControls() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadRow(id: Int, title: String, item: PendingDownload) {
+private fun QueueActions(queue: DownloadQueue, id: Int, task: PendingDownload, position: Int, last: Int) {
+    val context = LocalContext.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        val prioritize: () -> Unit = if (task.waiting) {
+            { queue.move(id, task, QueueMove.FIRST) }
+        } else rememberDownloadPermission { DownloadService.resumeFirst(context, id) }
+        TextButton(onClick = prioritize, enabled = !task.waiting || position > 0) {
+            Text(stringResource(if (task.verifying) R.string.queue_verify_first else R.string.queue_first))
+        }
+        if (last > 0) {
+            Row {
+                IconButton(onClick = { queue.move(id, task, QueueMove.UP) }, enabled = position > 0) {
+                    Icon(Icons.Default.ArrowUpward, stringResource(R.string.queue_up))
+                }
+                IconButton(onClick = { queue.move(id, task, QueueMove.DOWN) }, enabled = position < last) {
+                    Icon(Icons.Default.ArrowDownward, stringResource(R.string.queue_down))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadRow(id: Int, title: String, item: PendingDownload, position: Int) {
     val context = LocalContext.current
     val state = Downloads.state(id)
     val status = item.status
@@ -222,7 +276,9 @@ private fun DownloadRow(id: Int, title: String, item: PendingDownload) {
     val label = when (status) {
         TransferStatus.PAUSED -> stringResource(R.string.download_paused)
         TransferStatus.FAILED -> stringResource(item.reason?.message() ?: R.string.download_save_failed)
-        TransferStatus.ACTIVE -> stringResource(
+        TransferStatus.ACTIVE -> if (item.waiting) stringResource(
+            if (item.verifying) R.string.queue_verify_waiting else R.string.queue_waiting, position
+        ) else stringResource(
             when {
                 state is DownloadState.Packing -> R.string.download_packing
                 item.verifying -> R.string.download_verifying

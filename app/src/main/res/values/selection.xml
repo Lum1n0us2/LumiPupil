@@ -7,5 +7,5 @@
     <string name="selection_add_favorites">Add to favorites</string>
     <string name="selection_remove_favorites">Remove from favorites</string>
     <string name="selection_delete_title">Delete selected downloads (%1$d)?</string>
-    <string name="selection_delete_message">Unfinished downloads in this selection will stop. Your reading history and favorites will stay.</string>
+    <string name="selection_delete_message">Saved downloads will stay in trash for 30 days. Unfinished transfers will stop. Your history and favorites will stay.</string>
 </resources>

@@ -71,7 +71,9 @@ import xyz.quaver.pupil.util.downloader.GalleryAccess
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.InvalidDownload
 import xyz.quaver.pupil.util.downloader.PendingDownload
+import xyz.quaver.pupil.util.downloader.QueueMove
 import xyz.quaver.pupil.util.downloader.RepairNetworkFailure
+import xyz.quaver.pupil.util.downloader.SAVE_SLOTS
 import xyz.quaver.pupil.util.downloader.SpaceReservation
 import xyz.quaver.pupil.util.downloader.SpaceShortage
 import xyz.quaver.pupil.util.downloader.TransferRequest
@@ -246,8 +248,11 @@ class DownloadService : Service() {
     private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val manager by lazy { DownloadManager.getInstance(applicationContext) }
-    // Bulk commands should not allocate an image worker pool for every selected book.
-    private val saveSlots = Semaphore(2)
+    // The queue grants turns. Also bound workers still flushing after cancellation.
+    private val saveSlots = Semaphore(SAVE_SLOTS)
+    // The old queue entry stays visible until moving its files has succeeded.
+    // Stale controls and batch commands must never cancel or replace that move.
+    private val removing = mutableSetOf<Int>()
     private val priorityGallery = MutableStateFlow(0)
     private var lastStartId = 0
 
@@ -265,7 +270,10 @@ class DownloadService : Service() {
 
     @Synchronized
     private fun pause(id: Int) {
-        if (!manager.queue.pause(id, Downloads.state(id))) return
+        if (manager.queue.pause(id, Downloads.state(id))) stopPaused(id)
+    }
+
+    private fun stopPaused(id: Int) {
         downloadJobs[id]?.cancel()
         Downloads.paused(id)
         clearNotification(id)
@@ -286,7 +294,7 @@ class DownloadService : Service() {
     private fun cancel(id: Int) {
         // A reader may have closed while an explicit save was still waiting
         // for a folder. Its stale cache-cancel command must not cancel that save.
-        if (manager.isPending(id) || manager.isSaved(id)) return
+        if (id in removing || manager.isPending(id) || manager.isSaved(id)) return
         downloadJobs[id]?.cancel()
         Downloads.forget(id)
         clearNotification(id)
@@ -297,11 +305,14 @@ class DownloadService : Service() {
         id: Int,
         save: Boolean = false,
         verifying: Boolean = false,
+        reader: Boolean = false,
+        first: Boolean = false,
         onFolderChanged: () -> Unit = {},
         action: suspend () -> Unit,
     ) {
         val queue = manager.queue
         val job = downloadScope.launch(start = CoroutineStart.LAZY) {
+            if (save) queue.awaitSlot(id)
             GalleryAccess.run(id) {
                 currentCoroutineContext().ensureActive()
                 if (manager.queue === queue) action() else onFolderChanged()
@@ -310,10 +321,11 @@ class DownloadService : Service() {
         // Recovery rechecks hasJobs() under this same lock before publishing
         // the index. Publish the reservation before dispatching any work.
         synchronized(manager) { downloadJobs[id] = job }
-        if (save) queue.start(id, verifying)
+        if (save) queue.start(id, verifying, reader, first)
         job.invokeOnCompletion {
             synchronized(this) {
                 if (downloadJobs[id] === job) {
+                    removing.remove(id)
                     // Also retire interrupted work that never entered GalleryAccess.
                     queue.finish(id, Downloads.state(id))
                     if (queue.items[id]?.status == TransferStatus.PAUSED) {
@@ -337,16 +349,22 @@ class DownloadService : Service() {
 
     @Synchronized
     private fun remove(id: Int, deleteCache: Boolean, removeHistory: Boolean) {
-        downloadJobs[id]?.cancel()
         val queue = manager.queue
+        // Save the latest progress for trash restoration before replacing the worker.
+        if (queue.pause(id, Downloads.state(id))) Downloads.paused(id)
+        downloadJobs[id]?.cancel()
+        removing.add(id)
         clearNotification(id)
         runGallery(id, onFolderChanged = ::removalFailed) {
-            if (!manager.deleteDownloadFolder(id, deleteCache)) {
+            val removed = if (deleteCache) manager.deleteDownloadFolder(id, deleteCache = true)
+                else manager.moveToTrash(id)
+            if (!removed) {
                 removalFailed()
                 return@runGallery
             }
             queue.remove(id)
             Downloads.forget(id)
+            if (!deleteCache) TrashCleanupWorker.schedule(applicationContext)
             if (removeHistory) {
                 ContextCompat.getMainExecutor(applicationContext).execute { removeFromHistory(id) }
             }
@@ -383,7 +401,9 @@ class DownloadService : Service() {
         galleryID: Int,
         request: TransferRequest,
         priority: Boolean = false,
+        first: Boolean = false,
     ) {
+        if (galleryID in removing) return
         val queue = manager.queue
         val pending = queue.items[galleryID]
         val previous = downloadJobs[galleryID]
@@ -404,6 +424,7 @@ class DownloadService : Service() {
             return
         }
         if (previous?.isActive == true) {
+            if (priority && pending?.waiting == true) queue.move(galleryID, pending, QueueMove.FIRST)
             // Promote a cache fill to a save. Cancellation can take a moment,
             // so the new worker waits for GalleryAccess before touching files.
             if (!save || pending?.status == TransferStatus.ACTIVE) return
@@ -411,7 +432,7 @@ class DownloadService : Service() {
         }
 
         Downloads.preparing(galleryID)
-        runGallery(galleryID, save, checking) {
+        runGallery(galleryID, save, checking, reader = priority, first = first) {
             try {
                 if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
                     // A 1.1.4 process could be killed while *reading* a complete
@@ -578,7 +599,7 @@ class DownloadService : Service() {
             val worker = currentCoroutineContext()[Job]
             synchronized(this) {
                 if (downloadJobs[galleryID] !== worker || worker?.isActive != true) return
-                manager.queue.start(galleryID)
+                manager.queue.start(galleryID, reader = true)
             }
             initNotification(galleryID, saving = true)
         }
@@ -728,6 +749,9 @@ class DownloadService : Service() {
         private const val COMMAND_PAUSE = "PAUSE"
         private const val COMMAND_RETRY_FAILED = "RETRY_FAILED"
         private const val COMMAND_RESUME = "RESUME"
+        private const val COMMAND_PAUSE_ALL = "PAUSE_ALL"
+        private const val COMMAND_RESUME_ALL = "RESUME_ALL"
+        private const val COMMAND_RESUME_FIRST = "RESUME_FIRST"
         const val COMMAND_UNSAVE = "UNSAVE"
         const val COMMAND_DELETE = "DELETE"
 
@@ -835,6 +859,22 @@ class DownloadService : Service() {
             putExtra(KEY_ID, galleryID)
         }
 
+        fun pauseAll(context: Context) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_PAUSE_ALL)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+        }
+
+        fun resumeAll(context: Context) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_RESUME_ALL)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+        }
+
+        fun resumeFirst(context: Context, galleryID: Int) = command(context) {
+            putExtra(KEY_COMMAND, COMMAND_RESUME_FIRST)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+            putExtra(KEY_ID, galleryID)
+        }
+
         fun retryFailed(context: Context) = command(context) {
             putExtra(KEY_COMMAND, COMMAND_RETRY_FAILED)
         }
@@ -893,7 +933,21 @@ class DownloadService : Service() {
 
         val foreground = promoteToForeground()
         when {
+            galleryID in removing -> Unit
             command == COMMAND_PAUSE && galleryID > 0 -> pause(galleryID)
+            command == COMMAND_PAUSE_ALL -> {
+                if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder)
+                    manager.queue.pauseAll(removing, Downloads::state).forEach(::stopPaused)
+            }
+            foreground && command == COMMAND_RESUME_ALL -> {
+                if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder)
+                    for (id in manager.queue.ids(TransferStatus.PAUSED)) download(id, TransferRequest.RESUME)
+            }
+            foreground && command == COMMAND_RESUME_FIRST && galleryID > 0 -> {
+                if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder &&
+                    manager.queue.items[galleryID]?.status == TransferStatus.PAUSED)
+                    download(galleryID, TransferRequest.RESUME, first = true)
+            }
             command == COMMAND_CANCEL_VERIFY && galleryID > 0 -> {
                 if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder)
                     cancelVerification(galleryID)

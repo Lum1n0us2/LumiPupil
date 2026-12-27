@@ -1,0 +1,10 @@
+<resources>
+    <string name="queue_pause_all">Pause all</string>
+    <string name="queue_resume_all">Resume all</string>
+    <string name="queue_first">Download next</string>
+    <string name="queue_verify_first">Check next</string>
+    <string name="queue_up">Move up</string>
+    <string name="queue_down">Move down</string>
+    <string name="queue_waiting">Download queue · %1$d</string>
+    <string name="queue_verify_waiting">Check queue · %1$d</string>
+</resources>

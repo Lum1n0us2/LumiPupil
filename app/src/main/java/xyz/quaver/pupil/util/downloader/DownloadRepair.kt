@@ -29,7 +29,7 @@ private fun ZipFile.record(check: () -> Unit): Metadata {
     return decodeMetadata(output.toByteArray().decodeToString()) ?: throw InvalidDownload()
 }
 
-private fun ZipFile.inspect(name: String, sum: Long?, check: () -> Unit): PageDigest? {
+internal fun ZipFile.inspect(name: String, sum: Long?, check: () -> Unit): PageDigest? {
     val entry = getEntry(name) ?: return null
     if (entry.size <= 0L || entry.crc < 0) return null
     return try {
@@ -40,7 +40,7 @@ private fun ZipFile.inspect(name: String, sum: Long?, check: () -> Unit): PageDi
     }
 }
 
-private fun Metadata.validatePages(id: Int): MutableList<String?> {
+internal fun Metadata.validatePages(id: Int): MutableList<String?> {
     val pages = imageList ?: throw InvalidDownload()
     if (!belongsTo(id) || pages.isEmpty() || (galleryInfo != null && galleryInfo?.files?.size != pages.size))
         throw InvalidDownload()
@@ -51,7 +51,7 @@ private fun Metadata.validatePages(id: Int): MutableList<String?> {
     return pages
 }
 
-private fun ZipFile.checkedRecord(id: Int, check: () -> Unit): Metadata {
+internal fun ZipFile.checkedRecord(id: Int, check: () -> Unit): Metadata {
     val record = record(check)
     val names = record.validatePages(id).filterNotNull().toSet()
     val seen = hashSetOf<String>()

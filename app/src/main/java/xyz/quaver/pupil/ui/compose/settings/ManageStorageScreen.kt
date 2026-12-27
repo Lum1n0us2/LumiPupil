@@ -164,9 +164,11 @@ internal suspend fun recoverDownloads(context: Context): Unit = withContext(Disp
 
     val root = manager.downloadFolder
     val original = manager.downloadFolderMap
+    val trashed = manager.trashEntries(root).mapTo(hashSetOf()) { it.name }
     val entries = root.listFiles() ?: throw IOException("Cannot list download folder")
     val recovered = mutableMapOf<Int, String>()
     for (entry in entries) {
+        if (entry.name in trashed) continue
         val metadata = when {
             entry.isDirectory -> FileX(context, entry, ".metadata").readGalleryMetadata()
                 ?: FileX(context, entry, METADATA_BACKUP).readGalleryMetadata()

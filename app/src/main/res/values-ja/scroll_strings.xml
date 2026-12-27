@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webtoon_scroll">ウェブトゥーンの自動スクロール</string>
+    <plurals name="webtoon_scroll_seconds">
+        <item quantity="other">1画面あたり%1$d秒</item>
+    </plurals>
+    <string name="webtoon_scroll_slow">遅く</string>
+    <string name="webtoon_scroll_fast">速く</string>
+    <string name="webtoon_scroll_start">開始</string>
+    <string name="webtoon_scroll_play">自動スクロールを開始</string>
+    <string name="webtoon_scroll_pause">自動スクロールを一時停止</string>
+    <string name="webtoon_scroll_hint">画像をタップすると一時停止します。再開するには上部の再生ボタンを押してください。</string>
+</resources>

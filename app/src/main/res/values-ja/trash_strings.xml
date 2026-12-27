@@ -1,0 +1,17 @@
+<resources>
+    <string name="trash_title">ゴミ箱</string>
+    <string name="trash_info">削除したダウンロードは30日間、容量を使用します。期限を過ぎると選択中のダウンロード先から自動削除されます。</string>
+    <string name="trash_empty">ゴミ箱は空です。</string>
+    <string name="trash_restore">復元</string>
+    <string name="trash_expiry">%1$s に削除予定</string>
+    <string name="trash_erase">完全に削除</string>
+    <string name="trash_clear">ゴミ箱を空にする</string>
+    <string name="trash_confirm_one">「%1$s」を完全に削除しますか？元に戻せません。</string>
+    <plurals name="trash_confirm_all">
+        <item quantity="other">ゴミ箱のダウンロード %1$d 件を完全に削除しますか？元に戻せません。</item>
+    </plurals>
+    <string name="trash_conflict">同じ作品がダウンロードにあるため復元できません。</string>
+    <string name="trash_failed">処理できませんでした。元のファイルとアクセス権を確認して再試行してください。</string>
+    <string name="trash_read_failed">ゴミ箱を開けません。ダウンロード先を確認してください。</string>
+    <string name="trash_loading">ゴミ箱を読み込み中</string>
+</resources>

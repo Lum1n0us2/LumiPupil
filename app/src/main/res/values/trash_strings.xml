@@ -1,0 +1,18 @@
+<resources>
+    <string name="trash_title">Trash</string>
+    <string name="trash_info">Deleted downloads still use space for 30 days. After that, they are automatically removed from the selected download folder.</string>
+    <string name="trash_empty">Trash is empty.</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_expiry">Scheduled for removal on %1$s</string>
+    <string name="trash_erase">Delete forever</string>
+    <string name="trash_clear">Empty trash</string>
+    <string name="trash_confirm_one">Permanently delete “%1$s”? This cannot be undone.</string>
+    <plurals name="trash_confirm_all">
+        <item quantity="one">Permanently delete %1$d download from trash? This cannot be undone.</item>
+        <item quantity="other">Permanently delete %1$d downloads from trash? This cannot be undone.</item>
+    </plurals>
+    <string name="trash_conflict">Already in Downloads. Cannot restore over an existing copy.</string>
+    <string name="trash_failed">Could not finish. Check the original files and folder permissions, then try again.</string>
+    <string name="trash_read_failed">Cannot open trash. Check the download folder.</string>
+    <string name="trash_loading">Loading trash</string>
+</resources>

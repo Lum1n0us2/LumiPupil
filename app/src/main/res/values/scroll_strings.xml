@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webtoon_scroll">Webtoon auto-scroll</string>
+    <plurals name="webtoon_scroll_seconds">
+        <item quantity="one">%1$d second per screen</item>
+        <item quantity="other">%1$d seconds per screen</item>
+    </plurals>
+    <string name="webtoon_scroll_slow">Slower</string>
+    <string name="webtoon_scroll_fast">Faster</string>
+    <string name="webtoon_scroll_start">Start</string>
+    <string name="webtoon_scroll_play">Start auto-scroll</string>
+    <string name="webtoon_scroll_pause">Pause auto-scroll</string>
+    <string name="webtoon_scroll_hint">Tap the image to pause. Use the play button at the top to resume.</string>
+</resources>

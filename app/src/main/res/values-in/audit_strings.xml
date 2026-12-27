@@ -1,0 +1,16 @@
+<resources>
+    <string name="audit_all">Periksa semua unduhan</string>
+    <string name="audit_running">Memeriksa unduhan…</string>
+    <string name="audit_results">Hasil pemeriksaan</string>
+    <string name="audit_progress">Memeriksa %1$d dari %2$d karya</string>
+    <string name="audit_pages">Halaman diperiksa · %1$d / %2$d</string>
+    <string name="audit_summary">Total %1$d · Baik %2$d · Belum diperiksa %3$d</string>
+    <string name="audit_damage">Karya bermasalah %1$d · Halaman hilang atau rusak %2$d</string>
+    <string name="audit_repair_hint">Perbaikan hanya mengunduh ulang halaman yang hilang atau rusak.</string>
+    <string name="audit_again">Periksa lagi</string>
+    <string name="audit_bad_pages">Hilang atau rusak · %1$d / %2$d</string>
+    <string name="audit_unreadable">Berkas atau informasi karya tidak dapat dibaca</string>
+    <string name="audit_busy">Dilewati karena sedang digunakan atau belum selesai</string>
+    <string name="audit_repair">Perbaiki</string>
+    <string name="audit_requested">Diminta</string>
+</resources>

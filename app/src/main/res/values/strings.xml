@@ -409,13 +409,13 @@
     <string name="gallery_download_missing">Files missing</string>
     <string name="gallery_download_again">Download again</string>
     <string name="gallery_remove_download_title">Remove download?</string>
-    <string name="gallery_remove_download_message">%1$s will be deleted from this device. It stays in your history, and you can download it again.</string>
+    <string name="gallery_remove_download_message">Saved files for %1$s will stay in trash for 30 days. Unfinished transfers will stop. Your history will stay.</string>
     <string name="download_remove_failed">Could not delete the download. Check the files and folder permissions, then try again.</string>
     <string name="gallery_remove_download_confirm">Remove</string>
     <string name="gallery_remove_history">Remove from history</string>
     <string name="gallery_remove_both">Remove both</string>
     <string name="gallery_remove_both_title">Remove download and history?</string>
-    <string name="gallery_remove_both_message">%1$s will be deleted from this device and removed from your history.</string>
+    <string name="gallery_remove_both_message">Saved files for %1$s will stay in trash for 30 days. Its reading history will be permanently removed now.</string>
     <string name="gallery_copy_id">Copy gallery ID</string>
     <string name="gallery_copy_link">Copy link</string>
     <string name="close">Close</string>

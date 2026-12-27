@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webtoon_scroll">条漫自动滚动</string>
+    <plurals name="webtoon_scroll_seconds">
+        <item quantity="other">每屏 %1$d 秒</item>
+    </plurals>
+    <string name="webtoon_scroll_slow">慢</string>
+    <string name="webtoon_scroll_fast">快</string>
+    <string name="webtoon_scroll_start">开始</string>
+    <string name="webtoon_scroll_play">开始自动滚动</string>
+    <string name="webtoon_scroll_pause">暂停自动滚动</string>
+    <string name="webtoon_scroll_hint">轻触图片即可暂停。点按顶部的播放按钮继续滚动。</string>
+</resources>

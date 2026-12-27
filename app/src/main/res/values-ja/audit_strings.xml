@@ -1,0 +1,16 @@
+<resources>
+    <string name="audit_all">すべての整合性を確認</string>
+    <string name="audit_running">整合性を確認中…</string>
+    <string name="audit_results">整合性の確認結果</string>
+    <string name="audit_progress">%2$d 作品中 %1$d 作品目を確認中</string>
+    <string name="audit_pages">%2$d ページ中 %1$d ページを確認</string>
+    <string name="audit_summary">全 %1$d 件 · 正常 %2$d 件 · 未確認 %3$d 件</string>
+    <string name="audit_damage">問題のある作品 %1$d 件 · 欠落または破損 %2$d ページ</string>
+    <string name="audit_repair_hint">修復すると、欠落または破損したページだけを再ダウンロードします。</string>
+    <string name="audit_again">もう一度確認</string>
+    <string name="audit_bad_pages">%2$d ページ中 %1$d ページが欠落または破損</string>
+    <string name="audit_unreadable">ファイルまたは作品情報を読み取れません。</string>
+    <string name="audit_busy">使用中または未完了のためスキップしました。</string>
+    <string name="audit_repair">修復</string>
+    <string name="audit_requested">依頼済み</string>
+</resources>

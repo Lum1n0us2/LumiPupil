@@ -7,5 +7,5 @@
     <string name="selection_add_favorites">Tambahkan ke favorit</string>
     <string name="selection_remove_favorites">Hapus dari favorit</string>
     <string name="selection_delete_title">Hapus %1$d unduhan?</string>
-    <string name="selection_delete_message">Unduhan yang belum selesai dari karya terpilih akan dihentikan. Riwayat baca dan favorit tetap tersimpan.</string>
+    <string name="selection_delete_message">Unduhan disimpan di sampah selama 30 hari. Unduhan yang belum selesai dihentikan. Riwayat dan favorit tetap ada.</string>
 </resources>

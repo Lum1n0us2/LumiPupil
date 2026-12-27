@@ -1,0 +1,16 @@
+<resources>
+    <string name="audit_all">Check all downloads</string>
+    <string name="audit_running">Checking downloads…</string>
+    <string name="audit_results">Integrity results</string>
+    <string name="audit_progress">Checking %1$d of %2$d</string>
+    <string name="audit_pages">Pages checked · %1$d / %2$d</string>
+    <string name="audit_summary">Total %1$d · Healthy %2$d · Unchecked %3$d</string>
+    <string name="audit_damage">Affected works %1$d · Missing or damaged pages %2$d</string>
+    <string name="audit_repair_hint">Tap Repair to download only missing or damaged pages.</string>
+    <string name="audit_again">Check again</string>
+    <string name="audit_bad_pages">Missing or damaged · %1$d / %2$d</string>
+    <string name="audit_unreadable">Could not read the files or work details</string>
+    <string name="audit_busy">Skipped while in use or incomplete</string>
+    <string name="audit_repair">Repair</string>
+    <string name="audit_requested">Requested</string>
+</resources>

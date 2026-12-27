@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webtoon_scroll">웹툰 자동 스크롤</string>
+    <plurals name="webtoon_scroll_seconds">
+        <item quantity="other">한 화면에 %1$d초</item>
+    </plurals>
+    <string name="webtoon_scroll_slow">느리게</string>
+    <string name="webtoon_scroll_fast">빠르게</string>
+    <string name="webtoon_scroll_start">시작</string>
+    <string name="webtoon_scroll_play">자동 스크롤 시작</string>
+    <string name="webtoon_scroll_pause">자동 스크롤 일시 정지</string>
+    <string name="webtoon_scroll_hint">그림을 한 번 탭하면 멈춥니다. 다시 시작하려면 상단의 재생 버튼을 누르세요.</string>
+</resources>

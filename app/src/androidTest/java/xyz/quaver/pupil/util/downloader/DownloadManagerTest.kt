@@ -39,6 +39,10 @@ import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.Settings
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import xyz.quaver.pupil.services.TrashCleanupWorker
+import xyz.quaver.pupil.ui.compose.settings.recoverDownloads
 
 private const val GALLERY_ID = 999999998
 
@@ -274,6 +278,114 @@ class DownloadManagerTest {
         assertTrue(manager.addDownloadFolder(GALLERY_ID))
         assertEquals("[$GALLERY_ID] ($GALLERY_ID-2)", manager.getDownloadFolder(GALLERY_ID)?.name)
         assertTrue(existing.isDirectory)
+    }
+
+    private fun trashFolder(): File {
+        val folder = File(workingFolder, "gallery").also { check(it.mkdir()) }
+        val metadata = Metadata(galleryBlock = block, imageList = mutableListOf("0.webp"))
+        File(folder, ".metadata").writeText(Json.encodeToString(metadata))
+        File(folder, "0.webp").writeText("page")
+        DownloadManager.getInstance(context).replaceDownloadFolders(mapOf(GALLERY_ID to folder.name))
+        return folder
+    }
+
+    @Test
+    fun trashSurvivesIndexReloadAndIsExcludedFromRecovery(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        assertTrue(manager.refreshDownloadFolder())
+        assertFalse(manager.isSaved(GALLERY_ID))
+        val entry = manager.trashEntries().single()
+        recoverDownloads(context)
+        assertFalse(manager.isSaved(GALLERY_ID))
+        assertEquals("page", File(folder, "0.webp").readText())
+        assertTrue(manager.restoreTrashed(entry))
+        assertTrue(manager.refreshDownloadFolder())
+        assertEquals(folder.name, manager.downloadFolderMap[GALLERY_ID])
+        assertTrue(manager.trashEntries().isEmpty())
+        assertFalse(manager.purgeTrashed(entry))
+        assertEquals("page", File(folder, "0.webp").readText())
+    }
+
+    @Test
+    fun onlyExpiredOwnedFilesArePurged(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        val userFile = File(folder, "notes.txt").apply { writeText("keep") }
+        val page = File(folder, "0.webp")
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        val entry = manager.trashEntries().single()
+        TrashCleanupWorker.clean(manager, entry.expiresAt - 1)
+        assertTrue(page.exists())
+        TrashCleanupWorker.clean(manager, entry.expiresAt)
+        assertFalse(page.exists())
+        assertEquals("keep", userFile.readText())
+        assertTrue(manager.trashEntries().isEmpty())
+    }
+
+    @Test
+    fun trashNeverOverwritesAnotherCopyOrCrossesRoots() {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        val initial = settings.value.downloadFolder
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        val entry = manager.trashEntries().single()
+        val other = File(workingFolder, "other").also { check(it.mkdir()) }
+        settings.update { it.copy(downloadFolder = other.toUri().toString()) }
+        assertTrue(manager.trashEntries().isEmpty())
+        assertFalse(manager.restoreTrashed(entry))
+        assertFalse(manager.purgeTrashed(entry))
+        settings.update { it.copy(downloadFolder = initial) }
+        val current = File(workingFolder, "current").also { check(it.mkdir()) }
+        val newFile = File(current, "0.webp").apply { writeText("new") }
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to current.name))
+        assertFalse(manager.restoreTrashed(entry))
+        assertTrue(manager.purgeTrashed(entry))
+        assertFalse(File(folder, "0.webp").exists())
+        assertEquals("new", newFile.readText())
+        assertEquals(current.name, manager.downloadFolderMap[GALLERY_ID])
+    }
+
+    @Test
+    fun purgeAndRestoreRejectReplacedMetadataAndBusyFiles(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        val entry = manager.trashEntries().single()
+        GalleryAccess.run(GALLERY_ID) {
+            assertFalse(manager.restoreTrashed(entry))
+            assertFalse(manager.purgeTrashed(entry))
+        }
+        val changed = Metadata(galleryBlock = block.copy(id = GALLERY_ID - 1), imageList = mutableListOf("0.webp"))
+        File(folder, ".metadata").writeText(Json.encodeToString(changed))
+        assertFalse(manager.restoreTrashed(entry))
+        assertFalse(manager.purgeTrashed(entry))
+        assertEquals("page", File(folder, "0.webp").readText())
+        assertEquals(listOf(entry), manager.trashEntries())
+    }
+
+    @Test
+    fun archivedDownloadRoundTripPreservesEveryByte() {
+        val manager = DownloadManager.getInstance(context)
+        val file = File(workingFolder, "book.zip")
+        val metadata = Metadata(galleryBlock = block, imageList = mutableListOf("0.webp"))
+        ZipOutputStream(file.outputStream()).use {
+            it.putNextEntry(ZipEntry(".metadata"))
+            it.write(Json.encodeToString(metadata).encodeToByteArray())
+            it.closeEntry()
+            it.putNextEntry(ZipEntry("0.webp"))
+            it.write("page".encodeToByteArray())
+            it.closeEntry()
+        }
+        val original = file.readBytes()
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to file.name))
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        assertTrue(manager.restoreTrashed(manager.trashEntries().single()))
+        assertArrayEquals(original, file.readBytes())
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        assertTrue(manager.purgeTrashed(manager.trashEntries().single()))
+        assertFalse(file.exists())
     }
 
     private fun savesInto(name: String): Unit = runBlocking {

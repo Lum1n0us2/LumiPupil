@@ -7,5 +7,5 @@
     <string name="selection_add_favorites">お気に入りに追加</string>
     <string name="selection_remove_favorites">お気に入りから削除</string>
     <string name="selection_delete_title">ダウンロードを%1$d件削除しますか？</string>
-    <string name="selection_delete_message">選択した作品のダウンロードは途中でも停止します。閲覧履歴とお気に入りは残ります。</string>
+    <string name="selection_delete_message">保存ファイルをゴミ箱に30日間保管します。未完了の転送は停止し、履歴とお気に入りは残ります。</string>
 </resources>

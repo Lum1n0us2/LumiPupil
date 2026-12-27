@@ -2,14 +2,20 @@ package xyz.quaver.pupil.util.downloader
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal enum class TransferStatus { ACTIVE, PAUSED, FAILED }
+internal enum class QueueMove { UP, DOWN, FIRST }
+internal const val SAVE_SLOTS = 2
 
 @Serializable
 internal data class PendingDownload(
@@ -18,7 +24,30 @@ internal data class PendingDownload(
     val total: Int = 0,
     val reason: DownloadFailure? = null,
     val verifying: Boolean = false,
-)
+    @Transient val running: Boolean = false,
+) {
+    val waiting get() = status == TransferStatus.ACTIVE && !running
+
+    // Sort stably. The order within a group is the order chosen by the user.
+    val group get() = when (status) {
+        TransferStatus.ACTIVE -> if (running) 0 else 1
+        TransferStatus.PAUSED -> 2
+        TransferStatus.FAILED -> 3
+    }
+
+    fun paused(state: DownloadState?): PendingDownload? {
+        if (status != TransferStatus.ACTIVE) return null
+        // No worker has published results for a waiting item yet.
+        if (waiting) return copy(status = TransferStatus.PAUSED)
+        // The last page may have arrived between a tap and the service command.
+        if (state is DownloadState.Complete || state is DownloadState.Failed || state is DownloadState.NotFound)
+            return null
+        val pages = state as? DownloadState.Downloading
+        val packed = (state as? DownloadState.Packing)?.total
+        return PendingDownload(TransferStatus.PAUSED, pages?.completed ?: packed ?: completed,
+            pages?.total ?: packed ?: total, verifying = verifying)
+    }
+}
 
 // A reservation may be the empty folder of an interrupted save. Its presence
 // alone does not make the gallery a completed download that can be checked.
@@ -53,23 +82,71 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
             .filterKeys { it > 0 }
             .mapValues { (_, task) ->
                 if (task.status == TransferStatus.ACTIVE) task.copy(status = TransferStatus.PAUSED) else task
-            }
+            }.entries.sortedBy { it.value.group }.associate { it.toPair() },
+        // A map compares equal after reordering. Compose must still show the new order.
+        referentialEqualityPolicy(),
     )
         private set
+
+    // Grant slots in command order, even if a later coroutine starts first.
+    // Awaiting a slot never starts network, storage or image workers.
+    private val admitted = MutableStateFlow(emptySet<Int>())
+
+    suspend fun awaitSlot(id: Int) {
+        admitted.first { id in it }
+    }
+
+    private fun publish(tasks: Map<Int, PendingDownload>) {
+        val running = tasks.filterValues { it.running }.keys.toMutableSet()
+        val ordered = tasks.entries.sortedBy { it.value.group }.associate { (id, task) ->
+            if (task.waiting && running.size < SAVE_SLOTS) {
+                running.add(id)
+                id to task.copy(running = true)
+            } else id to task
+        }
+        items = ordered
+        admitted.value = running
+        persist(Json.encodeToString(ordered))
+    }
+
+    @Synchronized
+    fun move(id: Int, expected: PendingDownload, move: QueueMove) {
+        if (items[id] !== expected || !(expected.waiting || expected.status == TransferStatus.PAUSED)) return
+        val order = items.keys.toMutableList()
+        val from = order.indexOf(id)
+        val to = when (move) {
+            QueueMove.UP -> from - 1
+            QueueMove.DOWN -> from + 1
+            QueueMove.FIRST -> order.indexOfFirst { items.getValue(it).group == expected.group }
+        }
+        if (to == from || to !in order.indices || items.getValue(order[to]).group != expected.group) return
+        order.removeAt(from)
+        order.add(to, id)
+        publish(order.associateWith(items::getValue))
+    }
+
+    @Synchronized
+    fun restorePaused(id: Int, task: PendingDownload) {
+        if (id > 0 && id !in items)
+            update(id, task.copy(status = TransferStatus.PAUSED, running = false, reason = null))
+    }
 
     fun ids(status: TransferStatus) = items.filterValues { it.status == status }.keys
 
     private fun update(id: Int, task: PendingDownload?) {
         if (items[id] == task) return
-        items = if (task == null) items - id else items + (id to task)
-        persist(Json.encodeToString(items))
+        publish(if (task == null) items - id else items + (id to task))
     }
 
     @Synchronized
-    fun start(id: Int, verifying: Boolean = false) {
+    fun start(id: Int, verifying: Boolean = false, reader: Boolean = false, first: Boolean = false) {
+        if (items[id]?.status == TransferStatus.ACTIVE) return
         if (verifying && items.values.none { it.verifying && it.status == TransferStatus.ACTIVE })
             lastChecks = emptyMap()
-        update(id, PendingDownload(TransferStatus.ACTIVE, verifying = verifying))
+        val old = items[id]?.takeIf { it.verifying == verifying }
+        val task = PendingDownload(TransferStatus.ACTIVE, old?.completed ?: 0, old?.total ?: 0,
+            verifying = verifying, running = reader)
+        if (first) publish(mapOf(id to task) + (items - id)) else update(id, task)
     }
 
     var lastChecks by mutableStateOf(emptyMap<Int, Int>())
@@ -85,15 +162,20 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
 
     @Synchronized
     fun pause(id: Int, state: DownloadState?): Boolean {
-        if (items[id]?.status != TransferStatus.ACTIVE) return false
-        // The last page may have arrived between a tap and the service command.
-        if (state is DownloadState.Complete || state is DownloadState.Failed || state is DownloadState.NotFound)
-            return false
-        val pages = state as? DownloadState.Downloading
-        val total = pages?.total ?: (state as? DownloadState.Packing)?.total ?: 0
-        update(id, PendingDownload(TransferStatus.PAUSED, pages?.completed ?: total, total,
-            verifying = items[id]?.verifying == true))
+        val task = items[id]?.paused(state) ?: return false
+        update(id, task)
         return true
+    }
+
+    @Synchronized
+    fun pauseAll(exclude: Set<Int> = emptySet(), state: (Int) -> DownloadState?): List<Int> {
+        // One transition, so stopping the first worker cannot start a waiting one.
+        val paused = mutableListOf<Int>()
+        val next = items.mapValues { (id, task) ->
+            if (id in exclude) task else task.paused(state(id))?.also { paused.add(id) } ?: task
+        }
+        if (paused.isNotEmpty()) publish(next)
+        return paused
     }
 
     @Synchronized
