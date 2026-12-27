@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.Flow
 import xyz.quaver.pupil.favorites
 import xyz.quaver.pupil.favoritesState
 
@@ -30,7 +31,7 @@ import xyz.quaver.pupil.favoritesState
  * its reverse.
  *
  * A gallery unfavourited from its own card keeps its place until the list is
- * built again -- a pull to refresh, or the next time the app starts. The star
+ * built again after a batch removal, refresh or restart. The star
  * empties where it was tapped, which is the answer the tap was after; taking
  * the card away as well moves everything below it up under the finger, and
  * leaves nothing to tap again when the star was a mistake.
@@ -40,19 +41,40 @@ import xyz.quaver.pupil.favoritesState
 class FavoritesViewModel(application: Application) :
     LocalGalleryListViewModel(application, "Favorites", favoritesState) {
 
-    private var shown: List<Int> = emptyList()
+    // The superclass can start the first IO load during construction.
+    @Volatile private var shown: FavoriteRows? = null
 
-    override fun localIDs(): List<Int> {
-        shown = favorites.items.asReversed().filterNot(shown::contains) + shown
-        return shown
+    private fun rows(): FavoriteRows {
+        // A load racing a removal must never mark the pre-removal list as current.
+        val batch = favorites.removalBatch
+        return (shown ?: FavoriteRows()).update(favorites.items, batch)
     }
 
-    // Holding the unfavourited IDs means the set this answers for changes only
-    // when one is added, so a removal no longer reloads the page it is on.
-    override fun source() = snapshotFlow { favorites.items.toSet() + shown }
+    override fun localIDs(): List<Int> = rows().also { shown = it }.ids
+
+    // Observe the same rows the loader will use. If an optimistic removal
+    // fails, DataStore restoring the IDs must trigger a second load.
+    override fun source(): Flow<*> = snapshotFlow { rows() }
 
     override fun refresh() {
-        shown = emptyList()
+        shown = null
         super.refresh()
+    }
+}
+
+internal data class FavoriteRows(val ids: List<Int> = emptyList(), val batch: Long = 0L) {
+    fun update(stored: List<Int>, removalBatch: Long): FavoriteRows {
+        // A bulk action ends the per-card undo window, even if it came from
+        // Search or History. Rebuild in the store's newest-first order.
+        if (batch != removalBatch || ids.isEmpty()) return FavoriteRows(stored.reversed(), removalBatch)
+
+        val visible = ids.toHashSet()
+        val arrivals = stored.asReversed().filterNot(visible::contains)
+        if (arrivals.isEmpty()) return this
+
+        // A rolled-back batch may reinsert items in the middle of a page.
+        // Keep the old order only while there are still unstarred cards.
+        return if (stored.size == visible.size + arrivals.size) FavoriteRows(stored.reversed(), batch)
+            else FavoriteRows(arrivals + ids, batch)
     }
 }

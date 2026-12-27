@@ -2,6 +2,7 @@ package xyz.quaver.pupil.util
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
@@ -35,6 +36,13 @@ internal data class AutoBackupPlan(
     val days: Int = 1,
     val keep: Int = 7,
 ) {
+    // Editing the interval or retention must not authorize a saved location.
+    fun editSchedule(change: (AutoBackupPlan) -> AutoBackupPlan): AutoBackupPlan =
+        change(this).also {
+            require(it.folder == folder && it.label == label)
+            require(!it.enabled || enabled)
+        }
+
     fun validate() {
         require(!enabled || folder.startsWith("content://"))
         require(days in backupIntervals && keep in backupCounts)
@@ -189,7 +197,17 @@ internal class AutoBackups private constructor(private val app: Application) {
         if (plan.folder.isNotEmpty()) AutoBackupWorker.schedule(app, plan)
     }
 
-    suspend fun configure(change: (AutoBackupPlan) -> AutoBackupPlan) = access.withLock {
+    // WorkManager may run a newly enabled job immediately. Validate the chosen
+    // tree and persist its grant before publishing the enabled plan.
+    suspend fun selectFolder(uri: Uri) {
+        val label = app.contentResolver.selectBackupFolder(uri)
+        updatePlan { it.copy(enabled = true, folder = uri.toString(), label = label) }
+    }
+
+    suspend fun configure(change: (AutoBackupPlan) -> AutoBackupPlan) =
+        updatePlan { it.editSchedule(change) }
+
+    private suspend fun updatePlan(change: (AutoBackupPlan) -> AutoBackupPlan) = access.withLock {
         val old = state.first()
         val plan = change(old.plan).also { it.validate() }
         val issue = if (plan.folder == old.plan.folder) old.issue else BackupIssue.NONE

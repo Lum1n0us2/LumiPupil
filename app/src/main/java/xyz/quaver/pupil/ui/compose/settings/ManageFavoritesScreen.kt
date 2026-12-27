@@ -171,8 +171,10 @@ private fun AutomaticBackupPreferences(model: BackupViewModel) {
         checked = plan.enabled,
         enabled = !model.busy,
         onCheckedChange = { enabled ->
-            if (enabled && plan.folder.isEmpty()) choose()
-            else model.configureBackup { it.copy(enabled = enabled) }
+            // The previous tree is only a starting location in the picker.
+            // Cancelling must leave the schedule disabled, even on re-enable.
+            if (enabled) choose()
+            else model.configureBackup { it.copy(enabled = false) }
         },
     )
     if (!plan.enabled) return

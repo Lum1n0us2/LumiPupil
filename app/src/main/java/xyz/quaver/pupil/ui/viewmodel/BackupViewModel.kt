@@ -25,7 +25,6 @@ import xyz.quaver.pupil.util.BackupPreview
 import xyz.quaver.pupil.util.currentBackup
 import xyz.quaver.pupil.util.readBackup
 import xyz.quaver.pupil.util.restoreBackup
-import xyz.quaver.pupil.util.selectBackupFolder
 import xyz.quaver.pupil.util.updateTranslations
 
 internal class BackupViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -38,10 +37,7 @@ internal class BackupViewModel(private val app: Application) : AndroidViewModel(
     val automaticState = automatic.state.catch { emit(AutoBackupState(issue = BackupIssue.SAVE)) }
 
     fun selectFolder(uri: Uri) = runTask(R.string.auto_backup_folder_error) {
-        withContext(Dispatchers.IO) {
-            val label = app.contentResolver.selectBackupFolder(uri)
-            automatic.configure { it.copy(enabled = true, folder = uri.toString(), label = label) }
-        }
+        withContext(Dispatchers.IO) { automatic.selectFolder(uri) }
     }
 
     fun configureBackup(change: (AutoBackupPlan) -> AutoBackupPlan) = runTask(R.string.auto_backup_folder_error) {

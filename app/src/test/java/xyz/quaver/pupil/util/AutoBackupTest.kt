@@ -64,6 +64,28 @@ class AutoBackupTest {
         assertEquals(settings, Json.decodeFromString<AutoBackupState>(serialized))
     }
 
+    @Test fun disabledScheduleCannotReactivateTheRememberedFolder() {
+        val previous = enabled.copy(days = 7, label = "Previous")
+        val off = previous.editSchedule { it.copy(enabled = false) }
+        // A disabled plan persisted by an older version can still have a URI.
+        val saved = Json.decodeFromString<AutoBackupPlan>(Json.encodeToString(AutoBackupPlan.serializer(), off))
+        assertFalse(saved.enabled)
+        assertEquals(previous.folder, saved.folder)
+        assertTrue(runCatching { saved.editSchedule { it.copy(enabled = true) } }.isFailure)
+        assertTrue(runCatching {
+            previous.editSchedule { it.copy(folder = "content://provider/tree/b") }
+        }.isFailure)
+        assertEquals(off.copy(keep = 10), saved.editSchedule { it.copy(keep = 10) })
+        assertEquals(previous.copy(days = 3), previous.editSchedule { it.copy(days = 3) })
+    }
+
+    @Test fun disabledWorkerCannotWriteEvenWithAValidPreviousFolder() = runTest {
+        val state = AutoBackupState(plan = enabled.copy(enabled = false))
+        assertTrue(runCatching { snapshot(state) }.isFailure)
+        assertTrue(folder.files.isEmpty())
+        assertTrue(folder.removed.isEmpty())
+    }
+
     @Test fun trimsOldestOwnedFilesOnlyAfterNewSnapshotAndReceiptAreSafe() = runTest {
         folder.files["manual"] = byteArrayOf(1)
         var state = AutoBackupState(plan = enabled)

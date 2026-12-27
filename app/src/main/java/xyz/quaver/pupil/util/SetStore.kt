@@ -20,6 +20,7 @@ package xyz.quaver.pupil.util
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -67,6 +68,11 @@ class SetStore<T : Any>(
     var items: List<T> by mutableStateOf(emptyList())
         private set
 
+    // A selection can remove a single item too. Observers cannot infer a
+    // bulk action from the number of changed entries or the active screen.
+    internal var removalBatch by mutableLongStateOf(0L)
+        private set
+
     val size: Int get() = items.size
 
     fun init(context: Context) {
@@ -111,7 +117,12 @@ class SetStore<T : Any>(
         update { it - values.toSet() + values }
     }
 
-    fun removeAll(oldItems: Collection<T>) = update { it - oldItems.map(::key).toSet() }
+    fun removeAll(oldItems: Collection<T>) {
+        if (oldItems.isEmpty()) return
+        val removed = oldItems.map(::key).toSet()
+        update { it - removed }
+        removalBatch++
+    }
 
     fun clear() = update { emptyList() }
 
