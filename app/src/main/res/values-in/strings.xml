@@ -28,7 +28,11 @@
 
     <string name="unaccessible_download_folder">Dari Android 11 dan yang lebih baru, folder Unduhan yang sekarang tidak akan bisa diakses dari aplikasi luar. Pindahkan folder Unduhan?</string>
 
-    <string name="notification_denied">Izinkan notifikasi untuk mengunduh galeri di latar belakang dan menerima pemberitahuan saat pembaruan aplikasi siap dipasang.</string>
+    <string name="notification_title">Notifikasi unduhan</string>
+    <string name="notification_denied">Izinkan notifikasi untuk melihat progres atau membatalkan unduhan dari panel notifikasi.</string>
+    <string name="notification_request_again">Minta lagi</string>
+    <string name="notification_settings_hint">Aktifkan notifikasi LumiPupil di setelan perangkat, lalu kembali ke aplikasi untuk melanjutkan.</string>
+    <string name="notification_settings">Buka setelan</string>
 
     <string name="main_drawer_home">Beranda</string>
     <string name="main_drawer_history">Riwayat</string>

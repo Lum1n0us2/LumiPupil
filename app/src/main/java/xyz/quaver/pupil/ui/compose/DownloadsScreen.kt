@@ -47,7 +47,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +58,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.services.DownloadService
@@ -87,8 +94,41 @@ fun DownloadsScreen(
         onBrowse = onBrowse,
         emptyMessage = stringResource(R.string.downloads_empty),
         noMatchMessage = stringResource(R.string.downloads_no_match),
-        leadingContent = { DownloadControls() },
+        leadingContent = {
+            Column {
+                DownloadFolderWarning()
+                DownloadControls()
+            }
+        },
     )
+}
+
+/** A card can be reinserted or its tree permission restored while the app is open. */
+@Composable
+private fun DownloadFolderWarning() {
+    val manager = DownloadManager.getInstance(LocalContext.current.applicationContext)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val queue = manager.queue
+    var available by remember(queue) { mutableStateOf(true) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(queue, lifecycle, retry) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            available = withContext(Dispatchers.IO) { manager.refreshDownloadFolder() }
+        }
+    }
+    if (!available) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.storage_scan_failed),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = { retry++ }) { Text(stringResource(R.string.reader_fab_retry)) }
+        }
+    }
 }
 
 /** Independent of the search, current page and even whether a folder could be created. */

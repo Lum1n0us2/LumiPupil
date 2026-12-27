@@ -20,6 +20,9 @@ package xyz.quaver.pupil.util.downloader
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
@@ -75,13 +78,19 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
             }
     }
 
-    val defaultDownloadFolder = FileX(this, getExternalFilesDir(null)!!)
+    val defaultDownloadFolder: FileX by lazy {
+        FileX(this, getExternalFilesDir(null) ?: throw IOException("Default storage unavailable"))
+    }
+
+    // Only an explicit default selection may resolve to the app's own directory.
+    // Opening a tree can fail temporarily, even for an existing persisted grant.
+    private fun selectedFolder(): FileX? = runCatching {
+        val selected = settings.value.downloadFolder
+        if (selected.isEmpty()) defaultDownloadFolder else FileX(this, selected)
+    }.getOrNull()
 
     val downloadFolder: FileX
-        get() = settings.value.downloadFolder
-            .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { FileX(this, it) }.getOrNull() }
-            ?: defaultDownloadFolder
+        get() = selectedFolder() ?: throw IOException("Download folder unavailable")
 
     // documentfilex appends a child to a file URI as if it were already encoded, so
     // a gallery title with a `%` in it decodes into a different path, or into one
@@ -112,7 +121,13 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
     // A paused item must never silently resume into a different destination.
     internal val queue: DownloadQueue
-        @Synchronized get() = queueFor(settings.value.downloadFolder.ifEmpty { defaultDownloadFolder.uri.toString() })
+        @Synchronized get() = queueFor(settings.value.downloadFolder.ifEmpty {
+            // The queue is private. Its key is still needed when the primary
+            // volume is detached, but that does not authorize writing to it.
+            selectedFolder()?.uri?.toString() ?: Uri.fromFile(
+                File(Environment.getExternalStorageDirectory(), "Android/data/$packageName/files")
+            ).toString()
+        })
 
     fun isPending(galleryID: Int): Boolean = galleryID in queue.items
 
@@ -127,8 +142,8 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
 
     @Synchronized
     fun ownsReservation(galleryID: Int, folder: String): Boolean {
-        val root = downloadFolder
-        if (downloadFolderMapState(root).value[galleryID] != folder) return false
+        val root = selectedFolder() ?: return false
+        if (downloadFolderMapState(root).value[galleryID] != folder || loadedRoot != root.uri) return false
         val target = root.directChild(folder) ?: return false
         return if (isArchiveName(folder)) !target.exists() || target.isFile
             else target.isDirectory && (target.list()?.isEmpty() == true || target.ownedMetadata(galleryID, false) != null)
@@ -140,7 +155,8 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun hasPendingSaveAnywhere(galleryID: Int): Boolean =
         isPending(galleryID) || hasPendingSaveElsewhere(galleryID)
 
-    private var prevDownloadFolder: FileX? = null
+    private var loadedRoot: Uri? = null
+    private var visibleFolder: String? = null
 
     // An ordered map in snapshot state, rather than a SnapshotStateMap: a screen
     // listing the downloads has to follow them being added and removed from the
@@ -156,34 +172,75 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     val downloadFolderMap: Map<Int, String>
         get() = downloadFolderMapState().value
 
-    @Synchronized
-    private fun downloadFolderMapState(root: FileX = downloadFolder): MutableState<Map<Int, String>> {
-        if (prevDownloadFolder != root) {
-            prevDownloadFolder = root
-
-            val data = runCatching {
-                root.directChild(".download")?.takeIf { it.isFile }?.readText()?.let {
-                    Json.decodeFromString<Map<Int, String>>(it).safeDownloadEntries()
-                }
-            }.getOrNull()
-
-            // A reader can be inside a read-only snapshot, which refuses writes.
-            // The value it goes on to see is the one its snapshot was taken with;
-            // the write lands globally and wakes the observers.
-            Snapshot.global { downloadFolderMapInstance.value = data.orEmpty() }
+    // FileX.list() can turn a failed provider query into an empty list. An
+    // unconfirmed lookup must not allow a new empty index to replace an old one.
+    private fun FileX.indexAbsent(): Boolean {
+        if (this is RawFileX) return list()?.contains(".download") == false
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            uri, DocumentsContract.getTreeDocumentId(uri),
+        )
+        val fields = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        contentResolver.query(children, fields, null, null, null)?.use { rows ->
+            while (rows.moveToNext()) if (rows.getString(0) == ".download") return false
+            return !rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
+                !rows.extras.containsKey(DocumentsContract.EXTRA_ERROR)
         }
+        return false
+    }
 
+    private fun FileX.readIndex(): Map<Int, String>? = runCatching {
+        if (!isDirectory || !canRead()) return null
+        val index = directChild(".download")
+        if (index == null || !index.exists()) return if (indexAbsent()) emptyMap() else null
+        if (!index.isFile) return null
+        Json.decodeFromString<Map<Int, String>>(index.readText() ?: return null).safeDownloadEntries()
+    }.getOrNull()
+
+    @Synchronized
+    private fun downloadFolderMapState(root: FileX? = selectedFolder()): MutableState<Map<Int, String>> {
+        val folder = settings.value.downloadFolder
+        if (root != null && loadedRoot == root.uri && visibleFolder == folder) return downloadFolderMapInstance
+
+        val data = root?.readIndex()
+        loadedRoot = if (data != null) root.uri else null
+        // Preserve the last good view of this folder during an outage. Never
+        // publish another location's entries or memoize a failed lookup.
+        if (data != null || visibleFolder != folder) {
+            visibleFolder = folder
+            Snapshot.global {
+                val next = data.orEmpty()
+                if (downloadFolderMapInstance.value.entries.toList() != next.entries.toList())
+                    downloadFolderMapInstance.value = next
+            }
+        }
         return downloadFolderMapInstance
     }
+
+    @Synchronized
+    internal fun refreshDownloadFolder(): Boolean {
+        loadedRoot = null
+        downloadFolderMapState()
+        return loadedRoot != null
+    }
+
+    private fun writable(root: FileX): Boolean = runCatching {
+        root.isDirectory && root.canRead() && root.canWrite()
+    }.getOrDefault(false)
 
     /** Rewrites `.download`, whose key order is the order things were downloaded. */
     @Synchronized
     private fun update(root: FileX = downloadFolder, transform: (Map<Int, String>) -> Map<Int, String>) {
         val state = downloadFolderMapState(root)
-        val folders = transform(state.value)
+        if (loadedRoot != root.uri) throw IOException("Download index unavailable")
+        writeIndex(root, transform(state.value))
+    }
+
+    private fun writeIndex(root: FileX, folders: Map<Int, String>) {
+        if (!writable(root)) throw IOException("Download folder unavailable")
         val index = root.directChild(".download") ?: throw IOException("Invalid download index")
         index.writeRecord(Json.encodeToString(folders).encodeToByteArray())
-        state.value = folders
+        loadedRoot = root.uri
+        downloadFolderMapInstance.value = folders
     }
 
     /** Replaces every entry, for the settings screen rebuilding them from the folders. */
@@ -198,7 +255,14 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         if (pending.values.any { it.status == TransferStatus.ACTIVE }) return false
         val merged = mergeRecoveredFolders(original, recovered, pending.keys)
         if (merged.isEmpty() && original.isNotEmpty()) return false
-        update(root) { merged }
+        if (loadedRoot != root.uri) {
+            // Manual recovery can replace malformed JSON after a successful
+            // scan, but a read failure alone never authorizes replacement.
+            if (merged.isEmpty() || pending.keys.any { it !in merged }) return false
+            val text = root.directChild(".download")?.takeIf { it.isFile }?.readText() ?: return false
+            if (runCatching { Json.decodeFromString<Map<Int, String>>(text) }.isSuccess) return false
+        }
+        writeIndex(root, merged)
         return true
     }
 
@@ -221,10 +285,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun isSaved(galleryID: Int): Boolean = downloadFolderMap.containsKey(galleryID)
 
     @Synchronized
-    fun getDownloadFolder(galleryID: Int): FileX? = downloadFolder.let { root ->
+    fun getDownloadFolder(galleryID: Int): FileX? = selectedFolder()?.let { root ->
         downloadFolderMapState(root).value[galleryID]
             ?.takeUnless { isArchiveName(it) }
-            ?.let { root.directChild(it) }
+            ?.let { if (loadedRoot == root.uri) root.directChild(it) else null }
     }
 
     /**
@@ -232,10 +296,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      * only exists once the gallery is complete and has been packed into it.
      */
     @Synchronized
-    fun getDownloadArchive(galleryID: Int): FileX? = downloadFolder.let { root ->
+    fun getDownloadArchive(galleryID: Int): FileX? = selectedFolder()?.let { root ->
         downloadFolderMapState(root).value[galleryID]
             ?.takeIf { isArchiveName(it) }
-            ?.let { root.directChild(it) }
+            ?.let { if (loadedRoot == root.uri) root.directChild(it) else null }
     }
 
     /**
@@ -250,7 +314,8 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
      * already has behind under a name nothing points at.
      */
     suspend fun addDownloadFolder(galleryID: Int): Boolean = withContext(Dispatchers.IO) {
-        if (hasPendingSaveElsewhere(galleryID)) return@withContext false
+        val root = selectedFolder() ?: return@withContext false
+        if (!writable(root) || hasPendingSaveElsewhere(galleryID)) return@withContext false
         val formatted = if (isSaved(galleryID)) null else
             Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()?.formatDownloadFolder()
 
@@ -261,7 +326,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     private fun register(galleryID: Int, formatted: String?): Boolean {
         val root = downloadFolder
         val folders = downloadFolderMapState(root).value
-        if (hasPendingSaveElsewhere(galleryID)) return false
+        if (loadedRoot != root.uri || !writable(root) || hasPendingSaveElsewhere(galleryID)) return false
         var base = formatted
         var archive = settings.value.downloadArchive
         folders[galleryID]?.let { name ->
@@ -387,9 +452,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     // the manager lock, so an unrelated cache lookup can proceed during deletion.
     fun deleteDownloadFolder(galleryID: Int, deleteCache: Boolean = false): Boolean {
         return try {
-            val root = settings.value.downloadFolder.takeIf { it.isNotEmpty() }
-                ?.let { FileX(this, it) } ?: defaultDownloadFolder
+            val root = selectedFolder() ?: return false
+            if (!writable(root)) return false
             val name = downloadFolderMapState(root).value[galleryID]
+            if (loadedRoot != root.uri) return false
             if (name != null) {
                 val target = root.directChild(name) ?: return false
                 if (target.exists()) {

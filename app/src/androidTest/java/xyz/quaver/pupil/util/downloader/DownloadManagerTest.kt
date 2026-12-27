@@ -97,6 +97,74 @@ class DownloadManagerTest {
     )
 
     @Test
+    fun mountedLaterLoadsOriginalIndexAndKeepsTheSelectedQueue(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val selected = File(workingFolder, "card")
+        val uri = selected.toUri().toString()
+        settings.update { it.copy(downloadFolder = uri) }
+        val queue = manager.queue
+        queue.start(GALLERY_ID)
+        try {
+            assertFalse(manager.refreshDownloadFolder())
+            assertTrue(manager.downloadFolderMap.isEmpty())
+            assertFalse(manager.addDownloadFolder(GALLERY_ID))
+            assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+            assertFalse(selected.exists())
+            assertEquals(uri, settings.value.downloadFolder)
+            assertTrue(manager.isPending(GALLERY_ID))
+
+            assertTrue(selected.mkdir())
+            val initial = mapOf(GALLERY_ID to "book.zip")
+            val record = File(selected, ".download").apply { writeText(Json.encodeToString(initial)) }
+            assertEquals(initial, manager.downloadFolderMap)
+            assertTrue(manager.queue === queue)
+            assertTrue(manager.isPending(GALLERY_ID))
+
+            val detached = File(workingFolder, "detached")
+            assertTrue(selected.renameTo(detached))
+            assertFalse(manager.refreshDownloadFolder())
+            assertEquals(initial, manager.downloadFolderMap)
+            assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+            assertFalse(selected.exists())
+            assertTrue(detached.renameTo(selected))
+            assertTrue(manager.refreshDownloadFolder())
+            assertEquals(initial, manager.downloadFolderMap)
+            assertEquals(Json.encodeToString(initial), record.readText())
+        } finally {
+            queue.remove(GALLERY_ID)
+        }
+    }
+
+    @Test
+    fun invalidProviderNeverBorrowsTheDefaultFolderOrAnotherIndex(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val local = settings.value.downloadFolder
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to "book.zip"))
+        val badUri = "content://offline.example/invalid"
+        settings.update { it.copy(downloadFolder = badUri) }
+        assertFalse(manager.refreshDownloadFolder())
+        assertFalse(manager.isSaved(GALLERY_ID))
+        assertFalse(manager.addDownloadFolder(GALLERY_ID))
+        assertFalse(manager.deleteDownloadFolder(GALLERY_ID))
+        assertEquals(badUri, settings.value.downloadFolder)
+        settings.update { it.copy(downloadFolder = local) }
+        assertEquals(mapOf(GALLERY_ID to "book.zip"), manager.downloadFolderMap)
+    }
+
+    @Test
+    fun unreadableIndexIsNotReplacedWithAnEmptyOne() {
+        val manager = DownloadManager.getInstance(context)
+        val index = File(workingFolder, ".download").apply { writeText("{") }
+        assertFalse(manager.refreshDownloadFolder())
+        assertTrue(runCatching { manager.restoreDownloadOrder() }.isFailure)
+        assertEquals("{", index.readText())
+        val initial = mapOf(GALLERY_ID to "book")
+        assertTrue(manager.replaceRecoveredFolders(manager.downloadFolder, manager.downloadFolderMap, initial))
+        assertEquals(initial, manager.downloadFolderMap)
+        assertEquals(Json.encodeToString(initial), index.readText())
+    }
+
+    @Test
     fun legacyBlankIndexNeverResolvesToTheDownloadRoot() {
         File(workingFolder, ".download").writeText(Json.encodeToString(mapOf(GALLERY_ID to "", 2 to "other")))
         val other = File(workingFolder, "other").apply { mkdir() }

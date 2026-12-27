@@ -29,7 +29,11 @@
 
     <string name="unaccessible_download_folder">从 Android 11 起，当前的下载文件夹无法被外部应用访问。要更改下载文件夹吗？</string>
 
-    <string name="notification_denied">请允许通知，以便在后台下载作品，并在应用更新准备好安装时收到提醒。</string>
+    <string name="notification_title">下载通知</string>
+    <string name="notification_denied">允许通知后，可在通知栏查看下载进度或取消下载。</string>
+    <string name="notification_request_again">再次请求</string>
+    <string name="notification_settings_hint">请在设备设置中允许 LumiPupil 发送通知，返回应用后即可开始下载。</string>
+    <string name="notification_settings">打开通知设置</string>
 
     <string name="main_drawer_home">首页</string>
     <string name="main_drawer_history">历史记录</string>

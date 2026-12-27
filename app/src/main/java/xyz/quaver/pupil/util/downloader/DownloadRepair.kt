@@ -190,7 +190,7 @@ private suspend fun Cache.verifyPages(
     onPage: (Int) -> Unit,
     onPacking: () -> Unit,
     fetch: suspend (Int, GalleryFiles) -> ByteArray,
-): Int {
+): Int = SpaceReservation().use { space ->
     val pages = record.validatePages(galleryID)
     val local = cacheFolder
     val info = record.galleryInfo
@@ -256,10 +256,12 @@ private suspend fun Cache.verifyPages(
             receipts.find(i, name, record.pageChecksums[i], check)?.let { replacements[i] = it }
         }
         // Already staged pages take space in the new ZIP, but need no more cache space.
-        val missing = broken.sumOf { if (it in replacements) 0L else estimatedPageBytes(gallery.files[it]) }
-        val packedBytes = bytes + missing + replacements.values.sumOf { it.bytes }
-        checkDownloadSpace(if (zip != null) spaceAt(local) else null, spaceAt(destination), missing,
-            if (zip != null) zipSpace(packedBytes, pages.size + 1) else 0L)
+        val estimates = LongArray(pages.size)
+        for (i in broken) if (i !in replacements) estimates[i] = estimatedPageBytes(gallery.files[i])
+        val packedBytes = bytes + estimates.sum() + replacements.values.sumOf { it.bytes }
+        space.reserve(estimates, if (zip != null) zipSpace(packedBytes, pages.size + 1) else 0L) {
+            (if (zip != null) spaceAt(local) else null) to spaceAt(destination)
+        }
         val names = pages.filterNotNull().toMutableSet()
         for (i in broken) {
             requireCurrent()
@@ -290,6 +292,7 @@ private suspend fun Cache.verifyPages(
                 file.writeRecord(body)
                 file.inspect(body.pageChecksum(), check) ?: throw InvalidDownload()
             }
+            space.pageSaved(i, digest.bytes)
             if (receipts != null && reusable == null && sum != digest.crc)
                 receipts.remember(i, name, digest)
             pages[i] = name
@@ -301,7 +304,7 @@ private suspend fun Cache.verifyPages(
         requireCurrent()
         if (zip != null) {
             onPacking()
-            writeRepairedZip(manager, target, zip, record, broken.toSet(), bytes, ::requireCurrent)
+            writeRepairedZip(manager, target, zip, record, broken.toSet(), bytes, space, ::requireCurrent)
             local.writeGalleryMetadata(record, savedFolder = false)
             receipts?.clear()
         }
@@ -333,7 +336,7 @@ private suspend fun Cache.verifyPages(
         }?.forEach { it.delete() }
     }
     metadata = record
-    return broken.size
+    broken.size
 }
 
 private fun Cache.writeRepairedZip(
@@ -343,17 +346,21 @@ private fun Cache.writeRepairedZip(
     record: Metadata,
     replacements: Set<Int>,
     bytes: Long,
+    space: SpaceReservation,
     check: () -> Unit,
 ) {
     val pages = record.imageList!!.map { it ?: throw InvalidDownload() }
     val manifest = Json.encodeToString(record).encodeToByteArray()
-    checkSpace(spaceAt(manager.downloadFolder), zipSpace(bytes + manifest.size, pages.size + 1), packing = true)
+    val destination = manager.downloadFolder
+    space.reserve(longArrayOf(), zipSpace(bytes + manifest.size, pages.size + 1)) {
+        null to spaceAt(destination)
+    }
     val token = UUID.randomUUID()
     val part = manager.downloadFolderChild("LumiPupil-$token.part")
     if (!part.createNewFile()) throw IOException("Cannot create repaired archive")
     try {
         val stream = part.outputStream() ?: throw IOException("Cannot write repaired archive")
-        ZipOutputStream(stream.buffered()).use { output ->
+        ZipOutputStream(ArchiveOutput(stream, space::packed).buffered()).use { output ->
             output.setLevel(Deflater.NO_COMPRESSION)
             output.putNextEntry(ZipEntry(".metadata"))
             output.write(manifest)

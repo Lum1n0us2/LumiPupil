@@ -24,8 +24,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -51,7 +49,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
-import xyz.quaver.io.FileX
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.evaluationContext
 import xyz.quaver.pupil.hitomi.parseQueryLine
@@ -347,21 +344,6 @@ class Pupil : Application(), SingletonImageLoader.Factory {
                 .build()
         )
         thread { File(cacheDir, "hitomi-http").deleteRecursively() }
-
-        try {
-            settings.value.downloadFolder.also {
-                if (it.startsWith("content://"))
-                    contentResolver.takePersistableUriPermission(
-                        Uri.parse(it),
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-
-                if (!FileX(this, it).canWrite())
-                    throw Exception()
-            }
-        } catch (e: Exception) {
-            settings.update { it.copy(downloadFolder = "") }
-        }
 
         if (!Preferences["reset_secure", false]) {
             settings.update { it.copy(securityMode = false) }

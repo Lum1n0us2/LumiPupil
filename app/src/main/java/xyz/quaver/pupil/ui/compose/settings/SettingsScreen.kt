@@ -214,6 +214,7 @@ private fun SettingsScreen(
             title = stringResource(R.string.settings_download_folder),
             summary = remember(current.downloadFolder) {
                 runCatching { DownloadManager.getInstance(context).downloadFolder.canonicalPath }.getOrNull()
+                    ?: current.downloadFolder
             },
             onClick = { dialog = SettingsDialog.DOWNLOAD_LOCATION },
         )

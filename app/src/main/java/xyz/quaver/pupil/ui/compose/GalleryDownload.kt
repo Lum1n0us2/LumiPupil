@@ -18,11 +18,6 @@
 
 package xyz.quaver.pupil.ui.compose
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +37,6 @@ import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.isSavedArchive
 import xyz.quaver.io.util.getChild
-import xyz.quaver.pupil.util.requestNotificationPermission
 
 /** A gallery's download, as the list and the detail page show it. */
 sealed interface GalleryDownload {
@@ -116,22 +110,15 @@ fun rememberGalleryDownload(galleryID: Int): GalleryDownload {
  * user nothing to watch or cancel.
  */
 @Composable
-fun rememberSaveAction(galleryID: Int, priority: Boolean = false): () -> Unit {
+fun rememberSaveAction(
+    galleryID: Int,
+    priority: Boolean = false,
+    onStarted: () -> Unit = {},
+): () -> Unit {
     val context = LocalContext.current
-    return rememberDownloadPermission { DownloadService.download(context, galleryID, priority, save = true) }
-}
-
-/** The same permission prompt covers a single command or the entire selection. */
-@Composable
-internal fun rememberDownloadPermission(onGranted: () -> Unit): () -> Unit {
-    val activity = LocalContext.current.findActivity()
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) onGranted() }
-
-    return {
-        if (activity == null) onGranted()
-        else requestNotificationPermission(activity, launcher, ifGranted = onGranted)
+    return rememberDownloadPermission {
+        DownloadService.download(context, galleryID, priority, save = true)
+        onStarted()
     }
 }
 
@@ -183,10 +170,4 @@ fun RemoveDownloadDialog(
             }
         },
     )
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

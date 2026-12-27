@@ -370,7 +370,10 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
      *
      * @return whether the archive now holds the gallery.
      */
-    suspend fun saveToArchive(keepImages: Boolean): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveToArchive(keepImages: Boolean): Boolean =
+        SpaceReservation().use { saveToArchive(keepImages, it) }
+
+    internal suspend fun saveToArchive(keepImages: Boolean, space: SpaceReservation): Boolean = withContext(Dispatchers.IO) {
         checkDestination()
         val archive = downloadArchive ?: return@withContext false
 
@@ -382,7 +385,10 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         writeMetadata(source)
         val files = listOf(source.getChild(".metadata")) + names.map { source.getChild(it) }
         val manager = DownloadManager.getInstance(this@Cache)
-        checkSpace(spaceAt(manager.downloadFolder), zipSpace(files.sumOf { it.length() }, files.size), packing = true)
+        val destination = manager.downloadFolder
+        space.reserve(longArrayOf(), zipSpace(files.sumOf { it.length() }, files.size)) {
+            null to spaceAt(destination)
+        }
         val part = manager.downloadFolderChild("LumiPupil-${UUID.randomUUID()}.part")
 
         // A full disk can fail even on close, while writing the ZIP directory.
@@ -390,7 +396,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         if (!part.createNewFile()) throw IOException("Cannot create temporary ZIP")
         var published = false
         try {
-            packArchive(part, files) { ensureActive() }
+            packArchive(part, files, onWritten = space::packed) { ensureActive() }
             val size = part.length()
             ensureActive()
             if (downloadArchive?.uri != archive.uri || archive.exists() || !part.renameTo(archive))
@@ -470,8 +476,11 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                 } else if (candidate != null) {
                     checkDestination()
                     if (downloadFolder?.uri != destination.uri) throw IOException("Download folder changed")
-                    checkSpace(spaceAt(DownloadManager.getInstance(this@Cache).downloadFolder), candidate.bytes)
-                    target.copyPageFrom(staged, candidate, check)
+                    val root = DownloadManager.getInstance(this@Cache).downloadFolder
+                    SpaceReservation().use { copy ->
+                        copy.reserve(longArrayOf(candidate.bytes)) { null to spaceAt(root) }
+                        target.copyPageFrom(staged, candidate, check)
+                    }
                     metadata.pageChecksums[index] = candidate.crc
                     transferred.add(staged)
                     present.add(index)

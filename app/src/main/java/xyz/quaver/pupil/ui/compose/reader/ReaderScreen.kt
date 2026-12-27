@@ -296,7 +296,9 @@ fun ReaderScreen(model: ReaderViewModel) {
             return
         }
 
-        showSpread(((turnTarget ?: listState.firstVisibleItemIndex) + delta).coerceIn(0, spreads.lastIndex))
+        val from = turnTarget ?: listState.firstVisibleItemIndex
+        val target = spreadAfterTurn(from, delta, spreads.size) ?: return
+        showSpread(target)
     }
 
     // Straight there rather than animated: this is a page picked out by hand,
@@ -946,6 +948,10 @@ private fun spreadSize(viewport: IntSize, ratio: Float, padding: Boolean, vertic
         viewport.height,
     )
 }
+
+// Scrolling to the same spread would reset the offset inside a tall webtoon page.
+internal fun spreadAfterTurn(current: Int, delta: Int, count: Int): Int? =
+    (current + delta).takeIf { it != current && it in 0 until count }
 
 internal fun verticalFraction(offset: Int, height: Int): Double? =
     if (height > 0) (offset.toDouble() / height).coerceIn(0.0, 1.0) else null

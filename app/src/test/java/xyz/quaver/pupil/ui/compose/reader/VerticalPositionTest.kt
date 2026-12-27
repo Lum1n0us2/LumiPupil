@@ -5,6 +5,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VerticalPositionTest {
+    @Test fun turningPastEitherEndLeavesTheCurrentScrollPositionAlone() {
+        assertNull(spreadAfterTurn(6, 1, 7))
+        assertNull(spreadAfterTurn(0, -1, 7))
+        assertNull(spreadAfterTurn(0, 1, 1))
+        assertNull(spreadAfterTurn(0, -1, 1))
+        assertNull(spreadAfterTurn(3, 0, 7))
+    }
+
+    @Test fun validTurnsStillReachBothEndsEvenWithRepeatedInput() {
+        val last = requireNotNull(spreadAfterTurn(5, 1, 7))
+        assertEquals(6, last)
+        assertNull(spreadAfterTurn(last, 1, 7))
+        assertEquals(5, spreadAfterTurn(last, -1, 7))
+        assertEquals(0, spreadAfterTurn(1, -1, 7))
+    }
+
     @Test fun offsetScalesWithTheMeasuredImageAndRoundTripsToThePixel() {
         val offset = verticalFraction(2013, 8123)
         assertEquals(2013, verticalPixels(offset, 8123))

@@ -31,7 +31,11 @@
 
     <string name="unaccessible_download_folder">從Android11及以後，默認的下載資料夾沒法被外界的應用訪問。是否要改變下載目的地？</string>
 
-    <string name="notification_denied">請允許通知，以便在背景下載作品，並在應用程式更新準備好安裝時收到提醒。</string>
+    <string name="notification_title">下載通知</string>
+    <string name="notification_denied">允許通知後，即可在通知欄查看下載進度或取消下載。</string>
+    <string name="notification_request_again">再次要求</string>
+    <string name="notification_settings_hint">請在裝置設定中允許 LumiPupil 傳送通知，返回應用程式後即可開始下載。</string>
+    <string name="notification_settings">開啟通知設定</string>
 
     <string name="main_drawer_home">首頁</string>
     <string name="main_drawer_history">歷史記錄</string>

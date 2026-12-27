@@ -22,6 +22,7 @@ import android.os.ParcelFileDescriptor
 import java.io.ByteArrayOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -44,25 +45,14 @@ fun isArchiveName(name: String) = name.endsWith(ARCHIVE_EXTENSION, ignoreCase = 
  * they are compressed already, and a gallery is large enough that the pass would
  * cost seconds for a percent.
  */
-fun packArchive(target: FileX, files: List<FileX>, checkActive: () -> Unit = {}) {
+fun packArchive(
+    target: FileX, files: List<FileX>, onWritten: (Long) -> Unit = {}, checkActive: () -> Unit = {},
+) {
     if (!target.exists()) target.createNewFile()
 
     val stream = target.outputStream() ?: throw IOException("Could not write ${target.name}")
 
-    val counted = object : FilterOutputStream(stream) {
-        var size = 0L
-
-        override fun write(b: Int) {
-            out.write(b)
-            size++
-        }
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            out.write(b, off, len)
-            size += len
-        }
-    }
-
+    val counted = ArchiveOutput(stream, onWritten)
     ZipOutputStream(counted.buffered()).use { zip ->
         zip.setLevel(Deflater.NO_COMPRESSION)
 
@@ -79,6 +69,24 @@ fun packArchive(target: FileX, files: List<FileX>, checkActive: () -> Unit = {})
     }
     target.invalidate()
     if (target.length() != counted.size) throw IOException("Incomplete ZIP")
+}
+
+internal class ArchiveOutput(stream: OutputStream, private val onWritten: (Long) -> Unit) :
+    FilterOutputStream(stream) {
+    var size = 0L
+        private set
+
+    override fun write(b: Int) {
+        out.write(b)
+        size++
+        onWritten(1)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        out.write(b, off, len)
+        size += len
+        onWritten(len.toLong())
+    }
 }
 
 // ZipInputStream alone accepts a ZIP cut short before its central directory.

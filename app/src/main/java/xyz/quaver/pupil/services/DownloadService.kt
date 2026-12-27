@@ -72,12 +72,12 @@ import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.InvalidDownload
 import xyz.quaver.pupil.util.downloader.PendingDownload
 import xyz.quaver.pupil.util.downloader.RepairNetworkFailure
+import xyz.quaver.pupil.util.downloader.SpaceReservation
 import xyz.quaver.pupil.util.downloader.SpaceShortage
 import xyz.quaver.pupil.util.downloader.TransferRequest
 import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.archivedMetadata
 import xyz.quaver.pupil.util.downloader.canStartVerification
-import xyz.quaver.pupil.util.downloader.checkBeforeDownload
 import xyz.quaver.pupil.util.downloader.decodeMetadata
 import xyz.quaver.pupil.util.downloader.defaultPageName
 import xyz.quaver.pupil.util.downloader.imageName
@@ -86,6 +86,7 @@ import xyz.quaver.pupil.util.downloader.isReadablePage
 import xyz.quaver.pupil.util.downloader.isSavedArchive
 import xyz.quaver.pupil.util.downloader.message
 import xyz.quaver.pupil.util.downloader.readablePages
+import xyz.quaver.pupil.util.downloader.reserveDownloadSpace
 import xyz.quaver.pupil.util.downloader.verifyDownload
 
 class DownloadService : Service() {
@@ -208,7 +209,9 @@ class DownloadService : Service() {
                 failure.message?.contains("No space left on device") == true
         }
 
-    private suspend fun downloadImage(galleryID: Int, index: Int, url: String, total: Int, retry: ImageRetry) {
+    private suspend fun downloadImage(
+        galleryID: Int, index: Int, url: String, total: Int, retry: ImageRetry, space: SpaceReservation,
+    ) {
         val image = try {
             fetchImage(galleryID, index, url, retry)
         } catch (e: Exception) {
@@ -225,6 +228,7 @@ class DownloadService : Service() {
         try {
             Cache.getInstance(this, galleryID)
                 .putImage(index, defaultPageName(index, total, ext), image)
+            space.pageSaved(index, image.size.toLong())
         } catch (e: Exception) {
             throw ImageFailure(
                 if (e.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE,
@@ -436,7 +440,7 @@ class DownloadService : Service() {
                     checking && Downloads.reading == galleryID -> showAvailablePages(
                         galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true)
                     )
-                    checking -> Downloads.verificationFailed(galleryID, reason)
+                    checking || failure is SpaceShortage -> Downloads.verificationFailed(galleryID, reason)
                     else -> Downloads.failed(galleryID, reason)
                 }
                 notify(galleryID, requestedSave = save)
@@ -492,7 +496,10 @@ class DownloadService : Service() {
         if (checkNotificationEnabled(this)) notificationManager.notify(id, builder.build())
     }
 
-    private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) {
+    private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean) =
+        SpaceReservation().use { downloadGallery(galleryID, priority, save, it) }
+
+    private suspend fun downloadGallery(galleryID: Int, priority: Boolean, save: Boolean, space: SpaceReservation) {
         cleanCache(this)
 
         // A reader reopening a saved folder or unpacking a ZIP is not a save.
@@ -579,13 +586,13 @@ class DownloadService : Service() {
         present.forEach { index -> Downloads.complete(galleryID, index) }
         val state = Downloads.state(galleryID)
         if (state is DownloadState.Downloading && state.completed < total) {
-            if (folder != null) cache.checkBeforeDownload(galleryInfo.files, present, needsArchive)
+            if (folder != null) cache.reserveDownloadSpace(galleryInfo.files, present, needsArchive, space)
             notification[galleryID]?.setContentTitle(galleryInfo.displayTitle)
             notify(galleryID)
             // Park other workers between images without replaying their commands.
             if (priority) priorityGallery.value = galleryID
             try {
-                downloadImages(galleryID, galleryInfo.getImageUrls())
+                downloadImages(galleryID, galleryInfo.getImageUrls(), space)
             } finally {
                 if (priority) priorityGallery.compareAndSet(galleryID, 0)
             }
@@ -598,7 +605,7 @@ class DownloadService : Service() {
             return
         }
         if (Downloads.state(galleryID) is DownloadState.Packing) {
-            saveArchive(cache, folder)
+            saveArchive(cache, folder, space)
         } else {
             val valid = manager.ownsReservation(galleryID, folder) &&
                 (!archive || manager.getDownloadArchive(galleryID)?.exists() == true)
@@ -623,11 +630,11 @@ class DownloadService : Service() {
         return if (failure.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE
     }
 
-    private suspend fun saveArchive(cache: Cache, folder: String) {
+    private suspend fun saveArchive(cache: Cache, folder: String, space: SpaceReservation) {
         val id = cache.galleryID
         val failure = try {
             if (manager.ownsReservation(id, folder) &&
-                cache.saveToArchive(keepImages = id == Downloads.reading) &&
+                cache.saveToArchive(keepImages = id == Downloads.reading, space = space) &&
                 manager.ownsReservation(id, folder) && manager.getDownloadArchive(id)?.exists() == true
             ) null else DownloadFailure.STORAGE
         } catch (e: Exception) {
@@ -646,7 +653,7 @@ class DownloadService : Service() {
      * okhttp runs concurrently wait in its dispatcher in the order they were made,
      * where a reader that has turned to a later page can no longer overtake them.
      */
-    private suspend fun downloadImages(galleryID: Int, urls: List<String>) = coroutineScope {
+    private suspend fun downloadImages(galleryID: Int, urls: List<String>, space: SpaceReservation) = coroutineScope {
         // Already on disk, or past the image count the gallery info gave.
         val pending = urls.indices.filter {
             Downloads.imageProgress(galleryID, it) is ImageProgress.Downloading
@@ -676,7 +683,7 @@ class DownloadService : Service() {
                     }
 
                     kotlin.runCatching {
-                        downloadImage(galleryID, index, urls[index], urls.size, retry)
+                        downloadImage(galleryID, index, urls[index], urls.size, retry, space)
                     }.onFailure { failure ->
                         currentCoroutineContext().ensureActive()
                         val reason =

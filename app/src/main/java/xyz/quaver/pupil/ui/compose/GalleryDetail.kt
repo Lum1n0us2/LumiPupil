@@ -300,7 +300,6 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
     val context = LocalContext.current
 
     val download = rememberGalleryDownload(galleryID)
-    val save = rememberSaveAction(galleryID)
 
     var confirmRemove by remember { mutableStateOf(false) }
 
@@ -308,6 +307,10 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
     // that can take a request of its own, so the button waits rather than looking
     // like the tap missed.
     var starting by remember(galleryID) { mutableStateOf(false) }
+    // A denied or dismissed permission prompt did not start a transfer.
+    val save = rememberSaveAction(galleryID) {
+        if (download !is GalleryDownload.Running) starting = true
+    }
 
     val state = Downloads.state(galleryID)
     LaunchedEffect(download, state) {
@@ -320,10 +323,7 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            onClick = {
-                starting = true
-                save()
-            },
+            onClick = save,
             modifier = modifier,
             enabled = !starting,
         ) {
@@ -389,10 +389,7 @@ private fun DownloadButton(galleryID: Int, title: String, modifier: Modifier = M
         GalleryDownload.Missing -> OutlinedButton(
             shape = RectangleShape,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-            onClick = {
-                starting = true
-                save()
-            },
+            onClick = save,
             modifier = modifier,
             enabled = !starting,
             colors = ButtonDefaults.outlinedButtonColors(

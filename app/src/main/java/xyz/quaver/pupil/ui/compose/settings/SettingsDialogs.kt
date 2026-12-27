@@ -184,9 +184,10 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
     }
 
     val current = remember(settings.value.downloadFolder) {
-        DownloadManager.getInstance(context).downloadFolder.canonicalPath
+        runCatching { DownloadManager.getInstance(context).downloadFolder.canonicalPath }
+            .getOrNull() ?: settings.value.downloadFolder
     }
-    val selected = locations.firstOrNull { it.dir.canonicalPath == current }
+    val selected = locations.firstOrNull { runCatching { it.dir.canonicalPath }.getOrNull() == current }
 
     fun canChangeFolder(): Boolean {
         if (!DownloadService.hasJobs() && Downloads.reading == 0) return true
@@ -194,25 +195,30 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
         return false
     }
 
-    fun selectFolder(uri: String) {
-        if (settings.value.downloadFolder == uri || !canChangeFolder()) return
-        settings.update { it.copy(downloadFolder = uri) }
+    fun selectFolder(uri: Uri) {
+        if (!canChangeFolder()) return
+        val granted = runCatching {
+            if (uri.scheme == "content") {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            FileX(context, uri).run { isDirectory && canRead() && canWrite() }
+        }.getOrDefault(false)
+        if (!granted) {
+            Toast.makeText(context, R.string.settings_download_folder_not_writable, Toast.LENGTH_LONG).show()
+            return
+        }
+        // Selecting the same tree can renew a revoked grant.
+        if (settings.value.downloadFolder != uri.toString())
+            settings.update { it.copy(downloadFolder = uri.toString()) }
         Cache.instances.clear()
         Downloads.forgetAll()
     }
 
     val pickFolder = rememberLauncherForActivityResult(OpenDocumentTreeShowingAdvanced()) { uri ->
-        if (uri == null || !canChangeFolder()) return@rememberLauncherForActivityResult
-
-        context.contentResolver.takePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-        )
-
-        if (runCatching { FileX(context, uri).canWrite() }.getOrDefault(false))
-            selectFolder(uri.toString())
-        else
-            Toast.makeText(context, R.string.settings_download_folder_not_writable, Toast.LENGTH_LONG).show()
+        if (uri != null) selectFolder(uri)
     }
 
     AlertDialog(
@@ -229,7 +235,7 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
                         ),
                         selected = location == selected,
                         onClick = {
-                            selectFolder(location.dir.toUri().toString())
+                            selectFolder(location.dir.toUri())
                         },
                     )
                 }
