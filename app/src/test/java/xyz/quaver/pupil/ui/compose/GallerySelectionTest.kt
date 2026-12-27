@@ -28,11 +28,28 @@ class GallerySelectionTest {
             ),
             starred = setOf(1, 7, 9),
         )
-        assertEquals(listOf(7, 8), targets.download)
-        assertEquals(listOf(1, 4), targets.verify)
+        assertEquals(listOf(4, 7, 8), targets.download)
+        assertEquals(listOf(1), targets.verify)
         assertEquals((1..7).toList(), targets.delete)
         assertEquals(listOf(2, 3, 4, 5, 6, 8), targets.addFavorites)
         assertEquals(listOf(1, 7), targets.removeFavorites)
+    }
+
+    @Test fun failedChecksCanBeRetriedOrDownloadedAgainButUnfinishedSavesCanOnlyDownload() {
+        val targets = SelectionTargets(
+            selected = setOf(1, 2, 3, 4, 5),
+            saved = setOf(1, 2, 3, 4),
+            queue = mapOf(
+                1 to PendingDownload(TransferStatus.FAILED, verifying = true),
+                2 to PendingDownload(TransferStatus.PAUSED, verifying = true),
+                3 to PendingDownload(TransferStatus.ACTIVE, verifying = true),
+                4 to PendingDownload(TransferStatus.FAILED),
+                5 to PendingDownload(TransferStatus.FAILED, verifying = true),
+            ),
+            starred = emptySet(),
+        )
+        assertEquals(listOf(1, 4, 5), targets.download)
+        assertEquals(listOf(1), targets.verify)
     }
 
     @Test fun noSelectionCannotAffectOtherItemsOrPages() {

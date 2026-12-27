@@ -193,11 +193,19 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     val folder: FileX
         get() = downloadFolder?.also { if (!it.exists()) it.mkdirs() } ?: cacheFolder
 
-    // A failed promotion can leave a short destination file. Keep using the
-    // original until the whole transfer, including its metadata, has succeeded.
-    fun findFile(fileName: String): FileX? =
-        cacheFolder.getChild(fileName).takeIf { it.isFile && it.length() > 0L }
-            ?: downloadFolder?.getChild(fileName)?.takeIf { it.isFile && it.length() > 0L }
+    // After an interrupted transfer either copy can be the only good one.
+    // Most reads have just one file. Only resolve conflicts by reading both.
+    private fun findFile(index: Int, fileName: String): FileX? {
+        val local = cacheFolder.getChild(fileName).takeIf { it.isFile && it.length() > 0L }
+        val saved = downloadFolder?.getChild(fileName)?.takeIf { it.isFile && it.length() > 0L }
+        if (local == null || saved == null) return saved ?: local
+        val sum = metadata.pageChecksums[index]
+        return when {
+            saved.readable(sum) -> saved
+            local.readable(sum) -> local
+            else -> null
+        }
+    }
 
     @Synchronized
     fun setMetadata(change: (Metadata) -> Unit) {
@@ -299,7 +307,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             }
 
     fun getImage(index: Int): FileX? =
-        metadata.imageList?.getOrNull(index)?.let { findFile(it) }
+        metadata.imageList?.getOrNull(index)?.let { findFile(index, it) }
 
     @Suppress("BlockingMethodInNonBlockingContext")
     /**
@@ -401,8 +409,16 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     /** Returns the indices already available in the destination. */
-    suspend fun reconcile(): Set<Int> = withContext(Dispatchers.IO) {
+    suspend fun reconcile(verifyExisting: Boolean = false): Set<Int> = withContext(Dispatchers.IO) {
         checkDestination()
+        // An explicit retry can follow a failed check of a truncated page list.
+        // Keep known positions and give missing pages a slot for putImage().
+        val count = metadata.galleryInfo?.files?.size
+        val known = metadata.imageList
+        if (verifyExisting && count != null && known?.size != count) {
+            if (known != null && known.size > count) throw InvalidDownload()
+            metadata.imageList = MutableList(count) { known?.getOrNull(it) }
+        }
         val imageList = metadata.imageList ?: return@withContext emptySet()
         val saved = downloadFolder
         val source = cacheFolder
@@ -410,13 +426,17 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         if (!destination.exists() && !destination.mkdirs()) throw IOException("Cannot create download folder")
         val present = mutableSetOf<Int>()
         val transferred = mutableListOf<FileX>()
-        if (saved != null) {
-            val stagedBytes = imageList.filterNotNull().filter(imageName::matches).sumOf { name ->
-                val staged = source.getChild(name)
-                if (staged.isFile && saved.getChild(name).length() != staged.length()) staged.length() else 0L
-            }
-            if (stagedBytes > 0) checkSpace(spaceAt(DownloadManager.getInstance(this@Cache).downloadFolder), stagedBytes)
+        val stagedRecord = if (saved != null) source.getChild(".metadata").readGalleryMetadata() else null
+        val stored = saved?.let {
+            it.getChild(".metadata").readGalleryMetadata() ?: it.getChild(METADATA_BACKUP).readGalleryMetadata()
         }
+        if (stored != null && !stored.belongsTo(galleryID)) throw InvalidDownload()
+        if (stagedRecord != null && !stagedRecord.belongsTo(galleryID)) throw InvalidDownload()
+        val original = stored?.galleryInfo?.files
+        val cached = stagedRecord?.galleryInfo?.files
+        if (original != null && cached != null &&
+            original.map { it.hash } != cached.map { it.hash }) throw InvalidDownload()
+        val check = { ensureActive() }
         // A retry needs to identify the destination even if the first copy fails.
         if (saved != null && !saved.getChild(".metadata").exists()) writeMetadata(saved)
 
@@ -429,21 +449,31 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             ensureActive()
             val target = destination.getChild(fileName)
             val staged = if (saved != null) source.getChild(fileName) else null
-            if (staged != null && staged.isFile && staged.length() > 0L) {
-                val expected = staged.length()
-                if (!target.isFile || target.length() != expected) {
-                    if (target.exists() && !target.isFile) throw IOException("Invalid image destination")
-                    if (!target.exists()) target.createNewFile()
-                    val copied = staged.inputStream()?.use { input ->
-                        target.outputStream()?.use { input.copyTo(it) }
-                    }
-                    target.invalidate()
-                    if (copied != expected || target.length() != expected)
-                        throw IOException("Incomplete image transfer")
+            val expected = stored?.takeIf { it.imageList?.getOrNull(index) == fileName }
+                ?.pageChecksums?.get(index) ?: metadata.pageChecksums[index]
+            if (staged != null && staged.isFile) {
+                // Never infer equality from length. A valid destination wins even
+                // when Android has evicted the loose copy's metadata.
+                val existing = target.inspect(expected, check)
+                val tracked = stagedRecord?.imageList?.getOrNull(index) == fileName
+                val candidate = if (tracked || expected != null) staged.inspect(expected, check) else null
+                if (existing != null) {
+                    metadata.pageChecksums[index] = existing.crc
+                    if (candidate == existing) transferred.add(staged)
+                    present.add(index)
+                } else if (candidate != null) {
+                    checkDestination()
+                    if (downloadFolder?.uri != destination.uri) throw IOException("Download folder changed")
+                    checkSpace(spaceAt(DownloadManager.getInstance(this@Cache).downloadFolder), candidate.bytes)
+                    target.copyPageFrom(staged, candidate, check)
+                    metadata.pageChecksums[index] = candidate.crc
+                    transferred.add(staged)
+                    present.add(index)
+                } else {
+                    imageList[index] = null
                 }
-                transferred.add(staged)
-                present.add(index)
-            } else if (target.isFile && target.length() > 0L) {
+            } else if (target.isFile && target.length() > 0L &&
+                (!verifyExisting || target.inspect(expected, check) != null)) {
                 present.add(index)
             } else {
                 imageList[index] = null

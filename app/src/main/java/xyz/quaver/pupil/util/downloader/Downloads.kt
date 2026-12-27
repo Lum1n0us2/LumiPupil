@@ -45,6 +45,9 @@ enum class DownloadFailure {
     OTHER_DESTINATION,
 
     INTEGRITY,
+
+    /** The remote gallery is gone, but the existing download must be preserved. */
+    SOURCE_MISSING,
 }
 
 /** What to put in front of the user for a [DownloadFailure]. */
@@ -55,6 +58,7 @@ fun DownloadFailure.message(): Int = when (this) {
     DownloadFailure.NETWORK -> R.string.download_failed_network
     DownloadFailure.OTHER_DESTINATION -> R.string.download_pending_elsewhere
     DownloadFailure.INTEGRITY -> R.string.download_verify_failed
+    DownloadFailure.SOURCE_MISSING -> R.string.reader_failed_to_find_gallery
 }
 
 /** How far a gallery's download has got. */
@@ -178,9 +182,25 @@ object Downloads {
 
     /** Restores a reader's status without discarding the local pages it can display. */
     internal fun restoreStopped(galleryID: Int, task: PendingDownload) {
+        if (task.verifying) {
+            val download = galleries[galleryID]
+            // Only an inspection that reached begin() owns the current page map.
+            // Preparing may still have the results of an earlier download.
+            if (download != null && states[galleryID] is DownloadState.Downloading) {
+                synchronized(download) {
+                    val result = download.finishFailed(task.reason ?: DownloadFailure.INTEGRITY)
+                    states[galleryID] = if (task.status == TransferStatus.PAUSED) DownloadState.Paused else result
+                }
+                return
+            }
+            galleries.remove(galleryID)
+        }
         states[galleryID] = if (task.reason == null) DownloadState.Paused
             else DownloadState.Failed(task.reason, task.completed, task.total)
     }
+
+    internal fun verificationFailed(galleryID: Int, reason: DownloadFailure) =
+        restoreStopped(galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true))
 
     internal fun notFound(galleryID: Int) {
         galleries.remove(galleryID)
@@ -289,6 +309,12 @@ private class GalleryDownload(
 
         failures[index] = reason
         failed++
+    }
+
+    /** A repair can fail after every page was checked, e.g. while replacing a ZIP. */
+    fun finishFailed(reason: DownloadFailure): DownloadState.Failed {
+        for (index in done.indices) fail(index, reason)
+        return DownloadState.Failed(reason, completed, total)
     }
 
     fun imageProgress(index: Int): ImageProgress? = when {

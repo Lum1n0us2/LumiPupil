@@ -1,0 +1,81 @@
+package xyz.quaver.pupil.util.downloader
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class DownloadsTest {
+    private val id = 8742352
+
+    @After
+    fun reset() = Downloads.forget(id)
+
+    @Test
+    fun offlineRepairKeepsCheckedPagesAndStopsOnlyUnavailablePages() {
+        val queue = DownloadQueue("") {}
+        queue.start(id, verifying = true)
+        Downloads.begin(id, total = 4, verifyDestination = true)
+        Downloads.complete(id, 0)
+        Downloads.complete(id, 3)
+        Downloads.advance(id, 1, 0.5f)
+        Downloads.verificationFailed(id, DownloadFailure.NETWORK)
+
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 2, 4), Downloads.state(id))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 0))
+        assertEquals(ImageProgress.Failed(DownloadFailure.NETWORK), Downloads.imageProgress(id, 1))
+        assertEquals(ImageProgress.Failed(DownloadFailure.NETWORK), Downloads.imageProgress(id, 2))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 3))
+        queue.finish(id, Downloads.state(id))
+        assertEquals(
+            PendingDownload(TransferStatus.FAILED, 2, 4, DownloadFailure.NETWORK, verifying = true),
+            queue.items[id],
+        )
+    }
+
+    @Test
+    fun localReopenUsesActualFilesAndKeepsRetryAvailable() {
+        val task = PendingDownload(TransferStatus.FAILED, 0, 0, DownloadFailure.NETWORK, verifying = true)
+        Downloads.begin(id, total = 3, verifyDestination = true)
+        Downloads.complete(id, 2)
+        Downloads.restoreStopped(id, task)
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 1, 3), Downloads.state(id))
+        assertEquals(ImageProgress.Failed(DownloadFailure.NETWORK), Downloads.imageProgress(id, 0))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 2))
+
+        Downloads.begin(id, total = 3, verifyDestination = true)
+        repeat(3) { Downloads.complete(id, it) }
+        Downloads.finishFolder(id, verified = true)
+        assertEquals(DownloadState.Complete(3), Downloads.state(id))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 0))
+    }
+
+    @Test
+    fun allPagesReadableDoesNotCompleteAFailedArchiveReplacement() {
+        Downloads.begin(id, total = 2, verifyDestination = true)
+        repeat(2) { Downloads.complete(id, it) }
+        Downloads.verificationFailed(id, DownloadFailure.OUT_OF_SPACE)
+        assertEquals(DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 2, 2), Downloads.state(id))
+        repeat(2) { assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, it)) }
+    }
+
+    @Test
+    fun unreadableManifestDoesNotInheritAnEarlierSuccessfulDownload() {
+        Downloads.begin(id, total = 1)
+        Downloads.complete(id, 0)
+        Downloads.preparing(id)
+        Downloads.verificationFailed(id, DownloadFailure.INTEGRITY)
+        assertEquals(DownloadState.Failed(DownloadFailure.INTEGRITY, 0, 0), Downloads.state(id))
+        assertNull(Downloads.imageProgress(id, 0))
+    }
+
+    @Test
+    fun readingPausedVerificationDoesNotResumeOrCompleteIt() {
+        Downloads.begin(id, total = 2, verifyDestination = true)
+        Downloads.complete(id, 1)
+        Downloads.restoreStopped(id, PendingDownload(TransferStatus.PAUSED, verifying = true))
+        assertEquals(DownloadState.Paused, Downloads.state(id))
+        assertEquals(ImageProgress.Failed(DownloadFailure.INTEGRITY), Downloads.imageProgress(id, 0))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 1))
+    }
+}

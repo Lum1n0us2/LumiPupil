@@ -29,13 +29,6 @@ private fun ZipFile.record(check: () -> Unit): Metadata {
     return decodeMetadata(output.toByteArray().decodeToString()) ?: throw InvalidDownload()
 }
 
-private fun FileX.inspect(sum: Long?, check: () -> Unit): PageDigest? {
-    if (!exists()) return null
-    if (!isFile) throw InvalidDownload()
-    if (this is RawFileX && canonicalFile != File(parentFile!!.canonicalFile, name)) throw InvalidDownload()
-    return inspectPage(length(), sum, check) { inputStream() }
-}
-
 private fun ZipFile.inspect(name: String, sum: Long?, check: () -> Unit): PageDigest? {
     val entry = getEntry(name) ?: return null
     if (entry.size <= 0L || entry.crc < 0) return null
@@ -58,6 +51,90 @@ private fun Metadata.validatePages(id: Int): MutableList<String?> {
     return pages
 }
 
+private fun ZipFile.checkedRecord(id: Int, check: () -> Unit): Metadata {
+    val record = record(check)
+    val names = record.validatePages(id).filterNotNull().toSet()
+    val seen = hashSetOf<String>()
+    for (entry in entries()) {
+        check()
+        if ((entry.name != ".metadata" && entry.name !in names) || !seen.add(entry.name))
+            throw InvalidDownload()
+    }
+    return record
+}
+
+// A stopped check must not trigger another download or publish a partial ZIP.
+// Only make individual, validated pages visible to the reader.
+internal suspend fun Cache.readablePages(onStart: (Int) -> Unit, onPage: (Int) -> Unit) {
+    val context = currentCoroutineContext()
+    val check = { context.ensureActive() }
+    val manager = DownloadManager.getInstance(this)
+    if (manager.hasPendingSaveElsewhere(galleryID)) throw InvalidDownload()
+    val archive = downloadArchive
+    if (archive == null) {
+        val folder = downloadFolder ?: throw InvalidDownload()
+        val record = folder.getChild(".metadata").readGalleryMetadata()
+            ?: folder.getChild(METADATA_BACKUP).readGalleryMetadata() ?: metadata
+        val pages = record.validatePages(galleryID)
+        metadata = record
+        onStart(pages.size)
+        for ((i, name) in pages.withIndex()) {
+            check()
+            if (name == null) continue
+            val sum = record.pageChecksums[i]
+            if (folder.getChild(name).readable(sum, check) ||
+                (sum != null && cacheFolder.getChild(name).readable(sum, check))) onPage(i)
+        }
+        return
+    }
+
+    archive.withZip(check) { zip ->
+        val record = zip.checkedRecord(galleryID, check)
+        val local = cacheFolder as? RawFileX ?: throw InvalidDownload()
+        val pages = record.imageList ?: throw InvalidDownload()
+        metadata = record
+        onStart(pages.size)
+        val buffer = ByteArray(64 * 1024)
+        for ((i, name) in pages.withIndex()) {
+            check()
+            if (name == null) continue
+            val file = local.getChild(name) as? RawFileX ?: continue
+            val sum = record.pageChecksums[i]
+            val entry = zip.getEntry(name)
+            if (sum != null && file.readable(sum, check)) {
+                onPage(i)
+                continue
+            }
+            if (entry == null || entry.size <= 0 || (sum != null && entry.crc != sum)) continue
+            if (file.canonicalFile != File(local.canonicalFile, name) || file.exists() && !file.isFile) continue
+            try {
+                // Leave a different local copy untouched. A damaged or missing
+                // neighbor must never stop the remaining entries from opening.
+                if (file.exists()) {
+                    if (file.inspect(null, check)?.crc == entry.crc) onPage(i)
+                    continue
+                }
+                val part = File.createTempFile(".restore-", ".part", local)
+                try {
+                    part.outputStream().use { out ->
+                        zip.getInputStream(entry).use { it.copyChecked(entry, out, buffer, check) }
+                    }
+                    val digest = inspectPage(part.length(), sum, check) { part.inputStream() }
+                    if (digest?.crc != entry.crc || digest.bytes != entry.size) continue
+                    check()
+                    if (file.exists() || manager.hasPendingSaveElsewhere(galleryID)) continue
+                    part.publishTo(file)
+                    onPage(i)
+                } finally {
+                    part.delete()
+                }
+            } catch (_: IOException) {
+                check()
+            }
+        }
+    }
+}
+
 /**
  * Run under GalleryAccess. A healthy ZIP is checked in place. When it needs
  * repair only the replacements need staging, even for a very large book.
@@ -75,14 +152,7 @@ internal suspend fun Cache.verifyDownload(
     val archive = downloadArchive
     if (archive != null) {
         return archive.withZip(check) { zip ->
-            val record = zip.record(check)
-            val names = record.validatePages(galleryID).filterNotNull().toSet()
-            val seen = hashSetOf<String>()
-            for (entry in zip.entries()) {
-                check()
-                if (entry.name != ".metadata" && entry.name !in names || !seen.add(entry.name))
-                    throw InvalidDownload()
-            }
+            val record = zip.checkedRecord(galleryID, check)
             verifyPages(manager, archive, record, zip, check, onStart, onPage, onPacking, fetch)
         }
     }

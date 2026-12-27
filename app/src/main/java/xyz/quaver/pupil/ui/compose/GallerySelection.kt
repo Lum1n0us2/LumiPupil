@@ -56,14 +56,16 @@ import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.PendingDownload
 import xyz.quaver.pupil.util.downloader.TransferStatus
+import xyz.quaver.pupil.util.downloader.canStartVerification
 
 internal val SelectionBarHeight = 64.dp
 
 internal fun Set<Int>.toggleItem(id: Int): Set<Int> = if (id in this) this - id else this + id
 
-private fun PendingDownload?.canStart() = this == null || status == TransferStatus.FAILED
+private fun PendingDownload?.canStartDownload(saved: Boolean) =
+    if (this == null) !saved else status == TransferStatus.FAILED
 
-internal fun DownloadManager.canVerify(id: Int) = isSaved(id) && queue.items[id].canStart()
+internal fun DownloadManager.canVerify(id: Int) = queue.items[id].canStartVerification(isSaved(id))
 
 /** A mixed selection can contain unfinished saves, existing downloads and new works. */
 internal class SelectionTargets(
@@ -72,8 +74,8 @@ internal class SelectionTargets(
     queue: Map<Int, PendingDownload>,
     starred: Set<Int>,
 ) {
-    val download = selected.filter { it !in saved && queue[it].canStart() }
-    val verify = selected.filter { it in saved && queue[it].canStart() }
+    val download = selected.filter { queue[it].canStartDownload(it in saved) }
+    val verify = selected.filter { queue[it].canStartVerification(it in saved) }
     val delete = selected.filter { it in saved || it in queue }
     val addFavorites = selected.filterNot(starred::contains)
     val removeFavorites = selected.filter(starred::contains)
@@ -102,10 +104,10 @@ internal fun GallerySelectionBar(
         val ids = requested ?: return@rememberDownloadPermission
         requested = null
         for (id in ids) {
-            if (id !in selected || !manager.queue.items[id].canStart()) continue
+            if (id !in selected) continue
             if (checking) {
-                if (manager.isSaved(id)) DownloadService.verify(context, id)
-            } else if (!manager.isSaved(id)) {
+                if (manager.canVerify(id)) DownloadService.verify(context, id)
+            } else if (manager.queue.items[id].canStartDownload(manager.isSaved(id))) {
                 DownloadService.download(context, id, save = true)
             }
         }

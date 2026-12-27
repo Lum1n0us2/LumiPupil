@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui.compose.reader
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,7 +86,17 @@ private const val SPREAD_MAX_ZOOM = 4f
 private sealed interface SpreadImage {
     data class Loading(val progress: Float) : SpreadImage
     data class Failed(val reason: DownloadFailure) : SpreadImage
+    data object Partial : SpreadImage
     data class Ready(val images: List<SpreadBitmap>, val originals: List<SpreadBitmap>) : SpreadImage
+}
+
+internal fun hasReadableHalf(progress: List<ImageProgress?>): Boolean =
+    progress.size == 2 && progress.any { it is ImageProgress.Complete } && progress.any { it is ImageProgress.Failed }
+
+private fun Modifier.spreadHalf(scope: BoxScope, index: Int) = with(scope) {
+    this@spreadHalf.fillMaxHeight()
+        .fillMaxWidth(0.5f)
+        .align(if (index == 0) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
 }
 
 /**
@@ -112,9 +123,9 @@ fun ReaderSpread(
     onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier,
     visiblePages: IntRange = IntRange.EMPTY,
-    onDisplayed: (Int) -> Unit = {},
+    onDisplayed: (Int, Int) -> Unit = { _, _ -> },
     onReadyChange: (Boolean) -> Unit = {},
-) = key(galleryID, pages) {
+): Unit = key(galleryID, pages) {
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
@@ -137,7 +148,8 @@ fun ReaderSpread(
                 }
             }
 
-            value = progress.filterIsInstance<ImageProgress.Failed>().minOfOrNull { it.reason }
+            value = if (hasReadableHalf(progress)) SpreadImage.Partial
+            else progress.filterIsInstance<ImageProgress.Failed>().minOfOrNull { it.reason }
                 ?.let { SpreadImage.Failed(it) }
                 ?: SpreadImage.Loading(
                     progress.minOf {
@@ -158,6 +170,24 @@ fun ReaderSpread(
         contentAlignment = Alignment.Center,
     ) {
         when (val current = image) {
+            // Preserve the spread's position and physical page order. Each side
+            // reports only its own displayed page. The whole spread stays unready
+            // for automatic turns until the missing side has been repaired.
+            SpreadImage.Partial -> pages.forEachIndexed { index, page ->
+                ReaderSpread(
+                    galleryID = galleryID,
+                    cache = cache,
+                    pages = listOf(page),
+                    label = (page + 1).toString(),
+                    size = IntSize((size.width / 2).coerceAtLeast(1), size.height),
+                    contentScale = ContentScale.Fit,
+                    onTap = { x -> currentOnTap((index + x) / 2f) },
+                    onLongPress = currentOnLongPress,
+                    modifier = Modifier.spreadHalf(this, index),
+                    visiblePages = visiblePages,
+                    onDisplayed = onDisplayed,
+                )
+            }
             is SpreadImage.Ready -> {
                 var useOriginals by remember { mutableStateOf(false) }
                 val images = if (useOriginals) current.originals else current.images
@@ -198,11 +228,7 @@ fun ReaderSpread(
                         ZoomableAsyncImage(
                             model = request,
                             contentDescription = null,
-                            modifier = if (split) Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(0.5f)
-                                .align(if (index == 0) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-                            else Modifier.fillMaxSize(),
+                            modifier = if (split) Modifier.spreadHalf(this, index) else Modifier.fillMaxSize(),
                             state = state,
                             contentScale = if (split) ContentScale.Fit else contentScale,
                             onClick = onClick,
@@ -218,7 +244,7 @@ fun ReaderSpread(
                     }
                 }
                 displayedSpreadEnd(pages, visiblePages, displayed)?.let { last ->
-                    SideEffect { onDisplayed(last) }
+                    SideEffect { onDisplayed(pages.min() + 1, last) }
                 }
             }
 

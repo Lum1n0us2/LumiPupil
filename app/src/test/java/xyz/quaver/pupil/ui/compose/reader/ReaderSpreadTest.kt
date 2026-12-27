@@ -4,8 +4,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.quaver.pupil.util.downloader.DownloadFailure
+import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.spreadLayout
 
 class ReaderSpreadTest {
@@ -61,6 +65,22 @@ class ReaderSpreadTest {
         assertEquals(0.25f, spreadTap(0, 200f, 800), 0.001f)
         assertEquals(0.75f, spreadTap(1, 200f, 800), 0.001f)
         assertEquals(0.75f, spreadTap(0, 600f, 800), 0.001f)
+    }
+
+    @Test
+    fun failedNeighborLeavesEitherPhysicalHalfReadableWithoutCountingBothPages() {
+        val good = ImageProgress.Complete
+        val failed = ImageProgress.Failed(DownloadFailure.NETWORK)
+        for (pair in listOf(pages, pages.reversed())) {
+            assertTrue(hasReadableHalf(pair.map { if (it == 8) good else failed }))
+            assertEquals(9, displayedSpreadEnd(listOf(8), 9..10, listOf(true)))
+            assertNull(displayedSpreadEnd(listOf(9), 9..10, listOf(false)))
+        }
+        assertFalse(hasReadableHalf(listOf(good, ImageProgress.Downloading(0.5f))))
+        assertFalse(hasReadableHalf(listOf(good, good)))
+        assertFalse(hasReadableHalf(listOf(failed, failed)))
+        assertFalse(hasReadableHalf(listOf(good)))
+        assertFalse(hasReadableHalf(listOf(failed)))
     }
 
     @Test

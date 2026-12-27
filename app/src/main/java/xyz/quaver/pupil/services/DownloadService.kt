@@ -77,8 +77,10 @@ import xyz.quaver.pupil.util.downloader.InvalidDownload
 import xyz.quaver.pupil.util.downloader.PendingDownload
 import xyz.quaver.pupil.util.downloader.RepairNetworkFailure
 import xyz.quaver.pupil.util.downloader.SpaceShortage
+import xyz.quaver.pupil.util.downloader.TransferRequest
 import xyz.quaver.pupil.util.downloader.TransferStatus
 import xyz.quaver.pupil.util.downloader.archivedMetadata
+import xyz.quaver.pupil.util.downloader.canStartVerification
 import xyz.quaver.pupil.util.downloader.checkBeforeDownload
 import xyz.quaver.pupil.util.downloader.decodeMetadata
 import xyz.quaver.pupil.util.downloader.imageName
@@ -86,6 +88,7 @@ import xyz.quaver.pupil.util.downloader.isArchiveName
 import xyz.quaver.pupil.util.downloader.isReadablePage
 import xyz.quaver.pupil.util.downloader.isSavedArchive
 import xyz.quaver.pupil.util.downloader.message
+import xyz.quaver.pupil.util.downloader.readablePages
 import xyz.quaver.pupil.util.downloader.verifyDownload
 
 class DownloadService : Service() {
@@ -369,37 +372,43 @@ class DownloadService : Service() {
         }
     }
 
-    /** Opening stopped work is strictly local. A paused check can still have a valid saved ZIP. */
+    /** Opening stopped work is strictly local. A failed repair may still have readable pages. */
     private suspend fun showAvailablePages(id: Int, task: PendingDownload) {
         try {
             val cache = Cache.getInstance(this, id)
-            if (task.verifying && cache.downloadArchive != null && !manager.hasPendingSaveElsewhere(id))
-                cache.restoreFromArchive()
-            val files = cache.metadata.imageList.orEmpty()
-            Downloads.begin(id, files.size, verifyDestination = true)
-            for (index in files.indices) {
-                currentCoroutineContext().ensureActive()
-                if (cache.getImage(index) != null) Downloads.complete(id, index)
+            if (task.verifying) {
+                cache.readablePages(
+                    onStart = { Downloads.begin(id, it, verifyDestination = true) },
+                    onPage = { Downloads.complete(id, it) },
+                )
+            } else {
+                val files = cache.metadata.imageList.orEmpty()
+                Downloads.begin(id, files.size, verifyDestination = true)
+                for (index in files.indices) {
+                    currentCoroutineContext().ensureActive()
+                    if (cache.getImage(index) != null) Downloads.complete(id, index)
+                }
             }
         } catch (failure: Exception) {
             currentCoroutineContext().ensureActive()
             Crashlytics.recordException(failure)
         }
+        currentCoroutineContext().ensureActive()
         Downloads.restoreStopped(id, task)
     }
 
     @Synchronized
     private fun download(
         galleryID: Int,
+        request: TransferRequest,
         priority: Boolean = false,
-        save: Boolean = false,
-        verify: Boolean = false,
     ) {
         val queue = manager.queue
         val pending = queue.items[galleryID]
         val previous = downloadJobs[galleryID]
-        val checking = verify || (save && pending?.verifying == true)
-        if (verify && (!manager.isSaved(galleryID) || pending?.status == TransferStatus.PAUSED ||
+        val save = request != TransferRequest.READ
+        val checking = request.verifies(pending)
+        if (request == TransferRequest.VERIFY && (!pending.canStartVerification(manager.isSaved(galleryID)) ||
                 previous?.isActive == true)) {
             Toast.makeText(this, R.string.download_verify_busy, Toast.LENGTH_SHORT).show()
             return
@@ -443,7 +452,16 @@ class DownloadService : Service() {
                 else downloadGallery(galleryID, priority, save)
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
-                Downloads.failed(galleryID, storageFailure(failure))
+                val reason = storageFailure(failure)
+                when {
+                    // A reader opened during verification may need the surviving
+                    // ZIP entries extracted before it can display them.
+                    checking && Downloads.reading == galleryID -> showAvailablePages(
+                        galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true)
+                    )
+                    checking -> Downloads.verificationFailed(galleryID, reason)
+                    else -> Downloads.failed(galleryID, reason)
+                }
                 notify(galleryID, requestedSave = save)
             }
         }
@@ -501,7 +519,8 @@ class DownloadService : Service() {
 
         // A reader reopening a saved folder or unpacking a ZIP is not a save.
         // Only put it in the queue if missing pages actually need downloading.
-        if (save || !manager.isSaved(galleryID)) initNotification(galleryID, saving = save)
+        val existingDownload = manager.isSaved(galleryID)
+        if (save || !existingDownload) initNotification(galleryID, saving = save)
         if (save && !manager.addDownloadFolder(galleryID))
             throw IOException("Unable to register download folder")
 
@@ -536,6 +555,14 @@ class DownloadService : Service() {
                 return
             }
 
+            // Retrying a damaged download may need to fetch its metadata again.
+            // A remote 404 says nothing about the value of the files already on disk.
+            if (existingDownload) {
+                Downloads.failed(galleryID, DownloadFailure.SOURCE_MISSING)
+                notify(galleryID, requestedSave = save)
+                return
+            }
+
             // Torn down inline rather than through delete(), which would cancel this
             // very job and leave the state unset.
             notification.remove(galleryID)
@@ -555,9 +582,13 @@ class DownloadService : Service() {
         // must never turn a save into an apparently successful cache fill.
         if (folder != null && !manager.ownsReservation(galleryID, folder))
             throw IOException("Lost download reservation")
-        val present = cache.reconcile()
+        val present = cache.reconcile(verifyExisting = save)
         val total = galleryInfo.files.size
-        val needsArchive = archive && !archived
+        // Legacy ZIPs can have a valid directory and CRC for an incomplete
+        // image. Repack any replacement pages without overwriting the old ZIP.
+        val needsArchive = archive && (!archived || (save && present.size < total))
+        if (archived && needsArchive && folder != null)
+            folder = manager.reserveReplacementArchive(galleryID, folder)
         if (!save && folder != null && (needsArchive || present.size < total)) {
             val worker = currentCoroutineContext()[Job]
             synchronized(this) {
@@ -891,18 +922,18 @@ class DownloadService : Service() {
                 }
             }
             foreground && command == COMMAND_RETRY_FAILED -> {
-                for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, save = true)
+                for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, TransferRequest.RESUME)
             }
             foreground && galleryID > 0 -> when (command) {
                 COMMAND_DOWNLOAD -> download(
                     galleryID,
+                    if (intent.getBooleanExtra(KEY_SAVE, false)) TransferRequest.SAVE else TransferRequest.READ,
                     intent.getBooleanExtra(KEY_PRIORITY, false),
-                    intent.getBooleanExtra(KEY_SAVE, false),
                 )
                 COMMAND_VERIFY -> if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder) {
-                    download(galleryID, save = true, verify = true)
+                    download(galleryID, TransferRequest.VERIFY)
                 }
-                COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, save = true)
+                COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, TransferRequest.RESUME)
             }
         }
         lastStartId = startId

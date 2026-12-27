@@ -20,6 +20,26 @@ internal data class PendingDownload(
     val verifying: Boolean = false,
 )
 
+// A reservation may be the empty folder of an interrupted save. Its presence
+// alone does not make the gallery a completed download that can be checked.
+internal fun PendingDownload?.canStartVerification(saved: Boolean) =
+    saved && (this == null || (status == TransferStatus.FAILED && verifying))
+
+internal enum class TransferRequest {
+    READ, SAVE, VERIFY, RESUME;
+
+    fun verifies(task: PendingDownload?): Boolean = when (this) {
+        READ -> false
+        VERIFY -> true
+        // The card's Resume button uses the same permission flow as Download again.
+        SAVE -> task?.verifying == true && task.status == TransferStatus.PAUSED
+        // Retrying an unreadable manifest needs a normal save. A transient
+        // failure or a pause should continue the original selective check.
+        RESUME -> task?.verifying == true &&
+            (task.status == TransferStatus.PAUSED || task.reason != DownloadFailure.INTEGRITY)
+    }
+}
+
 /**
  * Only explicit saves belong here. A screen can leave before the download has
  * a folder, so the download index alone cannot tell us which failures to retry.

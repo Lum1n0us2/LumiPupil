@@ -38,6 +38,7 @@ import xyz.quaver.pupil.ui.compose.reader.ReaderScreen
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
 import xyz.quaver.pupil.util.Crashlytics
 import xyz.quaver.pupil.util.downloader.DownloadManager
+import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 
 private val galleryIDInLink = Regex("""(\d+)(?:\.html)?$""")
@@ -111,11 +112,12 @@ class ReaderActivity : BaseActivity() {
 
         model.focusPage()?.let { Downloads.focus(galleryID, it) }
 
-        // A gallery saved as an archive is commanded again even when this process
-        // already counted it complete: its images live in the zip, and the service
-        // is what unpacks them back into the cache this reads from. One this process
-        // knows nothing about is commanded by the reader itself.
-        if (model.cache.downloadArchive != null)
+        // ReaderScreen requests unknown galleries. Already-known ZIPs need
+        // extraction, and a stopped check needs a local scan, never a retry.
+        val state = Downloads.state(galleryID)
+        val stoppedCheck = (state is DownloadState.Failed || state == DownloadState.Paused) &&
+            DownloadManager.getInstance(this).queue.items[galleryID]?.verifying == true
+        if (model.cache.downloadArchive != null || stoppedCheck)
             DownloadService.download(this, galleryID, true)
     }
 

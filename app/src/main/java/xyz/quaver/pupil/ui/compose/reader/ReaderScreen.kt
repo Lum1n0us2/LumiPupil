@@ -704,7 +704,7 @@ fun ReaderScreen(model: ReaderViewModel) {
                     contentScale = contentScale,
                     onTap = onTap,
                     visiblePages = model.visiblePages,
-                    onDisplayed = { last -> model.onSpreadDisplayed(spread.first() + 1, last) },
+                    onDisplayed = model::onSpreadDisplayed,
                     onReadyChange = { ready ->
                         if (ready) readySpreads[spread] = true else readySpreads.remove(spread)
                     },

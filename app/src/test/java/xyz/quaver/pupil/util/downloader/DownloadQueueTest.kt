@@ -10,6 +10,50 @@ class DownloadQueueTest {
     private var saved = ""
     private fun load() = DownloadQueue(saved) { saved = it }
 
+    @Test fun downloadAgainReplacesAFailedCheckEvenAfterRestart() {
+        val queue = load()
+        queue.start(10, verifying = true)
+        queue.finish(10, DownloadState.Failed(DownloadFailure.NETWORK, 2, 5))
+        val restarted = load()
+        val task = restarted.items.getValue(10)
+        assertTrue(TransferRequest.RESUME.verifies(task))
+        assertFalse(TransferRequest.SAVE.verifies(task))
+        assertFalse(TransferRequest.READ.verifies(task))
+
+        restarted.start(10, verifying = TransferRequest.SAVE.verifies(task))
+        restarted.finish(10, DownloadState.Failed(DownloadFailure.SOURCE_MISSING, 0, 0))
+        val retry = load().items.getValue(10)
+        assertFalse(retry.verifying)
+        assertFalse(retry.canStartVerification(saved = true))
+        assertFalse(TransferRequest.RESUME.verifies(retry))
+    }
+
+    @Test fun queueRetryEscapesAnInvalidManifestButKeepsTemporaryChecksSelective() {
+        val queue = load()
+        val failures = listOf(DownloadFailure.INTEGRITY, DownloadFailure.OUT_OF_SPACE, DownloadFailure.STORAGE)
+        failures.forEachIndexed { index, reason ->
+            queue.start(index + 1, verifying = true)
+            queue.finish(index + 1, DownloadState.Failed(reason, 0, 0))
+        }
+        val failed = load().items
+        assertFalse(TransferRequest.RESUME.verifies(failed.getValue(1)))
+        assertTrue(TransferRequest.VERIFY.verifies(failed.getValue(1)))
+        assertTrue(TransferRequest.RESUME.verifies(failed.getValue(2)))
+        assertTrue(TransferRequest.RESUME.verifies(failed.getValue(3)))
+    }
+
+    @Test fun bothCardAndQueueResumeAPausedVerificationWithoutRestartingACancelledOne() {
+        val queue = load()
+        queue.start(10, verifying = true)
+        queue.pause(10, DownloadState.Downloading(1, 3))
+        val task = load().items.getValue(10)
+        assertTrue(TransferRequest.SAVE.verifies(task))
+        assertTrue(TransferRequest.RESUME.verifies(task))
+        assertFalse(task.canStartVerification(saved = true))
+        queue.remove(10)
+        assertFalse(TransferRequest.SAVE.verifies(load().items[10]))
+    }
+
     @Test fun pausePreservesProgressAndLateFailuresCannotResumeIt() {
         val queue = load()
         queue.start(10)
