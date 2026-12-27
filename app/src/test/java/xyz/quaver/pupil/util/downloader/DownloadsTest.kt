@@ -12,6 +12,53 @@ class DownloadsTest {
     fun reset() = Downloads.forget(id)
 
     @Test
+    fun recordsOnlyAttemptedFailuresInPageOrderAcrossWorkers() {
+        Downloads.begin(id, total = 6)
+        Downloads.fail(id, 5, DownloadFailure.NETWORK)
+        Downloads.complete(id, 1)
+        Downloads.fail(id, 5, DownloadFailure.NETWORK)
+        Downloads.fail(id, 0, DownloadFailure.NETWORK)
+        Downloads.fail(id, 3, DownloadFailure.NETWORK, attempted = false)
+        Downloads.fail(id, 2, DownloadFailure.OUT_OF_SPACE)
+        assertEquals(DownloadState.Downloading(1, 6), Downloads.state(id))
+        Downloads.fail(id, 4, DownloadFailure.OUT_OF_SPACE, attempted = false)
+        assertEquals(DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 1, 6, listOf(1, 3, 6)), Downloads.state(id))
+        assertEquals(ImageProgress.Failed(DownloadFailure.OUT_OF_SPACE), Downloads.imageProgress(id, 4))
+    }
+
+    @Test
+    fun interruptedAndRetriedAttemptsDoNotCarryOldPageNumbersForward() {
+        Downloads.begin(id, total = 2)
+        Downloads.fail(id, 0, DownloadFailure.STORAGE)
+        Downloads.paused(id)
+        Downloads.begin(id, total = 2)
+        Downloads.complete(id, 0)
+        Downloads.fail(id, 1, DownloadFailure.NETWORK)
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 1, 2, listOf(2)), Downloads.state(id))
+
+        Downloads.preparing(id)
+        Downloads.failed(id, DownloadFailure.SOURCE_MISSING)
+        assertEquals(DownloadState.Failed(DownloadFailure.SOURCE_MISSING, 0, 0), Downloads.state(id))
+    }
+
+    @Test
+    fun insufficientSpaceBeforeFirstRequestHasNoFailedPage() {
+        Downloads.begin(id, total = 5, verifyDestination = true)
+        Downloads.complete(id, 2)
+        Downloads.verificationFailed(id, DownloadFailure.OUT_OF_SPACE)
+        assertEquals(DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 1, 5), Downloads.state(id))
+        assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 2))
+    }
+
+    @Test
+    fun readingDuringFailedRepairPreservesTheAttemptEvenIfTheZipCannotReopen() {
+        val task = PendingDownload(TransferStatus.FAILED, reason = DownloadFailure.STORAGE, verifying = true)
+        Downloads.preparing(id)
+        Downloads.restoreStopped(id, task, failedRepairIndex = 3)
+        assertEquals(DownloadState.Failed(DownloadFailure.STORAGE, 0, 0, listOf(4)), Downloads.state(id))
+    }
+
+    @Test
     fun offlineRepairKeepsCheckedPagesAndStopsOnlyUnavailablePages() {
         val queue = DownloadQueue("") {}
         queue.start(id, verifying = true)
@@ -19,9 +66,9 @@ class DownloadsTest {
         Downloads.complete(id, 0)
         Downloads.complete(id, 3)
         Downloads.advance(id, 1, 0.5f)
-        Downloads.verificationFailed(id, DownloadFailure.NETWORK)
+        Downloads.verificationFailed(id, DownloadFailure.NETWORK, failedRepairIndex = 1)
 
-        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 2, 4), Downloads.state(id))
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 2, 4, listOf(2)), Downloads.state(id))
         assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 0))
         assertEquals(ImageProgress.Failed(DownloadFailure.NETWORK), Downloads.imageProgress(id, 1))
         assertEquals(ImageProgress.Failed(DownloadFailure.NETWORK), Downloads.imageProgress(id, 2))

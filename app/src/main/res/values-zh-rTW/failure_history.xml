@@ -1,0 +1,13 @@
+<resources>
+    <string name="failure_history">失敗記錄</string>
+    <string name="failure_history_title">下載失敗記錄</string>
+    <string name="failure_history_empty">此資料夾中沒有下載失敗記錄。</string>
+    <string name="failure_history_limit">此資料夾最多保留最近 %1$d 筆失敗記錄。</string>
+    <string name="failure_history_pages">失敗頁碼 · %1$s</string>
+    <string name="failure_history_no_pages">沒有失敗頁碼資訊</string>
+    <string name="failure_history_expand">顯示所有頁碼</string>
+    <string name="failure_history_collapse">收合</string>
+    <string name="failure_history_clear">清除失敗記錄</string>
+    <string name="failure_history_confirm">清除此資料夾中的所有失敗記錄嗎？已儲存的檔案與下載佇列會保留。</string>
+    <string name="failure_history_clear_failed">無法清除失敗記錄。請檢查可用儲存空間後再試一次。</string>
+</resources>

@@ -39,6 +39,11 @@ import xyz.quaver.pupil.util.Crashlytics
 private val GALLERY_BLOCK_LIFETIME = 3.days
 private val STALE_GALLERY_BLOCK_REFRESH_TIMEOUT = 5.seconds
 
+internal class GalleryLookupFailure(cause: Exception) : IOException("Cannot load gallery details", cause) {
+    val reason = if ((cause as? HitomiResponseException)?.statusCode == HttpStatusCode.NotFound.value)
+        DownloadFailure.SOURCE_MISSING else DownloadFailure.NETWORK
+}
+
 @Serializable
 data class OldReader(
     val code: String,
@@ -226,7 +231,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         destination.writeGalleryMetadata(metadata, savedFolder = destination.uri != cacheFolder.uri)
     }
 
-    suspend fun getGalleryBlock(): GalleryBlock? {
+    suspend fun getGalleryBlock(forDownload: Boolean = false): GalleryBlock? {
         val cached = metadata.galleryBlock?.takeIf { it.id == galleryID }
         if (cached == null) {
             // After clearing the cache, a saved ZIP still belongs in the offline list.
@@ -235,8 +240,11 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         }
 
         val galleryBlock =
-            if (isGalleryBlockExpired()) {
-                fetchGalleryBlock(if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT) ?: cached
+            if (isGalleryBlockExpired() || (forDownload && cached == null)) {
+                fetchGalleryBlock(
+                    if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT,
+                    required = forDownload && cached == null,
+                ) ?: cached
             } else {
                 cached
             } ?: return null
@@ -256,7 +264,7 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         return (System.currentTimeMillis() - fetchedAt).milliseconds !in Duration.ZERO..GALLERY_BLOCK_LIFETIME
     }
 
-    private suspend fun fetchGalleryBlock(timeout: Duration): GalleryBlock? = withContext(Dispatchers.IO) {
+    private suspend fun fetchGalleryBlock(timeout: Duration, required: Boolean): GalleryBlock? = withContext(Dispatchers.IO) {
         withTimeoutOrNull(timeout) {
             try {
                 hitomiClient.getGalleryBlock(galleryID).also {
@@ -265,11 +273,16 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
                         metadata.galleryBlockFetchedAt = System.currentTimeMillis()
                     }
                 }
-            } catch (e: HitomiResponseException) {
-                if (e.statusCode == HttpStatusCode.NotFound.value)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                val failure = GalleryLookupFailure(e)
+                if (failure.reason == DownloadFailure.SOURCE_MISSING)
                     setMetadata { metadata -> metadata.galleryBlockFetchedAt = System.currentTimeMillis() }
+                // Lists can omit an unavailable card. A new save needs the card to name
+                // its folder, so the queue must know why the lookup failed.
+                if (required) throw failure
                 null
-            } catch (e: Exception) { null }
+            }
         }
     }
 

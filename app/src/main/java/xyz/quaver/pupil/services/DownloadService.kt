@@ -68,6 +68,7 @@ import xyz.quaver.pupil.util.downloader.DownloadQueue
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.GalleryAccess
+import xyz.quaver.pupil.util.downloader.GalleryLookupFailure
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.InvalidDownload
 import xyz.quaver.pupil.util.downloader.PendingDownload
@@ -372,7 +373,7 @@ class DownloadService : Service() {
     }
 
     /** Opening stopped work is strictly local. A failed repair may still have readable pages. */
-    private suspend fun showAvailablePages(id: Int, task: PendingDownload) {
+    private suspend fun showAvailablePages(id: Int, task: PendingDownload, failedRepairIndex: Int? = null) {
         try {
             val cache = Cache.getInstance(this, id)
             if (task.verifying) {
@@ -393,7 +394,7 @@ class DownloadService : Service() {
             Crashlytics.recordException(failure)
         }
         currentCoroutineContext().ensureActive()
-        Downloads.restoreStopped(id, task)
+        Downloads.restoreStopped(id, task, failedRepairIndex)
     }
 
     @Synchronized
@@ -415,7 +416,12 @@ class DownloadService : Service() {
             return
         }
         if (manager.hasPendingSaveElsewhere(galleryID)) {
-            if (save) Toast.makeText(this, R.string.download_pending_elsewhere, Toast.LENGTH_LONG).show()
+            if (save) {
+                queue.failureHistory.record(
+                    galleryID, DownloadState.Failed(DownloadFailure.OTHER_DESTINATION, 0, 0), verifying = checking
+                )
+                Toast.makeText(this, R.string.download_pending_elsewhere, Toast.LENGTH_LONG).show()
+            }
             if (previous?.isActive != true) runGallery(galleryID) {
                 showAvailablePages(galleryID, PendingDownload(
                     TransferStatus.FAILED, reason = DownloadFailure.OTHER_DESTINATION
@@ -433,6 +439,11 @@ class DownloadService : Service() {
 
         Downloads.preparing(galleryID)
         runGallery(galleryID, save, checking, reader = priority, first = first) {
+            var repairing: Int? = null
+            suspend fun transfer() {
+                if (checking) verifyGallery(galleryID, queue) { repairing = it }
+                else downloadGallery(galleryID, priority, save)
+            }
             try {
                 if (!save && pending != null && pending.status != TransferStatus.ACTIVE) {
                     // A 1.1.4 process could be killed while *reading* a complete
@@ -447,11 +458,9 @@ class DownloadService : Service() {
                 if (save && !priority) {
                     saveSlots.withPermit {
                         if (manager.queue !== queue) return@withPermit
-                        if (checking) verifyGallery(galleryID, queue)
-                        else downloadGallery(galleryID, false, true)
+                        transfer()
                     }
-                } else if (checking) verifyGallery(galleryID, queue)
-                else downloadGallery(galleryID, priority, save)
+                } else transfer()
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 val reason = storageFailure(failure)
@@ -459,9 +468,9 @@ class DownloadService : Service() {
                     // A reader opened during verification may need the surviving
                     // ZIP entries extracted before it can display them.
                     checking && Downloads.reading == galleryID -> showAvailablePages(
-                        galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true)
+                        galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true), repairing
                     )
-                    checking || failure is SpaceShortage -> Downloads.verificationFailed(galleryID, reason)
+                    checking || failure is SpaceShortage -> Downloads.verificationFailed(galleryID, reason, repairing)
                     else -> Downloads.failed(galleryID, reason)
                 }
                 notify(galleryID, requestedSave = save)
@@ -469,7 +478,7 @@ class DownloadService : Service() {
         }
     }
 
-    private suspend fun verifyGallery(id: Int, queue: DownloadQueue) {
+    private suspend fun verifyGallery(id: Int, queue: DownloadQueue, onRepairPage: (Int?) -> Unit) {
         initNotification(id, saving = true)
         val cache = Cache.getInstance(this, id)
         notification[id]?.setContentTitle(getString(R.string.download_verifying))
@@ -498,6 +507,7 @@ class DownloadService : Service() {
                 notification[id]?.setContentText(getString(R.string.download_packing))?.setProgress(0, 0, true)
                 notification[id]?.let { postProgress(id, it) }
             },
+            onRepairPage = onRepairPage,
             fetch = { index, file ->
                 fetchImage(id, index, hitomiClient.imageUrlFromImage(id, file, false), retry)
             },
@@ -557,7 +567,7 @@ class DownloadService : Service() {
             // Hitomi not answering is not, so nothing is deleted over it.
             if ((failure as? HitomiResponseException)?.statusCode != NOT_FOUND) {
                 Downloads.failed(galleryID, DownloadFailure.NETWORK)
-                notify(galleryID)
+                notify(galleryID, requestedSave = save)
                 return
             }
 
@@ -636,6 +646,7 @@ class DownloadService : Service() {
     }
 
     private fun storageFailure(failure: Exception): DownloadFailure {
+        if (failure is GalleryLookupFailure) return failure.reason
         if (failure is SpaceShortage) {
             val text = getString(
                 if (failure.packing) R.string.download_space_zip else R.string.download_space_pages,
@@ -695,11 +706,11 @@ class DownloadService : Service() {
                     val index = queue.take(Downloads.focusOf(galleryID)) ?: break
 
                     if (outOfSpace.get()) {
-                        Downloads.fail(galleryID, index, DownloadFailure.OUT_OF_SPACE)
+                        Downloads.fail(galleryID, index, DownloadFailure.OUT_OF_SPACE, attempted = false)
                         continue
                     }
                     if (retry.unavailable) {
-                        Downloads.fail(galleryID, index, DownloadFailure.NETWORK)
+                        Downloads.fail(galleryID, index, DownloadFailure.NETWORK, attempted = false)
                         continue
                     }
 

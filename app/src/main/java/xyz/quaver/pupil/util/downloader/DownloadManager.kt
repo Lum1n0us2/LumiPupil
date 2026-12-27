@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -115,11 +116,23 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     }
 
     private val queuePrefs by lazy { getSharedPreferences("download_queue", Context.MODE_PRIVATE) }
+    private val failurePrefs by lazy { getSharedPreferences("download_failures", Context.MODE_PRIVATE) }
     private val queues = mutableMapOf<String, DownloadQueue>()
 
     private fun queueFor(folder: String) = queues.getOrPut(folder) {
-        DownloadQueue(queuePrefs.getString(folder, null) ?: "{}") {
-            queuePrefs.edit().putString(folder, it).apply()
+        val history = DownloadFailureHistory(
+            load = { failurePrefs.getString(folder, null) },
+            titleOf = { id ->
+                val metadata = Cache.instances[id]?.metadata
+                metadata?.galleryInfo?.takeIf { it.id.toIntOrNull() == id }?.displayTitle
+                    ?: metadata?.galleryBlock?.takeIf { it.id == id }?.displayTitle
+            },
+            persist = { data -> failurePrefs.edit { putString(folder, data) } },
+            // The KTX editor discards the commit result needed by the confirmation dialog.
+            erase = { failurePrefs.edit().remove(folder).commit() },
+        )
+        DownloadQueue(queuePrefs.getString(folder, null) ?: "{}", history) { data ->
+            queuePrefs.edit { putString(folder, data) }
         }
     }
 
@@ -322,7 +335,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         val root = selectedFolder() ?: return@withContext false
         if (!writable(root) || hasPendingSaveElsewhere(galleryID)) return@withContext false
         val formatted = if (isSaved(galleryID)) null else
-            Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock()?.formatDownloadFolder()
+            Cache.getInstance(this@DownloadManager, galleryID).getGalleryBlock(forDownload = true)?.formatDownloadFolder()
 
         register(galleryID, formatted)
     }

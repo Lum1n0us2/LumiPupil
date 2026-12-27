@@ -71,6 +71,7 @@ internal fun DownloadLibraryTools() {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         DownloadAuditButton()
+        DownloadFailureHistoryButton(manager.queue)
         TextButton(onClick = { open = true }) {
             Icon(Icons.Default.DeleteOutline, null)
             Spacer(Modifier.width(6.dp))

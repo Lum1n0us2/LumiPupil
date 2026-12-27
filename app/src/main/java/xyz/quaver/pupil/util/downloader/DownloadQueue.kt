@@ -75,7 +75,11 @@ internal enum class TransferRequest {
  * Progress is written at transitions, never for every byte or page. On restart
  * the files are authoritative and interrupted work waits for an explicit resume.
  */
-internal class DownloadQueue(serialized: String, private val persist: (String) -> Unit) {
+internal class DownloadQueue(
+    serialized: String,
+    val failureHistory: DownloadFailureHistory = DownloadFailureHistory(),
+    private val persist: (String) -> Unit,
+) {
     var items by mutableStateOf(
         runCatching { Json.decodeFromString<Map<Int, PendingDownload>>(serialized) }
             .getOrDefault(emptyMap())
@@ -180,12 +184,19 @@ internal class DownloadQueue(serialized: String, private val persist: (String) -
 
     @Synchronized
     fun finish(id: Int, state: DownloadState?) {
-        if (items[id]?.status != TransferStatus.ACTIVE) return
+        val task = items[id]?.takeIf { it.status == TransferStatus.ACTIVE } ?: return
         when (state) {
-            is DownloadState.Failed -> update(id, PendingDownload(
-                TransferStatus.FAILED, state.completed, state.total, state.reason, items[id]?.verifying == true
-            ))
-            is DownloadState.Complete, DownloadState.NotFound -> update(id, null)
+            is DownloadState.Failed -> {
+                update(id, PendingDownload(
+                    TransferStatus.FAILED, state.completed, state.total, state.reason, task.verifying
+                ))
+                failureHistory.record(id, state, task.verifying)
+            }
+            DownloadState.NotFound -> {
+                update(id, null)
+                failureHistory.record(id, DownloadState.Failed(DownloadFailure.SOURCE_MISSING, 0, 0), task.verifying)
+            }
+            is DownloadState.Complete -> update(id, null)
             else -> pause(id, state)
         }
     }

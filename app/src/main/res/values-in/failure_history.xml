@@ -1,0 +1,13 @@
+<resources>
+    <string name="failure_history">Riwayat kegagalan</string>
+    <string name="failure_history_title">Riwayat unduhan gagal</string>
+    <string name="failure_history_empty">Belum ada unduhan yang gagal di folder ini.</string>
+    <string name="failure_history_limit">Hingga %1$d kegagalan terbaru di folder ini akan disimpan.</string>
+    <string name="failure_history_pages">Halaman yang gagal · %1$s</string>
+    <string name="failure_history_no_pages">Nomor halaman tidak tersedia</string>
+    <string name="failure_history_expand">Tampilkan semua halaman</string>
+    <string name="failure_history_collapse">Ciutkan</string>
+    <string name="failure_history_clear">Hapus riwayat kegagalan</string>
+    <string name="failure_history_confirm">Hapus semua riwayat kegagalan di folder ini? Berkas dan antrean unduhan tetap tersimpan.</string>
+    <string name="failure_history_clear_failed">Gagal menghapus riwayat. Periksa ruang penyimpanan lalu coba lagi.</string>
+</resources>

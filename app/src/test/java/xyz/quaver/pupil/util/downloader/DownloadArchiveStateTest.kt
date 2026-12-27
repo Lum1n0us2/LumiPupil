@@ -34,7 +34,7 @@ class DownloadArchiveStateTest {
         Downloads.complete(id, 0)
         Downloads.fail(id, 1, DownloadFailure.NETWORK)
         Downloads.finishArchive(id)
-        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 1, 2), Downloads.state(id))
+        assertEquals(DownloadState.Failed(DownloadFailure.NETWORK, 1, 2, listOf(2)), Downloads.state(id))
     }
 
     @Test

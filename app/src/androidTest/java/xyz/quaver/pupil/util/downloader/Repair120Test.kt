@@ -388,15 +388,17 @@ class Repair120Test {
         val manifest = File(local, ".metadata").apply { writeText(cached) }
         // A valid image in the right slot without a matching receipt is not proof.
         File(local, names[2]).writeBytes(images[3])
+        val repairing = mutableListOf<Int?>()
         val failure = runCatching {
             runBlocking {
-                cache.verifyDownload({}, {}, {}) { index, _ ->
+                cache.verifyDownload({}, {}, {}, onRepairPage = { repairing += it }) { index, _ ->
                     if (index == 2) throw IOException("Network unavailable")
                     images[index]
                 }
             }
         }.exceptionOrNull()
         assertTrue(failure is RepairNetworkFailure)
+        assertEquals(listOf(1, null, 2), repairing)
         Cache.instances.remove(id)
         val available = mutableListOf<Int>()
         runBlocking { cache.readablePages({}, { available += it }) }
@@ -425,12 +427,15 @@ class Repair120Test {
     @Test fun failedLegacyZipPackingRefetchesOnlyTheDamagedReplacement() {
         val zip = legacyZip()
         val original = zip.readBytes()
+        val repairing = mutableListOf<Int?>()
         val failure = runCatching {
             runBlocking {
-                cache.verifyDownload({}, {}, { throw IOException("Storage full") }) { index, _ -> images[index] }
+                cache.verifyDownload({}, {}, { throw IOException("Storage full") },
+                    onRepairPage = { repairing += it }) { index, _ -> images[index] }
             }
         }.exceptionOrNull()
         assertTrue(failure is IOException)
+        assertEquals(listOf(1, null, 2, null), repairing)
         assertArrayEquals(original, zip.readBytes())
         File(context.cacheDir, "imageCache/$id/${names[1]}").writeBytes(sameLengthDamage(1))
         val available = mutableListOf<Int>()

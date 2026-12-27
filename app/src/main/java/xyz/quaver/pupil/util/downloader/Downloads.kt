@@ -85,6 +85,8 @@ sealed interface DownloadState {
     /**
      * Nothing is still being fetched and [completed] of [total] images made it.
      * [total] is 0 for a gallery that failed before there was an image count.
+     * [failedPages] contains one-based page numbers that actually failed this
+     * attempt. A stopped worker may also leave pages it never requested.
      *
      * A reader left looking at a page that is never going to arrive is the thing
      * this exists to prevent, so every way a download can stop short ends here.
@@ -93,6 +95,7 @@ sealed interface DownloadState {
         val reason: DownloadFailure,
         val completed: Int,
         val total: Int,
+        val failedPages: List<Int> = emptyList(),
     ) : DownloadState
 }
 
@@ -181,14 +184,15 @@ object Downloads {
     }
 
     /** Restores a reader's status without discarding the local pages it can display. */
-    internal fun restoreStopped(galleryID: Int, task: PendingDownload) {
+    internal fun restoreStopped(galleryID: Int, task: PendingDownload, failedRepairIndex: Int? = null) {
+        val failedPages = listOfNotNull(failedRepairIndex?.plus(1))
         if (task.verifying) {
             val download = galleries[galleryID]
             // Only an inspection that reached begin() owns the current page map.
             // Preparing may still have the results of an earlier download.
             if (download != null && states[galleryID] is DownloadState.Downloading) {
                 synchronized(download) {
-                    val result = download.finishFailed(task.reason ?: DownloadFailure.INTEGRITY)
+                    val result = download.finishFailed(task.reason ?: DownloadFailure.INTEGRITY, failedPages)
                     states[galleryID] = if (task.status == TransferStatus.PAUSED) DownloadState.Paused else result
                 }
                 return
@@ -196,11 +200,12 @@ object Downloads {
             galleries.remove(galleryID)
         }
         states[galleryID] = if (task.reason == null) DownloadState.Paused
-            else DownloadState.Failed(task.reason, task.completed, task.total)
+            else DownloadState.Failed(task.reason, task.completed, task.total, failedPages)
     }
 
-    internal fun verificationFailed(galleryID: Int, reason: DownloadFailure) =
-        restoreStopped(galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true))
+    internal fun verificationFailed(galleryID: Int, reason: DownloadFailure, failedRepairIndex: Int? = null) =
+        restoreStopped(galleryID, PendingDownload(TransferStatus.FAILED, reason = reason, verifying = true),
+            failedRepairIndex)
 
     internal fun notFound(galleryID: Int) {
         galleries.remove(galleryID)
@@ -235,11 +240,11 @@ object Downloads {
         }
     }
 
-    internal fun fail(galleryID: Int, index: Int, reason: DownloadFailure) {
+    internal fun fail(galleryID: Int, index: Int, reason: DownloadFailure, attempted: Boolean = true) {
         val download = galleries[galleryID] ?: return
 
         synchronized(download) {
-            download.fail(index, reason)
+            download.fail(index, reason, attempted)
             states[galleryID] = download.state()
         }
     }
@@ -290,6 +295,7 @@ private class GalleryDownload(
     private val fractions = FloatArray(total)
     private val done = BooleanArray(total)
     private val failures = arrayOfNulls<DownloadFailure>(total)
+    private val failedPages = mutableListOf<Int>()
     private var completed = 0
     private var failed = 0
 
@@ -304,17 +310,18 @@ private class GalleryDownload(
         completed++
     }
 
-    fun fail(index: Int, reason: DownloadFailure) {
+    fun fail(index: Int, reason: DownloadFailure, attempted: Boolean) {
         if (index !in done.indices || done[index] || failures[index] != null) return
 
         failures[index] = reason
+        if (attempted) failedPages.add(index + 1)
         failed++
     }
 
     /** A repair can fail after every page was checked, e.g. while replacing a ZIP. */
-    fun finishFailed(reason: DownloadFailure): DownloadState.Failed {
-        for (index in done.indices) fail(index, reason)
-        return DownloadState.Failed(reason, completed, total)
+    fun finishFailed(reason: DownloadFailure, repairFailures: List<Int>): DownloadState.Failed {
+        for (index in done.indices) fail(index, reason, attempted = false)
+        return DownloadState.Failed(reason, completed, total, repairFailures)
     }
 
     fun imageProgress(index: Int): ImageProgress? = when {
@@ -333,6 +340,6 @@ private class GalleryDownload(
         completed == total && verifyDestination -> DownloadState.Downloading(total, total)
         completed == total -> DownloadState.Complete(total)
         completed + failed < total -> DownloadState.Downloading(completed, total)
-        else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total)
+        else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total, failedPages.sorted())
     }
 }

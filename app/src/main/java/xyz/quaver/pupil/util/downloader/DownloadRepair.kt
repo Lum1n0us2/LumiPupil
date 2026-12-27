@@ -156,11 +156,14 @@ internal suspend fun Cache.readablePages(onStart: (Int) -> Unit, onPage: (Int) -
 /**
  * Run under GalleryAccess. A healthy ZIP is checked in place. When it needs
  * repair only the replacements need staging, even for a very large book.
+ * [onRepairPage] tracks the index being replaced. Clear it after each page
+ * so a subsequent failure to publish the archive has no page number.
  */
 internal suspend fun Cache.verifyDownload(
     onStart: (Int) -> Unit,
     onPage: (Int) -> Unit,
     onPacking: () -> Unit,
+    onRepairPage: (Int?) -> Unit = {},
     fetch: suspend (Int, GalleryFiles) -> ByteArray,
 ): Int {
     val context = currentCoroutineContext()
@@ -171,13 +174,13 @@ internal suspend fun Cache.verifyDownload(
     if (archive != null) {
         return archive.withZip(check) { zip ->
             val record = zip.checkedRecord(galleryID, check)
-            verifyPages(manager, archive, record, zip, check, onStart, onPage, onPacking, fetch)
+            verifyPages(manager, archive, record, zip, check, onStart, onPage, onPacking, onRepairPage, fetch)
         }
     }
     val folder = downloadFolder ?: throw InvalidDownload()
     val record = folder.getChild(".metadata").readGalleryMetadata()
         ?: folder.getChild(METADATA_BACKUP).readGalleryMetadata() ?: throw InvalidDownload()
-    return verifyPages(manager, folder, record, null, check, onStart, onPage, onPacking, fetch)
+    return verifyPages(manager, folder, record, null, check, onStart, onPage, onPacking, onRepairPage, fetch)
 }
 
 private suspend fun Cache.verifyPages(
@@ -189,6 +192,7 @@ private suspend fun Cache.verifyPages(
     onStart: (Int) -> Unit,
     onPage: (Int) -> Unit,
     onPacking: () -> Unit,
+    onRepairPage: (Int?) -> Unit,
     fetch: suspend (Int, GalleryFiles) -> ByteArray,
 ): Int = SpaceReservation().use { space ->
     val pages = record.validatePages(galleryID)
@@ -241,7 +245,7 @@ private suspend fun Cache.verifyPages(
             hitomiClient.getGalleryInfo(galleryID)
         } catch (e: Exception) {
             check()
-            throw RepairNetworkFailure(e)
+            throw GalleryLookupFailure(e)
         }
         if (gallery.files.size != pages.size || gallery.id.toIntOrNull() != galleryID) throw InvalidDownload()
         if (zip != null && info == null && staged?.galleryInfo != null &&
@@ -265,6 +269,7 @@ private suspend fun Cache.verifyPages(
         val names = pages.filterNotNull().toMutableSet()
         for (i in broken) {
             requireCurrent()
+            onRepairPage(i)
             val name = pages[i] ?: run {
                 val preferred = defaultPageName(i, pages.size)
                 val vacant = if (zip == null) target.unoccupiedPageName(preferred, names) else preferred
@@ -299,6 +304,7 @@ private suspend fun Cache.verifyPages(
             record.pageChecksums[i] = digest.crc
             bytes += digest.bytes
             if (zip == null) target.writeGalleryMetadata(record, savedFolder = true)
+            onRepairPage(null)
             onPage(i)
         }
         requireCurrent()

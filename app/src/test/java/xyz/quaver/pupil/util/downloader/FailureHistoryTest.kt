@@ -1,0 +1,132 @@
+package xyz.quaver.pupil.util.downloader
+
+import java.io.IOException
+import org.junit.Assert.*
+import org.junit.Test
+import xyz.quaver.pupil.hitomi.HitomiResponseException
+
+class FailureHistoryTest {
+    private var savedQueue = "{}"
+    private var savedHistory: String? = null
+    private var time = 1_800_000_000_000L
+
+    private fun open() = DownloadQueue(savedQueue, DownloadFailureHistory(
+        load = { savedHistory },
+        titleOf = { if (it == 1) "작품 A" else null },
+        now = { time },
+        persist = { savedHistory = it },
+        erase = { savedHistory = null; true },
+    )) { savedQueue = it }
+
+    @Test fun retriesRetainEveryFailedAttemptAcrossSuccessAndRestart() {
+        val queue = open()
+        val first = time
+        queue.start(1)
+        queue.finish(1, DownloadState.Failed(DownloadFailure.NETWORK, 7, 9, listOf(1, 4)))
+        time += 60_000
+        queue.start(1, verifying = true)
+        queue.finish(1, DownloadState.Failed(DownloadFailure.STORAGE, 8, 9, listOf(4)))
+        queue.start(1)
+        queue.finish(1, DownloadState.Complete(9))
+
+        val restarted = open()
+        assertTrue(restarted.items.isEmpty())
+        assertEquals(listOf(
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.STORAGE, listOf(4), time, true, 8, 9),
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.NETWORK, listOf(1, 4), first, false, 7, 9),
+        ), restarted.failureHistory.entries)
+    }
+
+    @Test fun cachedReadsCancelledPausedAndDuplicateCallbacksDoNotAddFailures() {
+        val queue = open()
+        val failure = DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 2, 2)
+        queue.finish(11, failure)
+        queue.start(12)
+        queue.remove(12)
+        queue.finish(12, failure)
+        queue.start(13)
+        queue.pause(13, DownloadState.Preparing)
+        queue.finish(13, failure)
+        queue.start(14)
+        queue.finish(14, failure)
+        queue.finish(14, failure)
+        assertEquals(listOf(
+            DownloadFailureRecord(14, null, DownloadFailure.OUT_OF_SPACE, emptyList(), time, false, 2, 2)
+        ), open().failureHistory.entries)
+    }
+
+    @Test fun metadataLookupOnlyReportsMissingForAnExplicitNotFoundResponse() {
+        assertEquals(DownloadFailure.SOURCE_MISSING, GalleryLookupFailure(HitomiResponseException(404)).reason)
+        assertEquals(DownloadFailure.NETWORK, GalleryLookupFailure(HitomiResponseException(503)).reason)
+        assertEquals(DownloadFailure.NETWORK, GalleryLookupFailure(IOException("timeout")).reason)
+    }
+
+    @Test fun missingSourceIsVisibleEvenWhenTheReservationIsRemoved() {
+        val queue = open()
+        queue.start(2)
+        queue.finish(2, DownloadState.NotFound)
+        queue.finish(3, DownloadState.NotFound)
+        assertTrue(queue.items.isEmpty())
+        val entry = open().failureHistory.entries.single()
+        assertEquals(2, entry.galleryId)
+        assertEquals(DownloadFailure.SOURCE_MISSING, entry.reason)
+        assertTrue(entry.failedPages.isEmpty())
+    }
+
+    @Test fun clearingTheLogNeverChangesTasksOrSchedulesRetries() {
+        val queue = open()
+        queue.start(1)
+        queue.finish(1, DownloadState.Failed(DownloadFailure.NETWORK, 1, 3, listOf(2, 3)))
+        queue.start(2)
+        queue.pause(2, DownloadState.Preparing)
+        val before = savedQueue
+        assertTrue(queue.failureHistory.clear())
+        assertNull(savedHistory)
+        assertEquals(before, savedQueue)
+        assertTrue(open().failureHistory.entries.isEmpty())
+        assertEquals(setOf(1), open().ids(TransferStatus.FAILED))
+        assertEquals(setOf(2), open().ids(TransferStatus.PAUSED))
+    }
+
+    @Test fun newestHundredAttemptsAreKeptEvenWithIdenticalTimestamps() {
+        val queue = open()
+        for (id in 1..105) {
+            queue.start(id)
+            queue.finish(id, DownloadState.NotFound)
+        }
+        assertEquals((105 downTo 6).toList(), open().failureHistory.entries.map { it.galleryId })
+    }
+
+    @Test fun aDamagedHistoryDoesNotResetTheQueueOrBlockNewEntries() {
+        val original = open()
+        original.start(10)
+        original.finish(10, DownloadState.Failed(DownloadFailure.STORAGE, 0, 0))
+        savedHistory = "[{"
+        val queue = open()
+        assertEquals(setOf(10), queue.ids(TransferStatus.FAILED))
+        assertTrue(queue.failureHistory.entries.isEmpty())
+        queue.start(11)
+        queue.finish(11, DownloadState.NotFound)
+        assertEquals(11, open().failureHistory.entries.single().galleryId)
+    }
+
+    @Test fun failedClearKeepsEntriesVisibleForRetry() {
+        var available = false
+        val history = DownloadFailureHistory(erase = { available })
+        history.record(17, DownloadState.Failed(DownloadFailure.STORAGE, 0, 0), verifying = false)
+        assertFalse(history.clear())
+        assertEquals(17, history.entries.single().galleryId)
+        available = true
+        assertTrue(history.clear())
+        assertTrue(history.entries.isEmpty())
+    }
+
+    @Test fun logWriteFailureCannotBlockTheNextDownload() {
+        val history = DownloadFailureHistory(persist = { throw IOException("out of space") })
+        val queue = DownloadQueue("{}", history) {}
+        for (id in 1..3) queue.start(id)
+        queue.finish(1, DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 0, 0))
+        assertTrue(queue.items.getValue(3).running)
+        assertEquals(1, history.entries.single().galleryId)
+    }
+}

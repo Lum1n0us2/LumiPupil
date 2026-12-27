@@ -1,0 +1,13 @@
+<resources>
+    <string name="failure_history">Failure history</string>
+    <string name="failure_history_title">Download failure history</string>
+    <string name="failure_history_empty">No download failures recorded in this folder.</string>
+    <string name="failure_history_limit">Recent failures in this folder (up to %1$d)</string>
+    <string name="failure_history_pages">Failed pages · %1$s</string>
+    <string name="failure_history_no_pages">Page numbers unavailable</string>
+    <string name="failure_history_expand">Show all pages</string>
+    <string name="failure_history_collapse">Show fewer pages</string>
+    <string name="failure_history_clear">Clear failure history</string>
+    <string name="failure_history_confirm">Clear all failure records in this folder? Your files and download queue will stay intact.</string>
+    <string name="failure_history_clear_failed">Could not clear the log. Check available storage and try again.</string>
+</resources>
