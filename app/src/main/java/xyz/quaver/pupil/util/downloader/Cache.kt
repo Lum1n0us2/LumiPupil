@@ -320,10 +320,13 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val destination = folder
         if (data.isEmpty()) throw IOException("Empty image")
         val checksum = data.pageChecksum()
-        destination.getChild(fileName).writeRecord(data)
+        val pages = metadata.imageList ?: throw InvalidDownload()
+        val name = if (pages[index] == null && destination.getChild(fileName).exists())
+            destination.unoccupiedPageName(fileName, pages) else fileName
+        destination.getChild(name).writeRecord(data)
         synchronized(this@Cache) {
             metadata.pageChecksums[index] = checksum
-            metadata.imageList!![index] = fileName
+            pages[index] = name
             writeMetadata(folder)
         }
     }
@@ -439,6 +442,9 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
         val check = { ensureActive() }
         // A retry needs to identify the destination even if the first copy fails.
         if (saved != null && !saved.getChild(".metadata").exists()) writeMetadata(saved)
+        // An unfinished ZIP also stages pages loose, alongside its private metadata.
+        if (stored != null || (saved == null && downloadArchive?.exists() != true))
+            metadata.recoverInterruptedPages(destination, galleryID, check)
 
         imageList.forEachIndexed { index, fileName ->
             if (fileName == null) return@forEachIndexed

@@ -38,8 +38,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.ceil
-import kotlin.math.log10
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +81,7 @@ import xyz.quaver.pupil.util.downloader.archivedMetadata
 import xyz.quaver.pupil.util.downloader.canStartVerification
 import xyz.quaver.pupil.util.downloader.checkBeforeDownload
 import xyz.quaver.pupil.util.downloader.decodeMetadata
+import xyz.quaver.pupil.util.downloader.defaultPageName
 import xyz.quaver.pupil.util.downloader.imageName
 import xyz.quaver.pupil.util.downloader.isArchiveName
 import xyz.quaver.pupil.util.downloader.isReadablePage
@@ -242,12 +241,11 @@ class DownloadService : Service() {
         worker.ensureActive()
         if (!image.isReadablePage { worker.ensureActive() })
             throw ImageFailure(DownloadFailure.NETWORK, IOException("Invalid page image"))
-        val padding = ceil(log10(total.toFloat())).toInt()
         val ext = url.substringBefore('?').substringAfterLast('.')
 
         try {
             Cache.getInstance(this, galleryID)
-                .putImage(index, "${index.toString().padStart(padding, '0')}.$ext", image)
+                .putImage(index, defaultPageName(index, total, ext), image)
         } catch (e: Exception) {
             throw ImageFailure(
                 if (e.isOutOfSpace()) DownloadFailure.OUT_OF_SPACE else DownloadFailure.STORAGE,

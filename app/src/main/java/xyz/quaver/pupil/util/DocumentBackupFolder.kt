@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -116,6 +117,25 @@ internal class DocumentBackupFolder(
         }
     }
 
-    override fun remove(file: BackupFile): Boolean =
-        DocumentsContract.deleteDocument(resolver, document(file.id))
+    // A provider can keep a document ID valid after the user moves its file
+    // into a subfolder. Never infer ownership from a matching filename alone.
+    private fun directChild(file: BackupFile): Boolean {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val fields = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME)
+        checkNotNull(resolver.queryDocument(children, fields)).use { rows ->
+            val id = rows.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val name = rows.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            while (rows.moveToNext()) {
+                if (rows.getString(id) == file.id) return rows.getString(name) == file.name
+            }
+            if (rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                rows.extras.containsKey(DocumentsContract.EXTRA_ERROR)) throw IOException("Incomplete folder listing")
+            return false
+        }
+    }
+
+    override fun remove(file: BackupFile): Boolean {
+        if (!directChild(file) || !unchanged(file)) return true
+        return DocumentsContract.deleteDocument(resolver, document(file.id))
+    }
 }

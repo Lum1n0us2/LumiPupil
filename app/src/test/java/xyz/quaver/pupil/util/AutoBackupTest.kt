@@ -2,18 +2,28 @@ package xyz.quaver.pupil.util
 
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class AutoBackupTest {
     private val enabled = AutoBackupPlan(enabled = true, folder = "content://provider/tree/a", keep = 3)
+    @get:Rule val storage = TemporaryFolder()
+    private val pending get() = PendingBackup(storage.root, enabled.folder)
 
     private class FakeFolder : BackupFolder {
         val files = linkedMapOf<String, ByteArray>()
+        val names = mutableMapOf<String, String>()
         val removed = mutableListOf<String>()
         var failure: Exception? = null
         var blocked: String? = null
@@ -23,11 +33,13 @@ class AutoBackupTest {
             failure?.let { throw it }
             val id = (++counter).toString()
             files[id] = bytes
-            return backupRecord(id, "LumiPupil-auto-$id.json", bytes, counter.toLong())
+            val name = "LumiPupil-auto-$id.json"
+            names[id] = name
+            return backupRecord(id, name, bytes, counter.toLong())
         }
 
         override fun unchanged(file: BackupFile): Boolean =
-            files[file.id]?.inputStream()?.use { it.matchesBackup(file) } == true
+            names[file.id] == file.name && files[file.id]?.inputStream()?.use { it.matchesBackup(file) } == true
 
         override fun remove(file: BackupFile): Boolean {
             if (file.id == blocked) return false
@@ -67,19 +79,114 @@ class AutoBackupTest {
         assertEquals(BackupIssue.NONE, result.issue)
     }
 
-    @Test fun aFailedSaveOrReceiptNeverPrunesAnOlderBackup() = runTest {
+    @Test fun aFailedSaveNeverPrunesAnOlderBackup() = runTest {
         var state = AutoBackupState(plan = enabled)
         repeat(3) { state = snapshot(state) }
         for (cause in listOf(IOException("short write"), CancellationException())) {
             folder.failure = cause
             assertEquals(cause, runCatching { snapshot(state) }.exceptionOrNull())
         }
-        folder.failure = null
-        assertTrue(runCatching {
-            createAutomaticBackup(state, folder, byteArrayOf(9)) { throw IOException("disk full") }
-        }.isFailure)
         assertTrue(folder.removed.isEmpty())
         assertTrue(state.recent.all(folder::unchanged))
+    }
+
+    @Test fun failedReceiptsAndWorkerRetriesLeaveOnlyTheRequestedNumberOfFiles() = runTest {
+        var state = AutoBackupState(plan = enabled)
+        repeat(3) { state = snapshot(state) }
+        repeat(2) {
+            val failure = IOException("disk full")
+            val result = runCatching {
+                createAutomaticBackup(state, folder, byteArrayOf(9), pending) { throw failure }
+            }
+            assertTrue(result.exceptionOrNull() is IOException)
+            assertEquals(failure.message, result.exceptionOrNull()?.message)
+            assertTrue(state.recent.all(folder::unchanged))
+            assertEquals(setOf("1", "2", "3"), folder.files.keys)
+            assertNull(pending.read())
+        }
+        assertEquals(listOf("4", "5"), folder.removed)
+        repeat(5) { state = snapshot(state) }
+        assertEquals(3, folder.files.size)
+        assertEquals(state.recent.map { it.id }.toSet(), folder.files.keys)
+    }
+
+    @Test fun failedOrCancelledReceiptNeverRemovesManualRenamedOrEditedFiles() = runTest {
+        val state = AutoBackupState(plan = enabled)
+        folder.files["manual"] = byteArrayOf(9)
+        for (failure in listOf(IOException(), CancellationException())) {
+            val result = runCatching {
+                createAutomaticBackup(state, folder, byteArrayOf(9), pending) {
+                    val id = it.recent.first().id
+                    if (failure is IOException) folder.names[id] = "my-backup.json"
+                    else folder.files[id] = byteArrayOf(8)
+                    throw failure
+                }
+            }
+            assertEquals(failure.javaClass, result.exceptionOrNull()?.javaClass)
+            assertEquals(failure.message, result.exceptionOrNull()?.message)
+        }
+        assertTrue(folder.removed.isEmpty())
+        assertEquals(setOf("manual", "1", "2"), folder.files.keys)
+        assertNull(pending.read())
+    }
+
+    @Test fun blockedRollbackIsRetriedFromDiskBeforeAnotherFileIsCreated() = runTest {
+        val state = AutoBackupState(plan = enabled)
+        folder.blocked = "1"
+        val cancelled = CancellationException("cancelled before receipt")
+        val result = runCatching {
+            createAutomaticBackup(state, folder, byteArrayOf(9), pending) { throw cancelled }
+        }
+        assertTrue(result.exceptionOrNull() is CancellationException)
+        assertEquals(cancelled.message, result.exceptionOrNull()?.message)
+        assertTrue(result.exceptionOrNull()?.suppressed?.any { it is IOException } == true)
+        assertEquals("1", pending.read()?.id)
+        assertNull(PendingBackup(storage.root, "content://provider/tree/b").read())
+        assertTrue(runCatching {
+            createAutomaticBackup(state, folder, byteArrayOf(8), pending) {}
+        }.exceptionOrNull() is IOException)
+        assertEquals(setOf("1"), folder.files.keys)
+
+        folder.blocked = null
+        createAutomaticBackup(state, folder, byteArrayOf(7), pending) {}
+        assertEquals(listOf("1"), folder.removed)
+        assertEquals(setOf("2"), folder.files.keys)
+        assertNull(pending.read())
+    }
+
+    @Test fun cancellationDuringCommitKeepsTheRecordedCopyAcrossRestart() = runTest {
+        var state = AutoBackupState(plan = enabled)
+        val worker = launch {
+            val caller = currentCoroutineContext().job
+            createAutomaticBackup(state, folder, byteArrayOf(9), pending) {
+                caller.cancel()
+                yield()
+                state = it
+            }
+        }
+        worker.join()
+        assertTrue(worker.isCancelled)
+        assertEquals("1", state.recent.single().id)
+        assertEquals("1", pending.read()?.id)
+        createAutomaticBackup(state, folder, byteArrayOf(8), pending) {}
+        assertEquals(setOf("1", "2"), folder.files.keys)
+        assertTrue(folder.removed.isEmpty())
+        assertNull(pending.read())
+    }
+
+    @Test fun failedPruningReceiptDoesNotRollBackThePublishedBackup() = runTest {
+        var state = AutoBackupState(plan = enabled)
+        repeat(3) { state = snapshot(state) }
+        val result = runCatching {
+            createAutomaticBackup(state, folder, byteArrayOf(9), pending) {
+                if (it.recent.size == enabled.keep) throw IOException("disk full")
+                state = it
+            }
+        }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertEquals(listOf("1"), folder.removed)
+        assertTrue(folder.unchanged(state.recent.first()))
+        assertNull(pending.read())
     }
 
     @Test fun editedOrMissingFilesNeverDisplaceGoodCopies() = runTest {

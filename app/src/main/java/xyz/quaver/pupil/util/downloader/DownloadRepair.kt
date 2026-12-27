@@ -76,6 +76,7 @@ internal suspend fun Cache.readablePages(onStart: (Int) -> Unit, onPage: (Int) -
         val record = folder.getChild(".metadata").readGalleryMetadata()
             ?: folder.getChild(METADATA_BACKUP).readGalleryMetadata() ?: metadata
         val pages = record.validatePages(galleryID)
+        record.recoverInterruptedPages(folder, galleryID, check)
         metadata = record
         onStart(pages.size)
         for ((i, name) in pages.withIndex()) {
@@ -92,12 +93,29 @@ internal suspend fun Cache.readablePages(onStart: (Int) -> Unit, onPage: (Int) -
         val record = zip.checkedRecord(galleryID, check)
         val local = cacheFolder as? RawFileX ?: throw InvalidDownload()
         val pages = record.imageList ?: throw InvalidDownload()
+        val receipts = record.galleryInfo?.let { info ->
+            runCatching { ZipRepairReceipts(local, galleryID, info.files) }.getOrNull()
+        }
         metadata = record
         onStart(pages.size)
         val buffer = ByteArray(64 * 1024)
-        for ((i, name) in pages.withIndex()) {
+        for ((i, storedName) in pages.withIndex()) {
             check()
-            if (name == null) continue
+            val name = storedName ?: defaultPageName(i, pages.size)
+            // A stopped repair may have a verified replacement that has not
+            // reached the ZIP yet. Only update the reader's in-memory record.
+            val staged = try {
+                receipts?.find(i, name, null, check)
+            } catch (_: IOException) {
+                null
+            }
+            if (staged != null && (storedName != null || name !in pages)) {
+                pages[i] = name
+                record.pageChecksums[i] = staged.crc
+                onPage(i)
+                continue
+            }
+            if (storedName == null) continue
             val file = local.getChild(name) as? RawFileX ?: continue
             val sum = record.pageChecksums[i]
             val entry = zip.getEntry(name)
@@ -191,6 +209,12 @@ private suspend fun Cache.verifyPages(
     onStart(pages.size)
     val broken = mutableListOf<Int>()
     var bytes = 0L
+    // Publish recovered names before an unrelated missing page can fail offline.
+    if (zip == null && record.recoverInterruptedPages(target, galleryID, check)) {
+        requireCurrent()
+        target.writeGalleryMetadata(record, savedFolder = true)
+        metadata = record
+    }
     var updated = false
     for ((i, name) in pages.withIndex()) {
         check()
@@ -220,23 +244,37 @@ private suspend fun Cache.verifyPages(
             throw RepairNetworkFailure(e)
         }
         if (gallery.files.size != pages.size || gallery.id.toIntOrNull() != galleryID) throw InvalidDownload()
+        if (zip != null && info == null && staged?.galleryInfo != null &&
+            staged.galleryInfo!!.files.map { it.hash } != gallery.files.map { it.hash }) throw InvalidDownload()
         record.galleryInfo = gallery
         val destination = manager.downloadFolder
-        val missing = broken.sumOf { estimatedPageBytes(gallery.files[it]) }
+        val receipts = if (zip != null) ZipRepairReceipts(local, galleryID, gallery.files) else null
+        val replacements = mutableMapOf<Int, PageDigest>()
+        if (receipts != null) for (i in broken) {
+            check()
+            val name = pages[i] ?: defaultPageName(i, pages.size)
+            receipts.find(i, name, record.pageChecksums[i], check)?.let { replacements[i] = it }
+        }
+        // Already staged pages take space in the new ZIP, but need no more cache space.
+        val missing = broken.sumOf { if (it in replacements) 0L else estimatedPageBytes(gallery.files[it]) }
+        val packedBytes = bytes + missing + replacements.values.sumOf { it.bytes }
         checkDownloadSpace(if (zip != null) spaceAt(local) else null, spaceAt(destination), missing,
-            if (zip != null) zipSpace(bytes + missing, pages.size + 1) else 0L)
+            if (zip != null) zipSpace(packedBytes, pages.size + 1) else 0L)
         val names = pages.filterNotNull().toMutableSet()
         for (i in broken) {
             requireCurrent()
-            val name = pages[i] ?: (i.toString().padStart((pages.size - 1).toString().length, '0') + ".webp").also {
-                if (!names.add(it) || (zip == null && target.getChild(it).exists())) throw InvalidDownload()
+            val name = pages[i] ?: run {
+                val preferred = defaultPageName(i, pages.size)
+                val vacant = if (zip == null) target.unoccupiedPageName(preferred, names) else preferred
+                if (!names.add(vacant)) throw InvalidDownload()
+                vacant
             }
             val file = (if (zip == null) target else local).getChild(name)
             // A retry can reuse a page already staged for this ZIP. A healthy
             // loose copy also avoids a network request after a broken save.
             val sum = record.pageChecksums[i]
             val cached = local.getChild(name)
-            val reusable = if (sum != null) cached.inspect(sum, check) else null
+            val reusable = if (zip != null) replacements[i] else sum?.let { cached.inspect(it, check) }
             val digest = if (reusable != null && zip != null) reusable else {
                 val body = if (reusable != null) {
                     cached.inputStream()?.use { it.readBytes() } ?: throw InvalidDownload()
@@ -252,6 +290,8 @@ private suspend fun Cache.verifyPages(
                 file.writeRecord(body)
                 file.inspect(body.pageChecksum(), check) ?: throw InvalidDownload()
             }
+            if (receipts != null && reusable == null && sum != digest.crc)
+                receipts.remember(i, name, digest)
             pages[i] = name
             record.pageChecksums[i] = digest.crc
             bytes += digest.bytes
@@ -263,6 +303,7 @@ private suspend fun Cache.verifyPages(
             onPacking()
             writeRepairedZip(manager, target, zip, record, broken.toSet(), bytes, ::requireCurrent)
             local.writeGalleryMetadata(record, savedFolder = false)
+            receipts?.clear()
         }
     } else if (updated && zip == null) {
         target.writeGalleryMetadata(record, savedFolder = true)

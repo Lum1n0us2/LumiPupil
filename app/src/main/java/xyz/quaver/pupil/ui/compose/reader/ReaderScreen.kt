@@ -138,6 +138,7 @@ import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
 import xyz.quaver.pupil.ui.compose.rememberGalleryDownload
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
+import xyz.quaver.pupil.ui.viewmodel.usesWebtoonPosition
 import xyz.quaver.pupil.util.MultipageFit
 import xyz.quaver.pupil.util.MultipageOrder
 import xyz.quaver.pupil.util.PageImage
@@ -204,7 +205,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     val snap = paged || settings.readerSnap
     val paperEnabled = !vertical && settings.readerPaperTurn
     val fitToScreen = paperEnabled || paged || settings.readerPadding
-    val webtoon = vertical && !fitToScreen && !multipage
+    val webtoonSession = settings.usesWebtoonPosition
+    val webtoon = webtoonSession && !paged && !multipage
 
     val spreadRtl = when (settings.multipageOrder) {
         MultipageOrder.LTR -> false
@@ -334,10 +336,10 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     val currentOnTap by rememberUpdatedState(onTap)
 
-    LaunchedEffect(spreads, vertical, paper, webtoon, listState) {
+    LaunchedEffect(spreads, vertical, paper, webtoonSession, webtoon, listState) {
         if (spreads.isEmpty()) return@LaunchedEffect
 
-        val page = model.pageToShow(webtoon)
+        val page = model.pageToShow(webtoonSession)
         val spread = spreadOf(page)
         if (paper != null) {
             paper.jump(spread.coerceAtLeast(0))

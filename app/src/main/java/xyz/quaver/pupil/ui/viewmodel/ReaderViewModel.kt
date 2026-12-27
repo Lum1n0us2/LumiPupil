@@ -34,6 +34,8 @@ import xyz.quaver.pupil.readProgress
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.ReaderLayout
 import xyz.quaver.pupil.util.ReaderOrientation
+import xyz.quaver.pupil.util.ReadProgress
+import xyz.quaver.pupil.util.Settings
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
@@ -43,6 +45,32 @@ private const val GALLERY_INFO_POLL_INTERVAL = 1000L
 private const val READER_PAGE = "reader.lastDisplayedPage"
 private const val READER_FURTHEST = "reader.furthestPage"
 private const val READER_OFFSET = "reader.verticalOffset"
+
+// Classic webtoon can temporarily show a horizontal pager. AUTO can also
+// present a two-page spread while the device is sideways.
+internal val Settings.usesWebtoonPosition: Boolean
+    get() = readerOrientation == ReaderOrientation.VERTICAL && !readerPadding && readerLayout != ReaderLayout.DOUBLE
+
+internal data class ReaderPosition(val page: Int, val offset: Double? = null) {
+    fun opening(
+        progress: ReadProgress?, pageCount: Int, restoring: Boolean, webtoon: Boolean, directJump: Boolean,
+    ): ReaderPosition {
+        val target = progress.openingPage(pageCount, page, restoring, webtoon)
+        val fraction = when {
+            directJump -> null
+            restoring && target == page -> offset
+            webtoon && progress?.lastPage == target -> progress.verticalOffset
+            else -> null
+        }
+        return ReaderPosition(target, fraction)
+    }
+
+    // Null means this layout has no vertical measurement. Zero is a real
+    // position at the top of the image and must replace a previous fraction.
+    fun inSpread(first: Int, last: Int, measured: Double?): ReaderPosition =
+        if (measured == null && offset != null && page in first..last) this
+        else ReaderPosition(first, measured)
+}
 
 /**
  * Backs [xyz.quaver.pupil.ui.compose.reader.ReaderScreen].
@@ -75,7 +103,10 @@ class ReaderViewModel(
     private val restoring = startPage == null
     private val directJump = startPage != null && startPage > 0 && !continueReading
     private var visibleOffset: Double? = null
-    private var initialPage = startPage ?: savedState.get<Int>(READER_PAGE) ?: 0
+    private var position = ReaderPosition(
+        startPage ?: savedState.get<Int>(READER_PAGE) ?: 0,
+        if (restoring) savedState.get<Double>(READER_OFFSET) else null,
+    )
     private var furthestPage = if (restoring) savedState.get<Int>(READER_FURTHEST) ?: 0 else 0
     private var lastDisplayedPage = 0
 
@@ -88,9 +119,9 @@ class ReaderViewModel(
 
     init {
         // An explicit page can be restored even if the first image is still loading.
-        if (initialPage > 0 && !restoring) {
-            val home = readProgress[galleryID]?.takeIf { continueReading && it.lastPage == initialPage }
-            checkpoint(initialPage, home?.verticalOffset)
+        if (position.page > 0 && !restoring) {
+            val home = readProgress[galleryID]?.takeIf { continueReading && it.lastPage == position.page }
+            checkpoint(ReaderPosition(position.page, home?.verticalOffset))
         }
 
         viewModelScope.launch {
@@ -115,29 +146,22 @@ class ReaderViewModel(
      * reader asked to start the first time, and where it is after that.
      */
     fun pageToShow(webtoon: Boolean = false): Int {
-        if (opened) return currentPage.takeIf { it > 0 } ?: initialPage
-
-        opened = true
-        val progress = readProgress[galleryID]
-        val requested = initialPage
-        initialPage = progress.openingPage(pageCount, requested, restoring, webtoon)
-        val offset = when {
-            !webtoon || directJump -> null
-            restoring && requested == initialPage -> verticalOffsetFor(initialPage)
-            progress?.lastPage == initialPage -> progress.verticalOffset
-            else -> null
+        if (!opened) {
+            opened = true
+            checkpoint(position.opening(readProgress[galleryID], pageCount, restoring, webtoon, directJump))
+            return position.page
         }
-        checkpoint(initialPage, offset)
-        return initialPage
+        if (currentPage == 0) return position.page
+        return position.inSpread(currentPage, visiblePages.last, visibleOffset).page
     }
 
-    fun verticalOffsetFor(page: Int): Double? =
-        if (savedState.get<Int>(READER_PAGE) == page) savedState[READER_OFFSET] else null
+    fun verticalOffsetFor(page: Int): Double? = position.offset.takeIf { page == position.page }
 
-    private fun checkpoint(page: Int, offset: Double?) {
-        savedState[READER_PAGE] = page
-        if (offset == null) savedState.remove<Double>(READER_OFFSET)
-        else savedState[READER_OFFSET] = offset
+    private fun checkpoint(next: ReaderPosition) {
+        position = next
+        savedState[READER_PAGE] = next.page
+        if (next.offset == null) savedState.remove<Double>(READER_OFFSET)
+        else savedState[READER_OFFSET] = next.offset
     }
 
     /** The first page on screen and the last one fully shown, both one-based. */
@@ -146,7 +170,10 @@ class ReaderViewModel(
         visiblePages = first..last
         visibleOffset = verticalOffset
         // Scrolling inside a tall page need not trigger another image callback.
-        if (first == lastDisplayedPage) checkpoint(first, visibleOffset)
+        if (first == lastDisplayedPage) {
+            val next = position.inSpread(first, last, verticalOffset)
+            if (next != position) checkpoint(next)
+        }
     }
 
     fun onSpreadDisplayed(first: Int, last: Int) {
@@ -157,8 +184,10 @@ class ReaderViewModel(
             savedState[READER_FURTHEST] = last
         }
         if (lastDisplayedPage !in visiblePages || first < lastDisplayedPage) {
-            lastDisplayedPage = first
-            checkpoint(first, visibleOffset.takeIf { first == currentPage })
+            val displayed = if (visibleOffset != null && first != currentPage) ReaderPosition(first)
+                else position.inSpread(first, last, visibleOffset)
+            lastDisplayedPage = displayed.page
+            if (displayed != position) checkpoint(displayed)
         }
     }
 
@@ -172,12 +201,9 @@ class ReaderViewModel(
     /** Where the downloader should start, including before the gallery info says how many pages there are. */
     fun focusPage(): Int? = when {
         opened && currentPage > 0 -> currentPage - 1
-        initialPage > 0 -> initialPage - 1
+        position.page > 0 -> position.page - 1
         else -> readProgress[galleryID]?.let {
-            val options = settings.value
-            val webtoon = options.readerOrientation == ReaderOrientation.VERTICAL &&
-                !options.readerPadding && options.readerLayout != ReaderLayout.DOUBLE
-            it.openingPage(it.pageCount, 0, restoring, webtoon) - 1
+            it.openingPage(it.pageCount, 0, restoring, settings.value.usesWebtoonPosition) - 1
         }
     }
 }

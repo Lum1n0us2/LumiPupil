@@ -6,10 +6,14 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -74,6 +78,38 @@ internal interface BackupFolder {
     fun remove(file: BackupFile): Boolean
 }
 
+// The provider and DataStore cannot commit together. Keep one private receipt
+// per tree until DataStore owns the copy or rollback has completed.
+internal class PendingBackup(directory: File, tree: String) {
+    private val file = directory.resolve("backup-${UUID.nameUUIDFromBytes(tree.encodeToByteArray())}.pending")
+
+    fun read(): BackupFile? =
+        if (!file.exists()) null else Json.decodeFromString<BackupFile>(file.readText())
+
+    fun write(copy: BackupFile) {
+        val temp = File(file.parentFile, file.name + ".tmp")
+        try {
+            temp.outputStream().use {
+                it.write(Json.encodeToString(BackupFile.serializer(), copy).encodeToByteArray())
+                it.fd.sync()
+            }
+            if (!temp.renameTo(file)) throw IOException("Cannot record pending backup")
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun clear() {
+        if (file.exists() && !file.delete()) throw IOException("Cannot clear pending backup")
+    }
+}
+
+private fun BackupFolder.rollback(state: AutoBackupState, copy: BackupFile) {
+    // A crash after the main commit can leave the same receipt in both places.
+    if (state.recent.any { it.id == copy.id } || !unchanged(copy)) return
+    if (!remove(copy)) throw IOException("Cannot remove uncommitted backup")
+}
+
 // Only the private list of files we created is eligible. A rename or edit
 // transfers ownership to the user, and a missing file no longer fills a slot.
 internal suspend fun BackupFolder.trim(state: AutoBackupState): AutoBackupState {
@@ -97,16 +133,37 @@ internal suspend fun createAutomaticBackup(
     state: AutoBackupState,
     folder: BackupFolder,
     bytes: ByteArray,
+    pending: PendingBackup? = null,
     commit: suspend (AutoBackupState) -> Unit,
 ): AutoBackupState {
     state.plan.validate()
     check(state.plan.enabled)
     currentCoroutineContext().ensureActive()
+    pending?.read()?.let {
+        folder.rollback(state, it)
+        pending.clear()
+        currentCoroutineContext().ensureActive()
+    }
     val saved = folder.save(bytes)
     val published = state.recorded(listOf(saved) + state.recent)
-    // No previous copy is removed until the verified new one is recorded.
-    commit(published)
+    try {
+        pending?.write(saved)
+        currentCoroutineContext().ensureActive()
+        // Do not mistake cancellation during a successful DataStore write for
+        // a failed receipt. Only this first commit can trigger rollback.
+        withContext(NonCancellable) { commit(published) }
+    } catch (failure: Exception) {
+        try {
+            folder.rollback(state, saved)
+            pending?.clear()
+        } catch (cleanup: Exception) {
+            failure.addSuppressed(cleanup)
+        }
+        throw failure
+    }
+    currentCoroutineContext().ensureActive()
     val trimmed = try {
+        pending?.clear()
         folder.trim(published)
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -151,7 +208,8 @@ internal class AutoBackups private constructor(private val app: Application) {
             if (!snapshot.plan.enabled) return@withLock BackupIssue.NONE
             try {
                 val folder = DocumentBackupFolder(app.contentResolver, snapshot.plan.folder)
-                createAutomaticBackup(snapshot, folder, currentBackup().encode()) { next ->
+                val pending = PendingBackup(app.noBackupFilesDir, snapshot.plan.folder)
+                createAutomaticBackup(snapshot, folder, currentBackup().encode(), pending) { next ->
                     store.updateData { next }
                 }.issue
             } catch (cancelled: CancellationException) {
