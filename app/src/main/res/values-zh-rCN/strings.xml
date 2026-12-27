@@ -420,4 +420,5 @@
     <string name="download_pending_elsewhere">此作品在其他文件夹中有未完成的下载。请先在那里继续或取消下载。</string>
     <string name="recovery_wait">请等待下载完成或暂停后再恢复。</string>
     <string name="storage_scan_failed">无法更新下载列表。请检查文件夹权限和存储空间。</string>
+    <string name="local_storage_error">无法保存更改。请检查设备存储空间，然后重试。</string>
 </resources>

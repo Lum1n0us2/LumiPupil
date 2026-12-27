@@ -23,16 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.core.DataMigration
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -50,32 +46,29 @@ enum class ListStyle(val value: String) {
 class ListStyleStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<ListStyle>
+    private lateinit var writes: StoreWrites<ListStyle>
 
     var style: ListStyle by mutableStateOf(ListStyle.DETAILED)
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = ListStyleSerializer,
             migrations = listOf(ThinPreferenceMigration),
             scope = scope,
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        style = runBlocking { store.data.first() }
-
-        scope.launch { store.data.collect { style = it } }
+        writes = StoreWrites(store, scope, style, context.applicationContext::reportStorageFailure) { style = it }
+        writes.load()
     }
 
     fun set(newStyle: ListStyle) {
-        style = newStyle
-
-        scope.launch { store.updateData { newStyle } }
+        writes.update { newStyle }
     }
 
     internal suspend fun restore(value: ListStyle) {
-        this.style = store.updateData { value }
+        writes.restore(value)
     }
 }
 

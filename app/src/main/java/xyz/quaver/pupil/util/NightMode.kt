@@ -24,16 +24,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.core.DataMigration
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -58,32 +54,29 @@ enum class NightMode(val value: String, val delegateMode: Int) {
 class NightModeStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<NightMode>
+    private lateinit var writes: StoreWrites<NightMode>
 
     var mode: NightMode by mutableStateOf(NightMode.SYSTEM)
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = NightModeSerializer,
             migrations = listOf(DarkModeSwitchMigration),
             scope = scope,
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        mode = runBlocking { store.data.first() }
-
-        scope.launch { store.data.collect { mode = it } }
+        writes = StoreWrites(store, scope, mode, context.applicationContext::reportStorageFailure) { mode = it }
+        writes.load()
     }
 
     fun set(newMode: NightMode) {
-        mode = newMode
-
-        scope.launch { store.updateData { newMode } }
+        writes.update { newMode }
     }
 
     internal suspend fun restore(value: NightMode) {
-        this.mode = store.updateData { value }
+        writes.restore(value)
     }
 }
 

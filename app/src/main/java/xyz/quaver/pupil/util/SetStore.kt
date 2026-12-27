@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataMigration
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -33,9 +32,6 @@ import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -66,7 +62,7 @@ class SetStore<T : Any>(
     private val serializer = ListSerializer(elementSerializer)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<List<T>>
+    private lateinit var writes: StoreWrites<List<T>>
 
     var items: List<T> by mutableStateOf(emptyList())
         private set
@@ -74,7 +70,7 @@ class SetStore<T : Any>(
     val size: Int get() = items.size
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = JsonListSerializer(serializer),
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
@@ -93,9 +89,8 @@ class SetStore<T : Any>(
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        items = runBlocking { store.data.first() }
-
-        scope.launch { store.data.collect { items = it } }
+        writes = StoreWrites(store, scope, items, context.applicationContext::reportStorageFailure) { items = it }
+        writes.load()
     }
 
     private fun key(item: T) = normalize?.invoke(item) ?: item
@@ -120,19 +115,13 @@ class SetStore<T : Any>(
 
     fun clear() = update { emptyList() }
 
+    internal suspend fun snapshot() = writes.snapshot()
+
     internal suspend fun restore(value: List<T>) {
-        items = store.updateData { normalize?.let { value.map(it).distinct() } ?: value }
+        writes.restore(normalize?.let { value.map(it).distinct() } ?: value)
     }
 
-    // Applied to the mirror first: the reader's menu reads the set back the
-    // moment it writes to it, and cannot wait for the file. DataStore skips the
-    // write when the transform is a no-op, so an update that changes nothing
-    // costs nothing.
-    private fun update(transform: (List<T>) -> List<T>) {
-        items = transform(items)
-
-        scope.launch { store.updateData(transform) }
-    }
+    private fun update(transform: (List<T>) -> List<T>) = writes.update(transform)
 }
 
 /** Also handles duplicates introduced by merging an older saved set. */
@@ -153,9 +142,11 @@ internal class JsonListSerializer<T>(
 
     override val defaultValue = emptyList<T>()
 
-    override suspend fun readFrom(input: InputStream): List<T> =
-        runCatching { Json.decodeFromString(serializer, input.readBytes().decodeToString()) }
+    override suspend fun readFrom(input: InputStream): List<T> {
+        val text = input.readBytes().decodeToString()
+        return runCatching { Json.decodeFromString(serializer, text) }
             .getOrElse { throw CorruptionException("Unreadable saved set", it) }
+    }
 
     override suspend fun writeTo(t: List<T>, output: OutputStream) =
         output.write(Json.encodeToString(serializer, t).encodeToByteArray())
@@ -170,7 +161,8 @@ internal class SavedSetMigration<T>(
     override suspend fun shouldMigrate(currentData: List<T>) = file.exists()
 
     override suspend fun migrate(currentData: List<T>): List<T> {
-        val legacy = runCatching { read(file.readText()) }.getOrDefault(emptyList())
+        val text = file.readText()
+        val legacy = runCatching { read(text) }.getOrDefault(emptyList())
 
         return currentData + legacy.filterNot(currentData::contains)
     }

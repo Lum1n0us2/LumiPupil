@@ -22,16 +22,12 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import xyz.quaver.pupil.hitomi.SearchQuery
@@ -93,13 +89,13 @@ class WatchlistStore(
     private val serializer = ListSerializer(Watch.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<List<Watch>>
+    private lateinit var writes: StoreWrites<List<Watch>>
 
     var items: List<Watch> by mutableStateOf(emptyList())
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = JsonListSerializer(serializer),
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
@@ -109,9 +105,8 @@ class WatchlistStore(
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        items = runBlocking { store.data.first() }
-
-        scope.launch { store.data.collect { items = it } }
+        writes = StoreWrites(store, scope, items, context.applicationContext::reportStorageFailure) { items = it }
+        writes.load()
     }
 
     operator fun get(query: SearchQuery): Watch? = items.find { it.query == query }
@@ -142,11 +137,5 @@ class WatchlistStore(
         watches.map { if (it.query == query) it.copy(newCount = 0) else it }
     }
 
-    // Mirror first, then the file: a menu reads the watch back the moment it
-    // writes to it, the way [SetStore] does.
-    private fun update(transform: (List<Watch>) -> List<Watch>) {
-        items = transform(items)
-
-        scope.launch { store.updateData(transform) }
-    }
+    private fun update(transform: (List<Watch>) -> List<Watch>) = writes.update(transform)
 }

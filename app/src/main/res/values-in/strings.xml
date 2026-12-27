@@ -441,4 +441,5 @@
     <string name="download_pending_elsewhere">Ada unduhan karya ini di folder lain. Lanjutkan atau batalkan di sana terlebih dahulu.</string>
     <string name="recovery_wait">Tunggu unduhan selesai atau jeda unduhan sebelum memulihkan daftar.</string>
     <string name="storage_scan_failed">Daftar unduhan gagal diperbarui. Periksa izin folder dan ruang penyimpanan.</string>
+    <string name="local_storage_error">Perubahan gagal disimpan. Periksa ruang penyimpanan perangkat dan coba lagi.</string>
 </resources>

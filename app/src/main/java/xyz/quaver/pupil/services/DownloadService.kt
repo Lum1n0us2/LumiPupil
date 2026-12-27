@@ -46,7 +46,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -55,7 +54,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.*
-import xyz.quaver.pupil.hitomi.HitomiHttpException
 import xyz.quaver.pupil.hitomi.HitomiResponseException
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.hitomi.hitomiClient
@@ -188,33 +186,13 @@ class DownloadService : Service() {
     //endregion
 
     //region Image fetching
-    /**
-     * Hitomi answers 503 while it brings a subdomain up, so a retry there is expected
-     * rather than exceptional and is not counted. Anything else gets [MAX_RETRY]
-     * attempts before the image is given up on.
-     */
-    private suspend fun fetchImage(galleryID: Int, index: Int, url: String): ByteArray {
-        var limit = MAX_RETRY
-
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val attempt = kotlin.runCatching {
-                hitomiClient.getImage(url) { bytesRead, contentLength ->
-                    if (contentLength != null && contentLength > 0L)
-                        Downloads.advance(galleryID, index, bytesRead.toFloat() / contentLength)
-                }
+    private suspend fun fetchImage(galleryID: Int, index: Int, url: String, retry: ImageRetry): ByteArray =
+        retry.fetch {
+            hitomiClient.getImage(url) { bytesRead, contentLength ->
+                if (contentLength != null && contentLength > 0L)
+                    Downloads.advance(galleryID, index, bytesRead.toFloat() / contentLength)
             }
-
-            attempt.getOrNull()?.let { return it }
-
-            val failure = attempt.exceptionOrNull()
-
-            if ((failure as? HitomiHttpException)?.status == SERVICE_UNAVAILABLE)
-                delay(RETRY_DELAY)
-            else if (--limit < 0)
-                throw IOException("$galleryID $index $url", failure)
         }
-    }
 
     /** An image that did not land, and what to tell the user about it. */
     private class ImageFailure(val reason: DownloadFailure, cause: Throwable) : IOException(cause)
@@ -230,10 +208,11 @@ class DownloadService : Service() {
                 failure.message?.contains("No space left on device") == true
         }
 
-    private suspend fun downloadImage(galleryID: Int, index: Int, url: String, total: Int) {
+    private suspend fun downloadImage(galleryID: Int, index: Int, url: String, total: Int, retry: ImageRetry) {
         val image = try {
-            fetchImage(galleryID, index, url)
+            fetchImage(galleryID, index, url, retry)
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             throw ImageFailure(DownloadFailure.NETWORK, e)
         }
 
@@ -480,6 +459,7 @@ class DownloadService : Service() {
             return
         }
         var total = 0
+        val retry = ImageRetry()
         val repaired = cache.verifyDownload(
             onStart = { count ->
                 total = count
@@ -494,7 +474,7 @@ class DownloadService : Service() {
                 notification[id]?.let { postProgress(id, it) }
             },
             fetch = { index, file ->
-                fetchImage(id, index, hitomiClient.imageUrlFromImage(id, file, false))
+                fetchImage(id, index, hitomiClient.imageUrlFromImage(id, file, false), retry)
             },
         )
         currentCoroutineContext().ensureActive()
@@ -614,6 +594,7 @@ class DownloadService : Service() {
         currentCoroutineContext().ensureActive()
         if (folder == null) {
             if (Downloads.state(galleryID) is DownloadState.Complete) notificationManager.cancel(galleryID)
+            else notify(galleryID)
             return
         }
         if (Downloads.state(galleryID) is DownloadState.Packing) {
@@ -672,6 +653,7 @@ class DownloadService : Service() {
         }
 
         val queue = ImageQueue(pending, urls.size)
+        val retry = ImageRetry()
 
         // A device that has run out of room has none for the next image either, so
         // the rest of the gallery is given up rather than fetched to be thrown away.
@@ -688,9 +670,13 @@ class DownloadService : Service() {
                         Downloads.fail(galleryID, index, DownloadFailure.OUT_OF_SPACE)
                         continue
                     }
+                    if (retry.unavailable) {
+                        Downloads.fail(galleryID, index, DownloadFailure.NETWORK)
+                        continue
+                    }
 
                     kotlin.runCatching {
-                        downloadImage(galleryID, index, urls[index], urls.size)
+                        downloadImage(galleryID, index, urls[index], urls.size, retry)
                     }.onFailure { failure ->
                         currentCoroutineContext().ensureActive()
                         val reason =
@@ -738,9 +724,6 @@ class DownloadService : Service() {
         const val COMMAND_UNSAVE = "UNSAVE"
         const val COMMAND_DELETE = "DELETE"
 
-        private const val MAX_RETRY = 10
-        private const val RETRY_DELAY = 200L
-        private const val SERVICE_UNAVAILABLE = 503
         private const val NOT_FOUND = 404
         private const val CAUSE_DEPTH = 8
         private const val DEFAULT_CONCURRENT_IMAGES = 4

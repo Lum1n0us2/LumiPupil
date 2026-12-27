@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.core.CorruptionException
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -31,8 +30,6 @@ import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -100,13 +97,13 @@ internal fun ReadProgress?.openingPage(
 class ReadProgressStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<Map<Int, ReadProgress>>
+    private lateinit var writes: StoreWrites<Map<Int, ReadProgress>>
 
     var progress: Map<Int, ReadProgress> by mutableStateOf(emptyMap())
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = ReadProgressSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
@@ -116,7 +113,8 @@ class ReadProgressStore(private val fileName: String) {
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        scope.launch { store.data.collect { progress = it } }
+        writes = StoreWrites(store, scope, progress, context.applicationContext::reportStorageFailure) { progress = it }
+        writes.load(blocking = false)
     }
 
     operator fun get(galleryID: Int) = progress[galleryID]
@@ -131,17 +129,12 @@ class ReadProgressStore(private val fileName: String) {
 
     fun clear() = update { emptyMap() }
 
-    internal suspend fun snapshot() = store.data.first()
+    internal suspend fun snapshot() = writes.snapshot()
 
-    internal suspend fun restore(value: Map<Int, ReadProgress>) {
-        this.progress = store.updateData { value }
-    }
+    internal suspend fun restore(value: Map<Int, ReadProgress>) = writes.restore(value)
 
-    private fun update(transform: (Map<Int, ReadProgress>) -> Map<Int, ReadProgress>) {
-        progress = transform(progress)
-
-        scope.launch { store.updateData(transform) }
-    }
+    private fun update(transform: (Map<Int, ReadProgress>) -> Map<Int, ReadProgress>) =
+        writes.update(transform)
 }
 
 internal object ReadProgressSerializer : Serializer<Map<Int, ReadProgress>> {
@@ -150,9 +143,11 @@ internal object ReadProgressSerializer : Serializer<Map<Int, ReadProgress>> {
 
     override val defaultValue = emptyMap<Int, ReadProgress>()
 
-    override suspend fun readFrom(input: InputStream): Map<Int, ReadProgress> =
-        runCatching { Json.decodeFromString(serializer, input.readBytes().decodeToString()) }
+    override suspend fun readFrom(input: InputStream): Map<Int, ReadProgress> {
+        val text = input.readBytes().decodeToString()
+        return runCatching { Json.decodeFromString(serializer, text) }
             .getOrElse { throw CorruptionException("Unreadable read progress", it) }
+    }
 
     override suspend fun writeTo(t: Map<Int, ReadProgress>, output: OutputStream) =
         output.write(Json.encodeToString(serializer, t).encodeToByteArray())

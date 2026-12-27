@@ -20,7 +20,6 @@ package xyz.quaver.pupil.util
 
 import android.content.Context
 import androidx.datastore.core.CorruptionException
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -28,9 +27,6 @@ import androidx.datastore.dataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import xyz.quaver.pupil.hitomi.SearchQuery
@@ -77,14 +73,15 @@ data class GalleryListState(
 class GalleryListStateStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<GalleryListState>
+    private lateinit var writes: StoreWrites<GalleryListState>
 
     /** Not snapshot state: nothing composes off it, the view model owns the live copy. */
+    @Volatile
     var state: GalleryListState = GalleryListState()
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = GalleryListStateSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
@@ -94,16 +91,15 @@ class GalleryListStateStore(private val fileName: String) {
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        state = runBlocking { store.data.first() }
+        writes = StoreWrites(store, scope, state, context.applicationContext::reportStorageFailure) { state = it }
+        writes.load()
         // Label older positions before settings can change while a tab is unopened.
         if (state.pageSize == null && (state.page > 1 || state.firstVisibleItemIndex > 0))
             set(state.atPageSize(settings.value.perPage.coerceAtLeast(1)))
     }
 
     fun set(newState: GalleryListState) {
-        state = newState
-
-        scope.launch { store.updateData { newState } }
+        writes.update { newState }
     }
 }
 
@@ -113,9 +109,11 @@ internal object GalleryListStateSerializer : Serializer<GalleryListState> {
 
     override val defaultValue = GalleryListState()
 
-    override suspend fun readFrom(input: InputStream): GalleryListState =
-        runCatching { json.decodeFromString<GalleryListState>(input.readBytes().decodeToString()) }
+    override suspend fun readFrom(input: InputStream): GalleryListState {
+        val text = input.readBytes().decodeToString()
+        return runCatching { json.decodeFromString<GalleryListState>(text) }
             .getOrElse { throw CorruptionException("Unreadable gallery list state", it) }
+    }
 
     override suspend fun writeTo(t: GalleryListState, output: OutputStream) =
         output.write(json.encodeToString(t).encodeToByteArray())

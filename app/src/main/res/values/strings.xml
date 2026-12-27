@@ -474,4 +474,5 @@
     <string name="download_pending_elsewhere">A download for this work is pending in another folder. Resume or cancel it there first.</string>
     <string name="recovery_wait">Wait for downloads to finish or pause them, then try recovery again.</string>
     <string name="storage_scan_failed">Could not update the download list. Check the folder and available space.</string>
+    <string name="local_storage_error">Could not save changes. Check your device storage and try again.</string>
 </resources>

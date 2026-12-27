@@ -407,4 +407,5 @@
     <string name="download_pending_elsewhere">別の保存先にこの作品のダウンロードが残っています。そちらで再開またはキャンセルしてください。</string>
     <string name="recovery_wait">ダウンロードを完了または一時停止してから再度復旧してください。</string>
     <string name="storage_scan_failed">ダウンロード一覧を更新できません。フォルダーの権限と空き容量を確認してください。</string>
+    <string name="local_storage_error">変更を保存できませんでした。端末の空き容量を確認してからもう一度お試しください。</string>
 </resources>

@@ -22,8 +22,8 @@ private val backupAccess = Mutex()
 
 internal suspend fun currentBackup() = backupAccess.withLock {
     FullBackup.create(
-        favorites.items, favoriteTags.items, histories.items, readProgress.snapshot(),
-        readLater.items, settings.value, nightMode.mode, listStyle.style, defaultFilters(),
+        favorites.snapshot(), favoriteTags.snapshot(), histories.snapshot(), readProgress.snapshot(),
+        readLater.snapshot(), settings.value, nightMode.mode, listStyle.style, defaultFilters(),
     )
 }
 
@@ -59,6 +59,11 @@ internal class BackupWrites {
         write(new)
     }
 
+    suspend fun <T : Any> merge(store: SetStore<T>, items: List<T>) {
+        val current = store.snapshot()
+        replace(current, mergeBackupItems(current, items), store::restore)
+    }
+
     suspend fun commit(block: suspend BackupWrites.() -> Unit) {
         try {
             block()
@@ -83,13 +88,13 @@ private suspend fun applyBackup(backup: BackupPreview) {
     val data = backup.full
     val mergedSettings = data?.let { settings.value.withBackupSettings(it.settings) }
     BackupWrites().commit {
-        replace(favorites.items, mergeBackupItems(favorites.items, backup.entries.galleries), favorites::restore)
-        replace(favoriteTags.items, mergeBackupItems(favoriteTags.items, backup.entries.tags), favoriteTags::restore)
+        merge(favorites, backup.entries.galleries)
+        merge(favoriteTags, backup.entries.tags)
         if (data != null) {
             val progress = readProgress.snapshot()
             replace(progress, mergeBackupProgress(progress, data.progress), readProgress::restore)
-            replace(histories.items, mergeBackupItems(histories.items, data.history), histories::restore)
-            replace(readLater.items, mergeBackupItems(readLater.items, data.readLater), readLater::restore)
+            merge(histories, data.history)
+            merge(readLater, data.readLater)
             replace(settings.value, requireNotNull(mergedSettings), settings::restore)
             replace(listStyle.style, data.listStyle, listStyle::restore)
             replace(nightMode.mode, data.nightMode, nightMode::restore)
