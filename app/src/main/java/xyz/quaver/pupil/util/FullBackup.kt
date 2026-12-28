@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 private const val FORMAT = "LumiPupil"
-private const val VERSION = 2
+private const val VERSION = 3
 private const val MAX_BYTES = 16 * 1024 * 1024
 
 private val backupFormat = Json { encodeDefaults = true }
@@ -62,9 +62,12 @@ internal data class FullBackup(
     val version: Int,
     val favoriteFolders: List<FavoriteFolder> = emptyList(),
     val readerOverrides: Map<Int, ReaderOverride> = emptyMap(),
+    val webtoonSeconds: Int? = null,
 ) {
     fun validate() {
         require(format == FORMAT && version in 1..VERSION)
+        if (version >= 3) require(webtoonSeconds != null && webtoonSeconds in WEBTOON_SPEED_RANGE)
+        else require(webtoonSeconds == null)
         if (version == 1) require(favoriteFolders.isEmpty() && readerOverrides.isEmpty())
         validateFavoriteFolders(favoriteFolders)
         require(readerOverrides.keys.all { it > 0 })
@@ -94,10 +97,11 @@ internal data class FullBackup(
             nightMode: NightMode, listStyle: ListStyle, defaultQuery: List<String>,
             favoriteFolders: List<FavoriteFolder> = emptyList(),
             readerOverrides: Map<Int, ReaderOverride> = emptyMap(),
+            webtoonSeconds: Int = DEFAULT_WEBTOON_SECONDS,
         ) = FullBackup(
             favorites, favoriteTags.normalizedFavorites(), history, progress, readLater,
             settings.portableSettings(), nightMode, listStyle, defaultQuery, FORMAT, VERSION,
-            favoriteFolders.onlyFavorites(favorites), readerOverrides,
+            favoriteFolders.onlyFavorites(favorites), readerOverrides, webtoonSeconds,
         )
     }
 }
@@ -118,11 +122,11 @@ internal fun readBackup(input: InputStream, favoritesOnly: Boolean = false): Bac
     }
     val json = backupFormat.parseToJsonElement(bytes.toByteArray().decodeToString(throwOnInvalidSequence = true))
     if (!favoritesOnly && json is JsonObject &&
-        json.keys.any { it in listOf("format", "version", "history", "progress", "settings", "favoriteFolders", "readerOverrides") }
+        json.keys.any { it in listOf("format", "version", "history", "progress", "settings", "favoriteFolders", "readerOverrides", "webtoonSeconds") }
     ) {
         val decoded = backupFormat.decodeFromJsonElement<FullBackup>(json)
         decoded.validate()
-        if (decoded.version == VERSION) require("favoriteFolders" in json && "readerOverrides" in json)
+        if (decoded.version >= 2) require("favoriteFolders" in json && "readerOverrides" in json)
         val data = decoded.copy(
             favoriteTags = decoded.favoriteTags.normalizedFavorites(),
             favorites = decoded.favorites.distinct(),

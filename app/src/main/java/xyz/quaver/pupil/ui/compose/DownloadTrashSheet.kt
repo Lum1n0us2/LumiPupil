@@ -81,11 +81,17 @@ internal fun DownloadLibraryTools() {
     if (open) TrashSheet(manager) { open = false }
 }
 
+private data class TrashContents(
+    val entries: List<TrashedDownload>,
+    val missing: Set<TrashedDownload>,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf<List<TrashedDownload>?>(null) }
+    var contents by remember { mutableStateOf<TrashContents?>(null) }
+    var forget by remember { mutableStateOf<TrashedDownload?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var readFailed by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -94,10 +100,13 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
     LaunchedEffect(manager.trashRevision, retry, busy) {
         if (busy) return@LaunchedEffect
         readFailed = false
-        entries = withContext(Dispatchers.IO) {
-            runCatching { manager.trashEntries().asReversed() }.getOrNull()
+        contents = withContext(Dispatchers.IO) {
+            runCatching {
+                val records = manager.trashEntries().asReversed()
+                TrashContents(records, manager.missingTrashEntries(records))
+            }.getOrNull()
         }
-        readFailed = entries == null
+        readFailed = contents == null
     }
 
     fun applyTo(items: List<TrashedDownload>, action: (TrashedDownload) -> Boolean) {
@@ -115,6 +124,12 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
         }
     }
 
+    // Pass a consistent snapshot to the sheet, including when loading
+    // finishes before the dialog's first composition.
+    val snapshot = contents
+    val list = snapshot?.entries.orEmpty()
+    val missing = snapshot?.missing.orEmpty()
+    val files = remember(snapshot) { list.filterNot(missing::contains) }
     ModalBottomSheet(
         onDismissRequest = { if (!busy) close() },
         sheetState = rememberModalBottomSheetState(
@@ -122,7 +137,6 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
             confirmValueChange = { !busy },
         ),
     ) {
-        val list = entries.orEmpty()
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -144,7 +158,7 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
             readFailed -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 12.dp)) {
                 Text(stringResource(R.string.reader_fab_retry))
             }
-            entries == null -> Text(stringResource(R.string.trash_loading), inset)
+            snapshot == null -> Text(stringResource(R.string.trash_loading), inset)
             list.isEmpty() -> Text(stringResource(R.string.trash_empty), inset)
             else -> {
                 val active = manager.downloadFolderMap
@@ -152,7 +166,11 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
                 LazyColumn(Modifier.fillMaxWidth()) {
                     item {
                         Text(stringResource(R.string.trash_info), inset, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { confirm = list }, Modifier.padding(horizontal = 12.dp), enabled = !busy) {
+                        if (files.isNotEmpty()) TextButton(
+                            onClick = { confirm = files },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            enabled = !busy,
+                        ) {
                             Text(stringResource(R.string.trash_clear), color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -162,11 +180,29 @@ private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
                             entry, busy, entry.id in active || entry.name in taken,
                             onRestore = { applyTo(listOf(entry), manager::restoreTrashed) },
                             onPurge = { confirm = listOf(entry) },
+                            onForget = if (entry in missing) ({ forget = entry }) else null,
                         )
                     }
                 }
             }
         }
+    }
+
+    forget?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { forget = null },
+            title = { Text(stringResource(R.string.trash_forget)) },
+            text = { Text(stringResource(R.string.trash_forget_confirm, entry.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    forget = null
+                    applyTo(listOf(entry), manager::forgetMissingTrash)
+                }) { Text(stringResource(R.string.trash_forget)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { forget = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 
     confirm?.let { selection ->
@@ -199,6 +235,7 @@ private fun TrashRow(
     conflict: Boolean,
     onRestore: () -> Unit,
     onPurge: () -> Unit,
+    onForget: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val expiry = DateFormat.getDateFormat(context).format(Date(entry.expiresAt))
@@ -209,15 +246,20 @@ private fun TrashRow(
         Column(Modifier.weight(1f)) {
             Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
             Text(
-                stringResource(R.string.trash_expiry, expiry),
+                if (onForget != null) stringResource(R.string.trash_missing)
+                else stringResource(R.string.trash_expiry, expiry),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (conflict) Text(stringResource(R.string.trash_conflict), style = MaterialTheme.typography.bodySmall)
+            if (onForget != null) {
+                TextButton(onClick = onForget, enabled = !busy) { Text(stringResource(R.string.trash_forget)) }
+            } else if (conflict) Text(stringResource(R.string.trash_conflict), style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = onRestore, enabled = !busy && !conflict) { Text(stringResource(R.string.trash_restore)) }
-        IconButton(onClick = onPurge, enabled = !busy) {
-            Icon(Icons.Default.DeleteForever, stringResource(R.string.trash_erase))
+        if (onForget == null) {
+            TextButton(onClick = onRestore, enabled = !busy && !conflict) { Text(stringResource(R.string.trash_restore)) }
+            IconButton(onClick = onPurge, enabled = !busy) {
+                Icon(Icons.Default.DeleteForever, stringResource(R.string.trash_erase))
+            }
         }
     }
 }

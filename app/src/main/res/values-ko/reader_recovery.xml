@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_missing_pages">%1$s쪽을 열 수 없습니다.</string>
+    <string name="reader_camera_settings_hint">앱 설정에서 카메라 권한을 허용한 뒤 돌아오면 눈 깜빡임 감지가 시작됩니다.</string>
+    <string name="reader_camera_settings">앱 설정 열기</string>
+</resources>

@@ -67,6 +67,11 @@ internal var defaultWebtoonSeconds: Int
     get() = Preferences[SPEED_KEY, DEFAULT_WEBTOON_SECONDS].coerceIn(WEBTOON_SPEED_RANGE)
     set(value) { Preferences[SPEED_KEY] = value.coerceIn(WEBTOON_SPEED_RANGE) }
 
+internal fun restoreWebtoonSeconds(seconds: Int) {
+    require(seconds in WEBTOON_SPEED_RANGE)
+    check(Preferences.edit().putInt(SPEED_KEY, seconds).commit())
+}
+
 internal val readerOverrides = ReaderOverrideStore()
 
 internal class ReaderOverrideStore {

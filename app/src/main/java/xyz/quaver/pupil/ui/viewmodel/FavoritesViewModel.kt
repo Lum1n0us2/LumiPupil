@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import xyz.quaver.pupil.favorites
+import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.favoritesState
 import xyz.quaver.pupil.util.FavoriteFolders
 import xyz.quaver.pupil.util.inFavoriteFolder
@@ -66,6 +67,12 @@ class FavoritesViewModel(application: Application) :
         val batch = favorites.removalBatch
         return (shown ?: FavoriteRows()).update(favorites.items, batch)
     }
+
+    // Keep the ID, star and folder menu usable offline. This row is never cached.
+    override fun unavailableCard(id: Int) = GalleryBlock(
+        id = id, title = "#$id", galleryUrl = "", thumbnails = emptyList(),
+        artists = emptyList(), series = emptyList(), type = "", language = "", relatedTags = emptyList(),
+    )
 
     override fun localIDs(): List<Int> =
         rows().also { shown = it }.ids.inFavoriteFolder(folder, FavoriteFolders.items)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_resume_change">Lanjut membaca akan berubah\n%1$s → %2$s</string>
+    <string name="preview_keep_order">Pertahankan urutan riwayat lokal</string>
+    <string name="preview_keep_order_hint">Entri baru ditambahkan di bawah riwayat di perangkat ini.</string>
+    <string name="preview_order_changed">Posisi dalam riwayat akan berubah</string>
+    <string name="preview_webtoon_speed">Kecepatan gulir otomatis bawaan webtun</string>
+</resources>

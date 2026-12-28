@@ -372,6 +372,49 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun recoveryCannotDropTitlesAbsentFromBothDirectoryQueries(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        val original = mapOf(GALLERY_ID to folder.name, GALLERY_ID - 1 to "not-reported.zip")
+        manager.replaceDownloadFolders(original)
+        val index = File(workingFolder, ".download")
+        val before = index.readBytes()
+
+        assertTrue(runCatching { recoverDownloads(context) }.exceptionOrNull() is java.io.IOException)
+        assertEquals(original, manager.downloadFolderMap)
+        assertArrayEquals(before, index.readBytes())
+        assertEquals("page", File(folder, "0.webp").readText())
+    }
+
+    @Test
+    fun manualRemovalOfMissingTrashChecksTheVolumeAndOnlyDropsTheReceipt() {
+        val manager = DownloadManager.getInstance(context)
+        val folder = trashFolder()
+        assertTrue(manager.moveToTrash(GALLERY_ID))
+        val entry = manager.trashEntries().single()
+        assertTrue(manager.missingTrashEntries(listOf(entry)).isEmpty())
+        val moved = File(workingFolder, "elsewhere")
+        assertTrue(folder.renameTo(moved))
+        assertEquals(setOf(entry), manager.missingTrashEntries(listOf(entry)))
+
+        // Files can return while the confirmation is open.
+        assertTrue(moved.renameTo(folder))
+        assertFalse(manager.forgetMissingTrash(entry))
+        assertTrue(folder.renameTo(moved))
+        val index = File(workingFolder, ".download")
+        val offline = File(workingFolder, "offline")
+        assertTrue(index.renameTo(offline))
+        assertTrue(manager.missingTrashEntries(listOf(entry)).isEmpty())
+        assertFalse(manager.forgetMissingTrash(entry))
+        assertTrue(offline.renameTo(index))
+        assertEquals(listOf(entry), manager.trashEntries())
+        assertFalse(manager.purgeTrashed(entry))
+        assertTrue(manager.forgetMissingTrash(entry))
+        assertTrue(manager.trashEntries().isEmpty())
+        assertEquals("page", File(moved, "0.webp").readText())
+    }
+
+    @Test
     fun trashSurvivesIndexReloadAndIsExcludedFromRecovery(): Unit = runBlocking {
         val manager = DownloadManager.getInstance(context)
         val folder = trashFolder()

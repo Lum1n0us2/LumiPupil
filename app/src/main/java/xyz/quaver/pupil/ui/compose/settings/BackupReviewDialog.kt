@@ -49,6 +49,8 @@ import xyz.quaver.pupil.util.BackupPart
 import xyz.quaver.pupil.util.BackupPick
 import xyz.quaver.pupil.util.BackupReview
 import xyz.quaver.pupil.util.BackupSelection
+import xyz.quaver.pupil.util.ReadingPosition
+import xyz.quaver.pupil.util.ReadingPreview
 import xyz.quaver.pupil.util.downloader.cachedTitle
 
 private val BackupPart.label get() = when (this) {
@@ -71,6 +73,17 @@ internal fun BackupReviewDialog(
     cancel: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf<BackupPart?>(null) }
+    val history = selected[BackupPart.HISTORY]
+    val progress = selected[BackupPart.PROGRESS]
+    val reading = key(review, history, progress, selected.keepHistoryOrder) {
+        if (review.reading == null || history == BackupPick() && progress == BackupPick() && !selected.keepHistoryOrder) {
+            review.reading
+        } else {
+            produceState<ReadingPreview?>(null) {
+                value = withContext(Dispatchers.Default) { review.previewReading(selected) }
+            }.value
+        }
+    }
     val group = review.groups.find { it.part == section }
     val count = group?.incoming ?: review.groups.sumOf { it.incoming }
     val checked = if (group == null) review.groups.sumOf { selected[it.part].count(it.incoming) }
@@ -97,7 +110,7 @@ internal fun BackupReviewDialog(
                         enabled = count > 0,
                         onClick = {
                             val enable = checked != count
-                            change(if (group == null) BackupSelection(enable)
+                            change(if (group == null) BackupSelection(enable, keepHistoryOrder = selected.keepHistoryOrder)
                                 else selected.choose(group.part, BackupPick(enable)))
                         },
                     ) {
@@ -116,14 +129,32 @@ internal fun BackupReviewDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
+                            if (reading != null && reading.before != reading.after) item {
+                                ResumeChange(reading)
+                            }
                             items(review.groups.size) { index ->
-                                val row = review.groups[index]
-                                SectionRow(row, selected[row.part], {
-                                    change(selected.choose(row.part, it))
-                                }) { section = row.part }
+                                val original = review.groups[index]
+                                val row = when (original.part) {
+                                    BackupPart.HISTORY -> reading?.history
+                                    BackupPart.PROGRESS -> reading?.progress
+                                    else -> original
+                                }
+                                SectionRow(row ?: original, selected[original.part], row != null, {
+                                    change(selected.choose(original.part, it))
+                                }) { section = original.part }
+                                if (original.part == BackupPart.HISTORY && original.current > 0 && original.incoming > 0) {
+                                    KeepHistoryOrder(selected, change)
+                                }
                             }
                         } else {
                             val pick = selected[group.part]
+                            if (group.part == BackupPart.HISTORY && group.current > 0) item {
+                                KeepHistoryOrder(selected, change)
+                            }
+                            if (reading != null && reading.before != reading.after &&
+                                (group.part == BackupPart.HISTORY || group.part == BackupPart.PROGRESS)) item {
+                                ResumeChange(reading)
+                            }
                             if (group.part == BackupPart.FOLDERS || group.part == BackupPart.PROGRESS) item {
                                 Text(
                                     stringResource(if (group.part == BackupPart.FOLDERS) R.string.preview_folder_hint
@@ -149,7 +180,7 @@ internal fun BackupReviewDialog(
                                 ) {
                                     Checkbox(checked = active, onCheckedChange = null)
                                     Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) { Detail(review, group.part, index) }
+                                    Column(Modifier.weight(1f)) { Detail(review, group.part, index, reading) }
                                 }
                             }
                         }
@@ -163,7 +194,10 @@ internal fun BackupReviewDialog(
                     Text(stringResource(R.string.preview_count, checked, count),
                         Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                     if (group == null) TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
-                    Button(onClick = if (group == null) restore else ::back, enabled = group != null || checked > 0) {
+                    Button(
+                        onClick = if (group == null) restore else ::back,
+                        enabled = group != null || checked > 0 && (review.reading == null || reading != null),
+                    ) {
                         Text(stringResource(if (group == null) R.string.backup_restore_action else android.R.string.ok))
                     }
                 }
@@ -173,7 +207,42 @@ internal fun BackupReviewDialog(
 }
 
 @Composable
-private fun SectionRow(group: BackupCount, pick: BackupPick, choose: (BackupPick) -> Unit, open: () -> Unit) {
+private fun ResumeChange(reading: ReadingPreview) {
+    fun position(item: ReadingPosition?) = item?.let { "#${it.galleryID} (${it.page}/${it.pageCount})" } ?: "—"
+    Text(
+        stringResource(R.string.preview_resume_change, position(reading.before), position(reading.after)),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+private fun KeepHistoryOrder(selected: BackupSelection, change: (BackupSelection) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(selected.keepHistoryOrder, role = Role.Checkbox) {
+                change(selected.copy(keepHistoryOrder = it))
+            }.padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = selected.keepHistoryOrder, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.preview_keep_order), style = MaterialTheme.typography.titleSmall)
+            Note(stringResource(R.string.preview_keep_order_hint))
+        }
+    }
+}
+
+@Composable
+private fun SectionRow(
+    group: BackupCount,
+    pick: BackupPick,
+    ready: Boolean,
+    choose: (BackupPick) -> Unit,
+    open: () -> Unit,
+) {
     val selected = pick.count(group.incoming)
     val state = when (selected) {
         0 -> ToggleableState.Off
@@ -193,7 +262,7 @@ private fun SectionRow(group: BackupCount, pick: BackupPick, choose: (BackupPick
             Column {
                 Text(label, style = MaterialTheme.typography.titleSmall)
                 Note(stringResource(R.string.preview_compare, group.current, group.incoming))
-                Note(stringResource(R.string.preview_delta, group.added, group.changed))
+                if (ready) Note(stringResource(R.string.preview_delta, group.added, group.changed))
                 if (state == ToggleableState.Indeterminate) Note(stringResource(R.string.preview_count, selected, group.incoming))
             }
         }
@@ -218,7 +287,7 @@ private fun Work(id: Int) {
 }
 
 @Composable
-private fun Detail(review: BackupReview, part: BackupPart, index: Int) {
+private fun Detail(review: BackupReview, part: BackupPart, index: Int, reading: ReadingPreview?) {
     val entries = review.source.entries
     val full = review.source.full
     fun status(existing: Boolean) = if (existing) R.string.preview_existing else R.string.preview_new
@@ -235,7 +304,8 @@ private fun Detail(review: BackupReview, part: BackupPart, index: Int) {
                 else -> requireNotNull(full).readLater[index] to review.later
             }
             Work(id)
-            Note(stringResource(status(id in local)))
+            val moved = part == BackupPart.HISTORY && reading?.moved?.contains(id) == true
+            Note(stringResource(if (moved) R.string.preview_order_changed else status(id in local)))
         }
         BackupPart.FOLDERS -> {
             val folder = requireNotNull(full).favoriteFolders[index]

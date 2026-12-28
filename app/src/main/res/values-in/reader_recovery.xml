@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_missing_pages">Halaman %1$s tidak dapat dibuka.</string>
+    <string name="reader_camera_settings_hint">Izinkan akses kamera di setelan aplikasi, lalu kembali untuk memulai deteksi kedipan mata.</string>
+    <string name="reader_camera_settings">Buka setelan aplikasi</string>
+</resources>

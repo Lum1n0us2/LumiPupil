@@ -23,7 +23,6 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
-import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,24 +38,25 @@ class PageImage(val source: Uri, val displayName: String) {
 
 suspend fun Context.copyImage(source: Uri, target: Uri) = withContext(Dispatchers.IO) {
     val input = contentResolver.openInputStream(source) ?: throw IOException("Could not read $source")
-    val output = contentResolver.openOutputStream(target, "wt") ?: throw IOException("Could not write $target")
-
-    input.use { output.use { input.copyTo(output) } }
+    input.use {
+        val output = contentResolver.openOutputStream(target, "wt") ?: throw IOException("Could not write $target")
+        output.use { input.copyTo(output) }
+    }
 }
 
 suspend fun Context.shareImage(image: PageImage) {
     val shared = withContext(Dispatchers.IO) {
-        val folder = File(cacheDir, "shared").apply {
-            deleteRecursively()
-            mkdirs()
-        }
-
-        File(folder, image.displayName).also { file ->
+        val file = newShareFile(cacheDir, image.displayName)
+        try {
             copyImage(image.source, Uri.fromFile(file))
+            file
+        } catch (failure: Exception) {
+            file.delete()
+            throw failure
         }
     }
 
-    val uri = FileProvider.getUriForFile(this, "$packageName.provider", shared)
+    val uri = FileProvider.getUriForFile(this, "$packageName.provider", shared, image.displayName)
 
     Intent(Intent.ACTION_SEND).apply {
         type = image.mimeType

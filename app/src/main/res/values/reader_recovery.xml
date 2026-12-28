@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_missing_pages">Unable to open page %1$s.</string>
+    <string name="reader_camera_settings_hint">Allow camera access in the app settings, then return here to enable blink detection.</string>
+    <string name="reader_camera_settings">Open app settings</string>
+</resources>

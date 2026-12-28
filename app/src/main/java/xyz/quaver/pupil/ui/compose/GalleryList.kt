@@ -341,7 +341,7 @@ fun GalleryList(
                     exception != null -> ErrorState(
                         modifier = stateModifier,
                         throwable = exception,
-                        onRetry = viewModel::load,
+                        onRetry = viewModel::refresh,
                     )
 
                     viewModel.loading && empty -> GallerySkeleton(
@@ -354,7 +354,7 @@ fun GalleryList(
                     // than a search with nothing to show.
                     empty && viewModel.totalItems > 0 -> PageLoadFailed(
                         modifier = stateModifier,
-                        onRetry = viewModel::load,
+                        onRetry = viewModel::refresh,
                     )
 
                     empty && filter != ReadingFilter.ALL -> NothingYet(
@@ -491,6 +491,20 @@ fun GalleryList(
                     open = { choosingFilter = true },
                     clear = { viewModel.filterByReading(ReadingFilter.ALL) },
                 )
+                if (viewModel.hasMissingCards && viewModel.exception == null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.library_partial),
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(onClick = viewModel::refresh, enabled = !viewModel.loading) {
+                            Text(stringResource(R.string.reader_fab_retry))
+                        }
+                    }
+                }
                 leadingContent()
             }
         }

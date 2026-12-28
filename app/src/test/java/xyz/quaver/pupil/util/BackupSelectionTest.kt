@@ -42,6 +42,66 @@ class BackupSelectionTest {
         assertEquals(local, review.current)
     }
 
+    @Test fun aSingleExistingWorkCanMoveHomeEvenWithoutAddingHistory() {
+        val current = local.copy(history = listOf(5, 6), progress = mapOf(
+            5 to ReadProgress(3, 10), 6 to ReadProgress(4, 10),
+        ))
+        val review = BackupReview(current, preview(current.copy(history = listOf(5))))
+        val result = requireNotNull(review.reading)
+        assertEquals(BackupCount(BackupPart.HISTORY, 2, 1, 0, 1), result.history)
+        assertEquals(result.history, review.groups.single { it.part == BackupPart.HISTORY })
+        assertEquals(setOf(5), result.moved)
+        assertEquals(ReadingPosition(6, 4, 10), result.before)
+        assertEquals(ReadingPosition(5, 3, 10), result.after)
+        val keep = review.previewReading(BackupSelection(keepHistoryOrder = true))
+        assertEquals(0, keep.history.changed)
+        assertEquals(keep.before, keep.after)
+        assertEquals(listOf(9, 5, 6), mergeBackupHistory(current.history, listOf(5, 9), true))
+    }
+
+    @Test fun previewFollowsOnlySelectedHistoryAndMergedProgress() {
+        val current = local.copy(history = listOf(5, 6), progress = mapOf(
+            5 to ReadProgress(10, 12, 7), 6 to ReadProgress(4, 10),
+        ))
+        val review = BackupReview(current, preview(current.copy(
+            history = listOf(5, 6, 7), progress = mapOf(5 to ReadProgress(6, 6), 7 to ReadProgress(2, 8)),
+        )))
+        val subset = BackupSelection(false).choose(BackupPart.HISTORY, BackupPick(false, setOf(0, 2)))
+        val historyOnly = review.previewReading(subset)
+        assertEquals(BackupCount(BackupPart.HISTORY, 2, 3, 1, 1), historyOnly.history)
+        assertEquals(ReadingPosition(5, 7, 12), historyOnly.after)
+        assertEquals(0, historyOnly.progress.added)
+        val withProgress = review.previewReading(subset.choose(BackupPart.PROGRESS, BackupPick()))
+        assertEquals(ReadingPosition(7, 2, 8), withProgress.after)
+        assertEquals(BackupCount(BackupPart.PROGRESS, 2, 2, 1, 0), withProgress.progress)
+        val nothing = review.previewReading(BackupSelection(false))
+        assertEquals(nothing.before, nothing.after)
+        assertEquals(0, nothing.history.added + nothing.history.changed)
+        assertEquals(0, requireNotNull(review.reading).history.changed)
+    }
+
+    @Test fun commonSpeedIsValidatedAndCanBePickedSeparatelyFromWorkSettings() {
+        val data = local.copy(webtoonSeconds = 21)
+        val review = BackupReview(local, preview(data))
+        assertEquals(data, review.source.full)
+        assertEquals("webtoonSeconds", review.options[review.optionOrder.first()])
+        assertEquals(1, review.groups.single { it.part == BackupPart.SETTINGS }.changed)
+        val pick = BackupPick(false).toggle(review.options.indexOf("webtoonSeconds"))
+        assertEquals(listOf("webtoonSeconds"), pick.filter(review.options))
+        assertTrue(BackupSelection(false)[BackupPart.READERS].filter(data.readerOverrides).isEmpty())
+        val fields = Json.parseToJsonElement(data.encode().decodeToString()).jsonObject
+        val old = JsonObject(fields - "webtoonSeconds" + ("version" to JsonPrimitive(2)))
+        for (invalid in listOf(
+            JsonObject(fields - "webtoonSeconds"),
+            JsonObject(fields + ("webtoonSeconds" to JsonPrimitive(1))),
+            JsonObject(fields + ("webtoonSeconds" to JsonPrimitive(31))),
+            JsonObject(fields + ("version" to JsonPrimitive(2))),
+            JsonObject(old - "readerOverrides"),
+        )) {
+            assertTrue(runCatching { readBackup(invalid.toString().byteInputStream()) }.isFailure)
+        }
+    }
+
     @Test fun sparseSelectionsControlEachCategoryAndEachRow() {
         val all = BackupSelection()
         val subset = all.choose(BackupPart.FAVORITES, BackupPick().toggle(1))
@@ -70,7 +130,11 @@ class BackupSelectionTest {
     }
 
     @Test fun oldBackupsHaveNoControlsForMissingSections() {
-        val v2 = Json.parseToJsonElement(local.encode().decodeToString()).jsonObject
+        val v3 = Json.parseToJsonElement(local.encode().decodeToString()).jsonObject
+        val v2 = JsonObject(v3 - "webtoonSeconds" + ("version" to JsonPrimitive(2)))
+        val older = BackupReview(local, readBackup(v2.toString().byteInputStream()))
+        assertFalse("webtoonSeconds" in older.options)
+        assertTrue(older.groups.any { it.part == BackupPart.READERS })
         val legacy = JsonObject(v2 - "readerOverrides" - "favoriteFolders" + ("version" to JsonPrimitive(1)))
         val v1 = BackupReview(local, readBackup(legacy.toString().byteInputStream()))
         assertTrue(v1.groups.none { it.part in setOf(BackupPart.FOLDERS, BackupPart.READERS) })

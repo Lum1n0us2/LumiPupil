@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_missing_pages">%1$sページを開けません。</string>
+    <string name="reader_camera_settings_hint">アプリの設定でカメラの使用を許可して戻ると、まばたき検知が始まります。</string>
+    <string name="reader_camera_settings">アプリの設定を開く</string>
+</resources>

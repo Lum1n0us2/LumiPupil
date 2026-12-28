@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +75,7 @@ import xyz.quaver.pupil.util.SpreadBitmap
 import xyz.quaver.pupil.util.SpreadLayout
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadFailure
+import xyz.quaver.pupil.util.downloader.DownloadState
 import xyz.quaver.pupil.util.downloader.Downloads
 import xyz.quaver.pupil.util.downloader.ImageProgress
 import xyz.quaver.pupil.util.downloader.message
@@ -87,6 +90,7 @@ private sealed interface SpreadImage {
     data class Loading(val progress: Float) : SpreadImage
     data class Failed(val reason: DownloadFailure) : SpreadImage
     data object Partial : SpreadImage
+    data object Missing : SpreadImage
     data class Ready(val images: List<SpreadBitmap>, val originals: List<SpreadBitmap>) : SpreadImage
 }
 
@@ -125,6 +129,7 @@ fun ReaderSpread(
     visiblePages: IntRange = IntRange.EMPTY,
     onDisplayed: (Int, Int) -> Unit = { _, _ -> },
     onReadyChange: (Boolean) -> Unit = {},
+    onRecover: () -> Unit = {},
 ): Unit = key(galleryID, pages) {
     val context = LocalContext.current
     val currentOnTap by rememberUpdatedState(onTap)
@@ -134,19 +139,50 @@ fun ReaderSpread(
 
     // Image progress is not snapshot state, and a failed page can be put back on
     // its way by a retry, so it is asked after until the spread is on disk.
-    val image by produceState<SpreadImage>(SpreadImage.Loading(0f), galleryID, pages) {
+    val settled by remember {
+        derivedStateOf {
+            when (Downloads.state(galleryID)) {
+                is DownloadState.Complete, is DownloadState.Failed, DownloadState.Paused -> true
+                else -> false
+            }
+        }
+    }
+    var retry by remember { mutableIntStateOf(0) }
+    val recover = {
+        retry++
+        onRecover()
+    }
+    val image by produceState<SpreadImage>(SpreadImage.Loading(0f), settled, retry) {
+        var checked = false
         while (true) {
             val progress = pages.map { Downloads.imageProgress(galleryID, it) }
 
             if (progress.all { it is ImageProgress.Complete }) {
-                val images = withContext(Dispatchers.IO) { pages.map { cache.getImage(it) } }
+                val images = withContext(Dispatchers.IO) {
+                    pages.map { page ->
+                        try {
+                            cache.getImage(page)
+                        } catch (_: java.io.IOException) {
+                            null
+                        } catch (_: SecurityException) {
+                            null
+                        }
+                    }
+                }
 
                 if (images.all { it != null }) {
                     val originals = images.map { SpreadBitmap(it!!.uri) }
                     value = SpreadImage.Ready(context.spreadImages(cache, pages, originals), originals)
                     return@produceState
                 }
-            }
+                // A provider may briefly miss a page during publication. Once the
+                // transfer has stopped, confirm the miss and wait for a new request.
+                if (settled && checked) {
+                    value = if (images.any { it != null }) SpreadImage.Partial else SpreadImage.Missing
+                    return@produceState
+                }
+                checked = settled
+            } else checked = false
 
             value = if (hasReadableHalf(progress)) SpreadImage.Partial
             else progress.filterIsInstance<ImageProgress.Failed>().minOfOrNull { it.reason }
@@ -186,6 +222,7 @@ fun ReaderSpread(
                     modifier = Modifier.spreadHalf(this, index),
                     visiblePages = visiblePages,
                     onDisplayed = onDisplayed,
+                    onRecover = recover,
                 )
             }
             is SpreadImage.Ready -> {
@@ -261,15 +298,19 @@ fun ReaderSpread(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (current is SpreadImage.Failed)
+                if (current is SpreadImage.Failed || current == SpreadImage.Missing) {
                     Text(
-                        stringResource(current.reason.message()),
+                        if (current is SpreadImage.Failed) stringResource(current.reason.message())
+                        else stringResource(R.string.reader_missing_pages, pages.sorted().joinToString(", ") { (it + 1).toString() }),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
-                else {
+                    if (current == SpreadImage.Missing) TextButton(onClick = recover) {
+                        Text(stringResource(R.string.audit_repair))
+                    }
+                } else {
                     LinearProgressIndicator(progress = { (current as SpreadImage.Loading).progress })
                     Text(label, style = MaterialTheme.typography.bodySmall)
                 }

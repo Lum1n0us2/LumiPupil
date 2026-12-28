@@ -161,7 +161,7 @@ private fun enqueueUpdate(activity: Activity, previousId: Long, version: String,
 
     try {
         val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val directory = activity.getExternalFilesDir(null) ?: throw IOException("Storage unavailable")
+        val directory = activity.getExternalFilesDir("updates") ?: throw IOException("Storage unavailable")
         // A removed request can still be deleting its file when a retry starts.
         val target = File(directory, "LumiPupil-${UUID.randomUUID()}.apk")
         val request = DownloadManager.Request(Uri.parse(url))
@@ -253,15 +253,49 @@ private fun readDownload(context: Context, id: Long): DownloadResult = try {
     manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
         if (!cursor.moveToFirst()) return@use null
         val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-        val reason = if (status == DownloadManager.STATUS_FAILED)
+        val reason = if (status == DownloadManager.STATUS_FAILED || status == DownloadManager.STATUS_PAUSED)
             cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) else null
-        val uri = if (status == DownloadManager.STATUS_SUCCESSFUL)
-            cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
-                ?.let { installUriOf(context, it) } else null
+        val uri = if (status == DownloadManager.STATUS_SUCCESSFUL) {
+            val local = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+            // Pre-1.5.2 requests may have used the root of external files. The
+            // system can still grant access to that single completed download.
+            runCatching { local?.let { installUriOf(context, it) } }.getOrNull()
+                ?: manager.getUriForDownloadedFile(id)?.takeIf { it.scheme == "content" }
+                    ?.let { installUriOf(context, it.toString()) }
+        } else null
         DownloadResult(status, reason, uri)
     } ?: DownloadResult()
 } catch (_: Exception) {
     DownloadResult()
+}
+
+private var pendingUpdateDialog = WeakReference<AlertDialog>(null)
+
+private fun ComponentActivity.managePendingUpdate(id: Long, version: String, result: DownloadResult) {
+    if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+    if (pendingUpdateDialog.get()?.isShowing == true) return
+    val status = when (result.status) {
+        DownloadManager.STATUS_PENDING -> R.string.update_pending
+        DownloadManager.STATUS_PAUSED -> when (result.reason) {
+            DownloadManager.PAUSED_WAITING_FOR_NETWORK -> R.string.update_no_network
+            DownloadManager.PAUSED_QUEUED_FOR_WIFI -> R.string.update_wait_wifi
+            DownloadManager.PAUSED_WAITING_TO_RETRY -> R.string.update_wait_retry
+            else -> R.string.update_paused
+        }
+        else -> R.string.update_notification_description
+    }
+    val dialog = AlertDialog.Builder(this)
+        .setTitle(getString(R.string.update_pending_version, version))
+        .setMessage(status)
+        .setPositiveButton(R.string.update_cancel_check) { _, _ ->
+            if (id == Preferences.get<Long>(UPDATE_DOWNLOAD_ID)) {
+                discardUpdateDownload(this, id)
+                checkUpdate(this, force = true)
+            }
+        }
+        .setNegativeButton(R.string.update_keep_request, null)
+        .show()
+    pendingUpdateDialog = WeakReference(dialog)
 }
 
 // A stopped app can miss the completion broadcast. Check its saved request on
@@ -276,12 +310,15 @@ internal suspend fun offerUpdateDownload(context: Context, id: Long, manual: Boo
         return false
     }
     val result = withContext(Dispatchers.IO) { readDownload(context, id) }
-    val action = updateDownloadAction(id, Preferences[UPDATE_DOWNLOAD_ID], result.status, result.reason, result.uri != null)
-    if (action == UpdateDownloadAction.IGNORE) return true
-    if (action == UpdateDownloadAction.WAIT) {
-        if (manual) Toast.makeText(context, R.string.update_notification_description, Toast.LENGTH_SHORT).show()
+    val action = updateDownloadAction(
+        id, Preferences[UPDATE_DOWNLOAD_ID], result.status, result.reason, result.uri != null, manual,
+    )
+    if (action == UpdateDownloadAction.IGNORE || action == UpdateDownloadAction.WAIT) return true
+    if (action == UpdateDownloadAction.MANAGE) {
+        (context as? ComponentActivity)?.managePendingUpdate(id, version, result)
         return true
     }
+    pendingUpdateDialog.get()?.dismiss()
 
     val activity = (context.applicationContext as? Pupil)?.resumedActivity
         ?: (context as? ComponentActivity)?.takeIf { it.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }

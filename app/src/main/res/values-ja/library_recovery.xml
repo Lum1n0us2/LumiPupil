@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_missing">元の場所にファイルがありません。</string>
+    <string name="trash_forget">一覧から削除</string>
+    <string name="trash_forget_confirm">「%1$s」をごみ箱の一覧から削除しますか？他の場所にあるファイルは残ります。</string>
+    <string name="library_partial">一部の作品情報を読み込めませんでした。</string>
+    <string name="library_unavailable">作品情報なし</string>
+</resources>

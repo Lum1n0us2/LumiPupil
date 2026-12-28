@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failure_history_summary_reason">主要原因 · %1$s</string>
+    <string name="update_pending_version">下载 v%1$s 更新</string>
+    <string name="update_pending">等待开始下载</string>
+    <string name="update_no_network">等待网络连接</string>
+    <string name="update_wait_wifi">等待 Wi-Fi 连接</string>
+    <string name="update_wait_retry">等待系统重试</string>
+    <string name="update_paused">下载已暂停</string>
+    <string name="update_cancel_check">取消并检查最新版本</string>
+    <string name="update_keep_request">保留下载</string>
+</resources>

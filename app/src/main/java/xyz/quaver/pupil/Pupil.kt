@@ -40,6 +40,7 @@ import com.google.android.gms.common.GooglePlayServicesRepairableException
 import com.google.android.gms.security.ProviderInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.*
@@ -168,9 +169,11 @@ fun setMaxConcurrentRequests(max: Int) {
     okHttp.dispatcher.maxRequests = if (max <= 0) DEFAULT_MAX_REQUESTS else max
 }
 
+private const val READ_IDLE_MS = 30_000L
+
 private fun buildEngine(context: Context): OkHttpClient = OkHttpClient.Builder()
     .sslSocketFactory(getSSLContext(context).socketFactory, trustManagerFor(context))
-    .readTimeout(0, TimeUnit.SECONDS)
+    .readTimeout(READ_IDLE_MS, TimeUnit.MILLISECONDS)
     .proxySelector(PupilProxySelector)
     .proxyAuthenticator { _, response ->
         PupilProxySelector.proxyInfo.credentials?.let { (username, password) ->
@@ -181,10 +184,12 @@ private fun buildEngine(context: Context): OkHttpClient = OkHttpClient.Builder()
     }
     .build()
 
-private fun buildClient(okHttpEngine: OkHttpClient): HttpClient = HttpClient(OkHttp) {
+internal fun buildClient(okHttpEngine: OkHttpClient, idleMs: Long = READ_IDLE_MS): HttpClient = HttpClient(OkHttp) {
     expectSuccess = false
 
     engine { preconfigured = okHttpEngine }
+    // Limit the gap between reads, not the time to download a large page.
+    install(HttpTimeout) { socketTimeoutMillis = idleMs }
 
     install("PupilDefaultHeaders") {
         requestPipeline.intercept(HttpRequestPipeline.State) {
@@ -343,7 +348,10 @@ class Pupil : Application(), SingletonImageLoader.Factory {
                 .cache(okhttp3.Cache(File(cacheDir, "http"), HTTP_CACHE_SIZE))
                 .build()
         )
-        thread { File(cacheDir, "hitomi-http").deleteRecursively() }
+        thread {
+            File(cacheDir, "hitomi-http").deleteRecursively()
+            pruneShares(cacheDir)
+        }
 
         if (!Preferences["reset_secure", false]) {
             settings.update { it.copy(securityMode = false) }

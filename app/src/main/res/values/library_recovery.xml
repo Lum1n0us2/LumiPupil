@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_missing">File missing from its original location.</string>
+    <string name="trash_forget">Remove from list</string>
+    <string name="trash_forget_confirm">Remove “%1$s” from the trash list? Files in other locations will be kept.</string>
+    <string name="library_partial">Some titles could not be loaded.</string>
+    <string name="library_unavailable">Title unavailable</string>
+</resources>

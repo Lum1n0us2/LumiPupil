@@ -29,6 +29,7 @@ internal data class BackupPick(val all: Boolean = true, val exceptions: Set<Int>
 internal data class BackupSelection(
     private val all: Boolean = true,
     private val picks: Map<BackupPart, BackupPick> = emptyMap(),
+    val keepHistoryOrder: Boolean = false,
 ) {
     operator fun get(part: BackupPart): BackupPick = picks[part] ?: BackupPick(all)
     fun choose(part: BackupPart, pick: BackupPick) = copy(picks = picks + (part to pick))
@@ -42,12 +43,25 @@ internal data class BackupCount(
     val changed: Int = 0,
 )
 
-internal fun FullBackup.optionKeys() = settings.keys.toList() + listOf("nightMode", "listStyle", "defaultQuery")
+internal data class ReadingPreview(
+    val history: BackupCount,
+    val progress: BackupCount,
+    val before: ReadingPosition?,
+    val after: ReadingPosition?,
+    val moved: Set<Int>,
+)
+
+internal fun FullBackup.optionKeys() = buildList {
+    addAll(settings.keys)
+    addAll(listOf("nightMode", "listStyle", "defaultQuery"))
+    if (webtoonSeconds != null) add("webtoonSeconds")
+}
 
 internal fun FullBackup.optionValue(key: String): Any = when (key) {
     "nightMode" -> nightMode
     "listStyle" -> listStyle
     "defaultQuery" -> defaultQuery
+    "webtoonSeconds" -> webtoonSeconds ?: DEFAULT_WEBTOON_SECONDS
     else -> settings.getValue(key)
 }
 
@@ -68,6 +82,36 @@ internal class BackupReview(val current: FullBackup, val source: BackupPreview) 
     private val folders = current.favoriteFolders.associateBy { it.name.folderKey() }
     fun localFolder(item: FavoriteFolder) = folders[item.name.folderKey()]
 
+    val reading = full?.let { previewReading(BackupSelection()) }
+
+    fun previewReading(selected: BackupSelection): ReadingPreview {
+        val data = requireNotNull(full)
+        val picked = selected[BackupPart.HISTORY].filter(data.history)
+        val order = mergeBackupHistory(current.history, picked, selected.keepHistoryOrder)
+        // Count a selected work once if its position among existing works
+        // changed. A newly added work shifting the other rows is not a move.
+        val moved = mutableSetOf<Int>()
+        if (!selected.keepHistoryOrder && picked.isNotEmpty()) {
+            var index = 0
+            for (id in order) {
+                if (id in history && current.history[index++] != id) moved.add(id)
+            }
+            moved.retainAll(picked.toHashSet())
+        }
+        val saved = selected[BackupPart.PROGRESS].filter(data.progress)
+        val progress = if (saved.isEmpty()) current.progress else mergeBackupProgress(current.progress, saved)
+        return ReadingPreview(
+            BackupCount(BackupPart.HISTORY, history.size, data.history.size,
+                picked.count { it !in history }, moved.size),
+            BackupCount(BackupPart.PROGRESS, current.progress.size, progressIDs.size,
+                saved.keys.count { it !in current.progress },
+                saved.keys.count { it in current.progress && progress[it] != current.progress[it] }),
+            lastReadingPosition(current.history, current.progress),
+            lastReadingPosition(order, progress),
+            moved,
+        )
+    }
+
     val groups = buildList<BackupCount> {
         fun <T> list(part: BackupPart, local: Set<T>, incoming: List<T>) {
             add(BackupCount(part, local.size, incoming.size, incoming.count { it !in local }))
@@ -85,15 +129,9 @@ internal class BackupReview(val current: FullBackup, val source: BackupPreview) 
             ))
         }
         list(BackupPart.LATER, later, data.readLater)
-        list(BackupPart.HISTORY, history, data.history)
-        add(BackupCount(
-            BackupPart.PROGRESS, current.progress.size, progressIDs.size,
-            progressIDs.count { it !in current.progress },
-            data.progress.count { (id, saved) ->
-                val previous = current.progress[id]
-                previous != null && mergeReadingPosition(previous, saved) != previous
-            },
-        ))
+        val positions = requireNotNull(reading)
+        add(positions.history)
+        add(positions.progress)
         if (data.version >= 2) {
             add(BackupCount(
                 BackupPart.READERS, current.readerOverrides.size, readerIDs.size,

@@ -171,25 +171,31 @@ private fun FailureHistoryRow(record: DownloadFailureRecord, timestamp: String) 
             Text(if (title == null) operation else "$id · $operation", style = detail, color = muted)
             Text(timestamp, style = detail, color = muted)
         }
-        Text(
-            stringResource(record.reason.message()),
-            modifier = Modifier.padding(top = 6.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        val ranges = remember(record.failedPages) { failedPageRanges(record.failedPages) }
-        var expanded by rememberSaveable(record.galleryId, record.attemptedAt) { mutableStateOf(false) }
-        val truncated = ranges.size > PREVIEW_RANGES && !expanded
-        Text(
-            if (ranges.isEmpty()) stringResource(R.string.failure_history_no_pages)
-            else stringResource(
-                R.string.failure_history_pages,
-                if (truncated) ranges.take(PREVIEW_RANGES).joinToString() + "…" else ranges.joinToString(),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (ranges.size > PREVIEW_RANGES) TextButton(onClick = { expanded = !expanded }) {
-            Text(stringResource(if (expanded) R.string.failure_history_collapse else R.string.failure_history_expand))
+        val groups = remember(record) { record.pagesByReason() }
+        for ((reason, pages) in groups) {
+            val message = stringResource(reason.message())
+            Text(
+                if (record.otherPageReasons == null && pages.isNotEmpty())
+                    stringResource(R.string.failure_history_summary_reason, message)
+                else message,
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            val ranges = remember(pages) { failedPageRanges(pages) }
+            var expanded by rememberSaveable(record.galleryId, record.attemptedAt, reason) { mutableStateOf(false) }
+            val truncated = ranges.size > PREVIEW_RANGES && !expanded
+            Text(
+                if (ranges.isEmpty()) stringResource(R.string.failure_history_no_pages)
+                else stringResource(
+                    R.string.failure_history_pages,
+                    if (truncated) ranges.take(PREVIEW_RANGES).joinToString() + "…" else ranges.joinToString(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (ranges.size > PREVIEW_RANGES) TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.failure_history_collapse else R.string.failure_history_expand))
+            }
         }
     }
 }

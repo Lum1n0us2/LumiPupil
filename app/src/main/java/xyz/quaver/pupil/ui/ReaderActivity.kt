@@ -47,7 +47,10 @@ class ReaderActivity : BaseActivity() {
 
     companion object {
         internal const val CONTINUE_READING = "continueReading"
+        private var readingOwner: Any? = null
     }
+
+    private val owner = Any()
 
     private val volumePageTurn = VolumePageTurnDispatcher()
 
@@ -87,9 +90,6 @@ class ReaderActivity : BaseActivity() {
 
         if (savedInstanceState == null) startPage = intent.getIntExtra("page", 0)
 
-        Downloads.reading = galleryID
-        Crashlytics.setCustomKey("GalleryID", galleryID)
-
         setContent {
             PupilTheme {
                 CompositionLocalProvider(LocalVolumePageTurn provides volumePageTurn) {
@@ -104,7 +104,11 @@ class ReaderActivity : BaseActivity() {
 
         if (galleryID == 0) return
 
+        // Opening a second reader can replace the first without recreating it.
+        readingOwner = owner
+        Downloads.reading = galleryID
         Downloads.priority = 0
+        Crashlytics.setCustomKey("GalleryID", galleryID)
 
         // Every resume, not just the first: coming back to this gallery from
         // another one is the read that history is meant to be ordered by.
@@ -128,7 +132,7 @@ class ReaderActivity : BaseActivity() {
 
         model.recordProgress()
 
-        Downloads.priority = galleryID
+        if (readingOwner === owner) Downloads.priority = galleryID
     }
 
     override fun onDestroy() {
@@ -136,12 +140,18 @@ class ReaderActivity : BaseActivity() {
 
         if (galleryID == 0) return
 
+        // The next reader may already have resumed, even for the same gallery.
+        if (readingOwner !== owner && Downloads.reading == galleryID) return
+
         // Only the fill this reader commanded is cancelled: a gallery the reader
         // asked to keep is the user's, however far its download has got.
         if (isFinishing && !DownloadManager.getInstance(this).isSaved(galleryID))
             DownloadService.cancel(this, galleryID)
 
-        if (Downloads.reading == galleryID) Downloads.reading = 0
+        if (readingOwner === owner) {
+            readingOwner = null
+            Downloads.reading = 0
+        }
 
         Downloads.unfocus(galleryID)
     }

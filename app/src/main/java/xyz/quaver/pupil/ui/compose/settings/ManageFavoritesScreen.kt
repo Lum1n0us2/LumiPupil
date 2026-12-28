@@ -47,7 +47,7 @@ import xyz.quaver.pupil.util.AutoBackupState
 import xyz.quaver.pupil.util.BackupIssue
 import xyz.quaver.pupil.util.backupCounts
 import xyz.quaver.pupil.util.backupIntervals
-import java.io.File
+import xyz.quaver.pupil.util.newShareFile
 import java.text.DateFormat
 import java.util.Date
 
@@ -197,8 +197,15 @@ private fun shareFavoritesBackup(context: Context) {
         put("favorite_tags", Json.encodeToJsonElement(favoriteTags.items))
     }
 
-    val file = File(context.filesDir, "pupil-backup.json").apply { writeText(backup.toString()) }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+    val name = "pupil-backup.json"
+    val file = newShareFile(context.cacheDir, name)
+    try {
+        file.writeText(backup.toString())
+    } catch (failure: Exception) {
+        file.delete()
+        throw failure
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file, name)
 
     val share = Intent(Intent.ACTION_SEND)
         .setDataAndType(uri, "application/json")

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_resume_change">繼續閱讀將變更\n%1$s → %2$s</string>
+    <string name="preview_keep_order">保留本機閱讀順序</string>
+    <string name="preview_keep_order_hint">新紀錄將新增至本機紀錄下方。</string>
+    <string name="preview_order_changed">閱讀順序將變更</string>
+    <string name="preview_webtoon_speed">條漫自動捲動預設速度</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_resume_change">이어보기 변경\n%1$s → %2$s</string>
+    <string name="preview_keep_order">현재 기기의 읽기 순서 유지</string>
+    <string name="preview_keep_order_hint">새 기록은 현재 기록 아래에 추가합니다.</string>
+    <string name="preview_order_changed">읽기 순서 변경</string>
+    <string name="preview_webtoon_speed">웹툰 자동 스크롤 기본 속도</string>
+</resources>

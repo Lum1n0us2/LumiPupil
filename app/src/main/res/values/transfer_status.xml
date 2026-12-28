@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failure_history_summary_reason">Summary reason · %1$s</string>
+    <string name="update_pending_version">Downloading v%1$s</string>
+    <string name="update_pending">Waiting to start</string>
+    <string name="update_no_network">Waiting for a network connection</string>
+    <string name="update_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="update_wait_retry">Waiting to retry</string>
+    <string name="update_paused">Download paused</string>
+    <string name="update_cancel_check">Cancel and check for updates</string>
+    <string name="update_keep_request">Keep download</string>
+</resources>

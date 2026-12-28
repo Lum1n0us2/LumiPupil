@@ -1,6 +1,7 @@
 package xyz.quaver.pupil.services
 
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -23,6 +24,7 @@ internal class ImageRetry {
     suspend fun fetch(request: suspend () -> ByteArray): ByteArray {
         var retries = 0
         var busyRetries = 0
+        var timeouts = 0
         while (true) {
             currentCoroutineContext().ensureActive()
             try {
@@ -30,10 +32,13 @@ internal class ImageRetry {
             } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
                 val busy = failure is HitomiHttpException && failure.status == SERVICE_UNAVAILABLE
-                if (retries >= MAX_RETRIES || (busy && busyRetries >= MAX_BUSY_RETRIES)) {
+                val stalled = generateSequence<Throwable>(failure) { it.cause }.take(6)
+                    .any { it is InterruptedIOException }
+                if (retries >= MAX_RETRIES || (busy && busyRetries >= MAX_BUSY_RETRIES) ||
+                    (stalled && ++timeouts >= 2)) {
                     // One unavailable page may be isolated. Two in a row should
                     // not tie up a bulk save slot for the rest of a long gallery.
-                    if (!busy) exhaustedPages.set(0)
+                    if (!busy && !stalled) exhaustedPages.set(0)
                     else if (exhaustedPages.incrementAndGet() >= 2) unavailable = true
                     throw failure
                 }

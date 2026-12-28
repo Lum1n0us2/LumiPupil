@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failure_history_summary_reason">主な原因 · %1$s</string>
+    <string name="update_pending_version">v%1$s のダウンロード</string>
+    <string name="update_pending">ダウンロード開始待ち</string>
+    <string name="update_no_network">ネットワーク接続待ち</string>
+    <string name="update_wait_wifi">Wi-Fi 接続待ち</string>
+    <string name="update_wait_retry">再試行待ち</string>
+    <string name="update_paused">ダウンロードは一時停止中です</string>
+    <string name="update_cancel_check">中止して最新版を確認</string>
+    <string name="update_keep_request">ダウンロードを維持</string>
+</resources>

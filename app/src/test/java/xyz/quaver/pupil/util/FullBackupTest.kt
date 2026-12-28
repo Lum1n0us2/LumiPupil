@@ -145,7 +145,7 @@ class FullBackupTest {
     fun unsupportedAndIncompleteBackupsAreNotTreatedAsFavorites() {
         val valid = backup().encode().decodeToString()
         val bad = listOf(
-            valid.replace("\"version\":2", "\"version\":3"),
+            valid.replace("\"version\":3", "\"version\":4"),
             valid.replace("\"lastPage\":4", "\"lastPage\":24"),
             valid.replace("\"pageCount\":23", "\"pageCount\":0"),
             valid.replace("\"history\":[9,6,2]", "\"history\":[-1]"),

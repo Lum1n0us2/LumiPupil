@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_resume_change">Continue reading will change\n%1$s → %2$s</string>
+    <string name="preview_keep_order">Keep local history order</string>
+    <string name="preview_keep_order_hint">New entries appear below the history on this device.</string>
+    <string name="preview_order_changed">Position in history will change</string>
+    <string name="preview_webtoon_speed">Default webtoon scroll speed</string>
+</resources>

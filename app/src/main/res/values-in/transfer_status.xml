@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failure_history_summary_reason">Penyebab utama · %1$s</string>
+    <string name="update_pending_version">Unduhan v%1$s</string>
+    <string name="update_pending">Menunggu unduhan dimulai</string>
+    <string name="update_no_network">Menunggu koneksi jaringan</string>
+    <string name="update_wait_wifi">Menunggu Wi-Fi</string>
+    <string name="update_wait_retry">Menunggu percobaan ulang</string>
+    <string name="update_paused">Unduhan dijeda</string>
+    <string name="update_cancel_check">Batalkan dan periksa pembaruan</string>
+    <string name="update_keep_request">Pertahankan unduhan</string>
+</resources>

@@ -25,7 +25,7 @@ internal suspend fun currentBackup() = backupAccess.withLock {
     FullBackup.create(
         favorites.snapshot(), favoriteTags.snapshot(), histories.snapshot(), readProgress.snapshot(),
         readLater.snapshot(), settings.snapshot(), nightMode.mode, listStyle.style, defaultFilters(),
-        FavoriteFolders.snapshot(), readerOverrides.snapshot(),
+        FavoriteFolders.snapshot(), readerOverrides.snapshot(), defaultWebtoonSeconds,
     )
 }
 
@@ -34,6 +34,13 @@ internal suspend fun currentBackup() = backupAccess.withLock {
 internal fun <T> mergeBackupItems(current: List<T>, saved: List<T>): List<T> {
     val imported = saved.toSet()
     return current - imported + imported
+}
+
+internal fun mergeBackupHistory(current: List<Int>, picked: List<Int>, keepHistoryOrder: Boolean): List<Int> {
+    if (picked.isEmpty()) return current
+    // History is stored oldest first. Put missing works before local history
+    // when the user wants the current order and Home shortcut to take priority.
+    return if (keepHistoryOrder) mergeBackupItems(picked, current) else mergeBackupItems(current, picked)
 }
 
 internal fun mergeBackupProgress(
@@ -113,7 +120,11 @@ private suspend fun applyBackup(backup: BackupPreview, selected: BackupSelection
             val progress = readProgress.snapshot()
             replace(progress, mergeBackupProgress(progress, savedProgress), readProgress::restore)
         }
-        merge(histories, selected[BackupPart.HISTORY].filter(data.history))
+        val pickedHistory = selected[BackupPart.HISTORY].filter(data.history)
+        if (pickedHistory.isNotEmpty()) {
+            val local = histories.snapshot()
+            replace(local, mergeBackupHistory(local, pickedHistory, selected.keepHistoryOrder), histories::restore)
+        }
         merge(readLater, selected[BackupPart.LATER].filter(data.readLater))
 
         val overrides = selected[BackupPart.READERS].filter(data.readerOverrides)
@@ -135,6 +146,9 @@ private suspend fun applyBackup(backup: BackupPreview, selected: BackupSelection
         }
         if ("listStyle" in options) replace(listStyle.style, data.listStyle, listStyle::restore)
         if ("nightMode" in options) replace(nightMode.mode, data.nightMode, nightMode::restore)
+        if ("webtoonSeconds" in options) {
+            replace(defaultWebtoonSeconds, requireNotNull(data.webtoonSeconds), ::restoreWebtoonSeconds)
+        }
         if ("defaultQuery" in options) replace(defaultFilters(), data.defaultQuery) { DefaultQuery.restore(it) }
     }
 }

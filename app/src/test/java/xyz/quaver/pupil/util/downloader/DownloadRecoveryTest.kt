@@ -46,6 +46,17 @@ class DownloadRecoveryTest {
         assertEquals(scanned + (9 to "new.zip"), scanned.withUnpublishedArchives(tasks, setOf("In Use.zip")))
     }
 
+    @Test fun partialRecoveryCannotDropRegisteredTitlesEvenAfterRepeatedScans() {
+        val before = mapOf(1 to "a", 2 to "b.zip")
+        val partial = mapOf(1 to "a", 3 to "c")
+        val missing = runCatching {
+            requireRecoveredTitles(before, mergeRecoveredFolders(before, partial, emptySet()))
+        }
+        assertTrue(missing.exceptionOrNull() is java.io.IOException)
+        requireRecoveredTitles(before, mergeRecoveredFolders(before, partial, setOf(2)))
+        requireRecoveredTitles(before, partial + (2 to "renamed.zip"))
+    }
+
     @Test fun recoveryKeepsReservationsEvenWhenNoZipHasBeenCreated() {
         val current = mapOf(42 to "paused.zip", 43 to "failed.zip", 44 to "removed")
         val scanned = mapOf(45 to "recovered", 46 to "PAUSED.zip", 43 to "unrelated")

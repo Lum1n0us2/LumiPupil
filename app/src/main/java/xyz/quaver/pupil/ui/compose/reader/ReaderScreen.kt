@@ -19,8 +19,12 @@
 package xyz.quaver.pupil.ui.compose.reader
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -135,6 +139,8 @@ import xyz.quaver.pupil.ui.compose.GalleryDownload
 import xyz.quaver.pupil.ui.compose.RemoveDownloadDialog
 import xyz.quaver.pupil.ui.compose.ScreenDirection
 import xyz.quaver.pupil.ui.compose.VolumePageTurnHandler
+import xyz.quaver.pupil.ui.compose.canVerify
+import xyz.quaver.pupil.ui.compose.rememberDownloadPermission
 import xyz.quaver.pupil.ui.compose.rememberGalleryDownload
 import xyz.quaver.pupil.ui.compose.rememberSaveAction
 import xyz.quaver.pupil.ui.viewmodel.ReaderViewModel
@@ -207,7 +213,12 @@ fun ReaderScreen(model: ReaderViewModel) {
     val paperEnabled = !vertical && settings.readerPaperTurn
     val fitToScreen = paperEnabled || paged || settings.readerPadding
     val webtoonSession = settings.usesWebtoonPosition
-    val webtoon = webtoonSession && !paged && !multipage
+    val spreads = remember(galleryInfo, multipage, settings.multipageCover) {
+        galleryInfo?.files?.let { buildSpreads(it, multipage, settings.multipageCover) }.orEmpty()
+    }
+    val webtoon = remember(webtoonSession, paged, spreads) {
+        canScrollWebtoon(webtoonSession, paged, spreads)
+    }
     val scroll = remember(galleryID, webtoon) { if (webtoon) WebtoonScroll(galleryID = galleryID) else null }
 
     val spreadRtl = when (settings.multipageOrder) {
@@ -217,12 +228,8 @@ fun ReaderScreen(model: ReaderViewModel) {
     }
 
     val contentScale =
-        if (multipage && settings.multipageFit == MultipageFit.FILL) ContentScale.Crop
+        if (multipage && !webtoon && settings.multipageFit == MultipageFit.FILL) ContentScale.Crop
         else ContentScale.Fit
-
-    val spreads = remember(galleryInfo, multipage, settings.multipageCover) {
-        galleryInfo?.files?.let { buildSpreads(it, multipage, settings.multipageCover) }.orEmpty()
-    }
 
     // ReaderActivity handles screen-size changes without recreation. Start with a
     // fresh measurement so a rotation never interprets old pixels at the new width.
@@ -393,24 +400,47 @@ fun ReaderScreen(model: ReaderViewModel) {
     val eyeBlink = remember { EyeBlinkState() }
     val readySpreads = remember(galleryID) { mutableStateMapOf<List<Int>, Boolean>() }
 
-    var cameraDialogTitle by remember { mutableStateOf<Int?>(null) }
+    var cameraStep by rememberSaveable { mutableStateOf(CameraStep.IDLE) }
+    val permission = Manifest.permission.CAMERA
+    fun advanceCamera(granted: Boolean) {
+        val rationale = !granted && activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        cameraStep = cameraStep.next(granted, rationale)
+        if (granted) model.cameraEnabled = true
+    }
+
+    fun cameraGranted() = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) model.cameraEnabled = true
-        else cameraDialogTitle = R.string.error
+        if (cameraStep == CameraStep.REQUEST) advanceCamera(granted)
+    }
+    val cameraSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (cameraStep == CameraStep.SETTINGS) advanceCamera(cameraGranted())
+    }
+
+    fun requestCamera() {
+        advanceCamera(cameraGranted())
+        when (cameraStep) {
+            CameraStep.REQUEST -> cameraPermissionLauncher.launch(permission)
+            CameraStep.SETTINGS -> {
+                try {
+                    cameraSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + context.packageName)))
+                } catch (error: RuntimeException) {
+                    if (error !is ActivityNotFoundException && error !is SecurityException) throw error
+                    cameraStep = CameraStep.IDLE
+                    Toast.makeText(context, R.string.reader_camera_settings_hint, Toast.LENGTH_LONG).show()
+                }
+            }
+            else -> Unit
+        }
     }
 
     fun toggleCamera() {
         scroll?.playing = false
-        when {
-            model.cameraEnabled -> model.cameraEnabled = false
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED ->
-                model.cameraEnabled = true
-            activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA) ->
-                cameraDialogTitle = R.string.warning
-            else -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
+        if (model.cameraEnabled) model.cameraEnabled = false
+        else if (cameraStep == CameraStep.IDLE) requestCamera()
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -585,6 +615,14 @@ fun ReaderScreen(model: ReaderViewModel) {
 
     val download = rememberGalleryDownload(galleryID)
     val save = rememberSaveAction(galleryID, priority = true)
+    val repairSaved = rememberDownloadPermission {
+        val manager = DownloadManager.getInstance(context)
+        when {
+            manager.canVerify(galleryID) -> DownloadService.verify(context, galleryID)
+            manager.isPending(galleryID) -> DownloadService.resume(context, galleryID)
+            else -> Toast.makeText(context, R.string.download_verify_busy, Toast.LENGTH_SHORT).show()
+        }
+    }
     var confirmRemove by remember { mutableStateOf(false) }
 
     val actions = listOfNotNull(
@@ -643,7 +681,7 @@ fun ReaderScreen(model: ReaderViewModel) {
     val pageSlider = remember(galleryID) { ReaderPageSlider() }
 
     val overlayOpen = optionsOpen || pageGridOpen || timerDialogShown || confirmRemove ||
-        cameraDialogTitle != null || pageToSave > 0 || !settings.readerPresetsIntroduced ||
+        cameraStep != CameraStep.IDLE || pageToSave > 0 || !settings.readerPresetsIntroduced ||
         scroll?.editing == true
     val busy = if (paper != null) paper.target >= 0 else listState.isScrollInProgress || turnTarget != null
     val current = paper?.current ?: listState.firstVisibleItemIndex
@@ -744,6 +782,10 @@ fun ReaderScreen(model: ReaderViewModel) {
                     onTap = onTap,
                     visiblePages = model.visiblePages,
                     onDisplayed = model::onSpreadDisplayed,
+                    onRecover = {
+                        if (DownloadManager.getInstance(context).isSaved(galleryID)) repairSaved()
+                        else DownloadService.download(context, galleryID, priority = true)
+                    },
                     onReadyChange = { ready ->
                         if (ready) readySpreads[spread] = true else readySpreads.remove(spread)
                     },
@@ -910,17 +952,43 @@ fun ReaderScreen(model: ReaderViewModel) {
     if (!settings.readerPresetsIntroduced)
         ReaderPresetIntroDialog()
 
-    cameraDialogTitle?.let { title ->
+    if (cameraStep == CameraStep.EXPLAIN || cameraStep == CameraStep.OFFER_SETTINGS) {
+        val blocked = cameraStep == CameraStep.OFFER_SETTINGS
+        val cancel = { cameraStep = CameraStep.IDLE }
         AlertDialog(
-            onDismissRequest = { cameraDialogTitle = null },
-            title = { Text(stringResource(title)) },
-            text = { Text(stringResource(R.string.camera_denied)) },
+            onDismissRequest = cancel,
+            title = { Text(stringResource(R.string.reader_fab_auto)) },
+            text = { Text(stringResource(if (blocked) R.string.reader_camera_settings_hint else R.string.camera_denied)) },
             confirmButton = {
-                TextButton(onClick = { cameraDialogTitle = null }) {
-                    Text(stringResource(android.R.string.ok))
+                TextButton(onClick = ::requestCamera) {
+                    Text(stringResource(if (blocked) R.string.reader_camera_settings else R.string.notification_request_again))
                 }
             },
+            dismissButton = {
+                TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
+            },
         )
+    }
+}
+
+// AUTO may still lay out every tall image on its own in landscape.
+internal fun canScrollWebtoon(webtoonSession: Boolean, paged: Boolean, spreads: List<List<Int>>) =
+    webtoonSession && !paged && spreads.isNotEmpty() && spreads.all { it.size == 1 }
+
+internal enum class CameraStep {
+    IDLE, REQUEST, EXPLAIN, OFFER_SETTINGS, SETTINGS;
+
+    // No rationale can mean the first request or a permanent denial. Only
+    // offer settings after the platform actually returned a denial.
+    fun next(granted: Boolean, rationale: Boolean): CameraStep {
+        if (granted) return IDLE
+        return when (this) {
+            IDLE -> if (rationale) EXPLAIN else REQUEST
+            EXPLAIN -> REQUEST
+            REQUEST -> if (rationale) EXPLAIN else OFFER_SETTINGS
+            OFFER_SETTINGS -> SETTINGS
+            SETTINGS -> IDLE
+        }
     }
 }
 

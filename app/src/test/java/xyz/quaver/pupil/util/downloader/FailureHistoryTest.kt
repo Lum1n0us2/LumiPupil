@@ -18,6 +18,21 @@ class FailureHistoryTest {
         erase = { savedHistory = null; true },
     )) { savedQueue = it }
 
+    @Test fun restartedHistoryDistinguishesMixedFailuresAndOlderSummaries() {
+        savedHistory = """[{"galleryId":8,"title":null,"reason":"NETWORK","failedPages":[2,4],
+            "attemptedAt":16,"verifying":false,"completed":2,"total":4}]"""
+        val queue = open()
+        queue.start(1)
+        queue.finish(1, DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 1, 6, listOf(1, 3, 6),
+            mapOf(1 to DownloadFailure.NETWORK, 6 to DownloadFailure.NETWORK)))
+        val rows = open().failureHistory.entries
+        assertEquals(2, rows.size)
+        assertEquals(mapOf(DownloadFailure.OUT_OF_SPACE to listOf(3), DownloadFailure.NETWORK to listOf(1, 6)),
+            rows.first().pagesByReason())
+        assertNull(rows.last().otherPageReasons)
+        assertEquals(listOf(2, 4), rows.last().failedPages)
+    }
+
     @Test fun retriesRetainEveryFailedAttemptAcrossSuccessAndRestart() {
         val queue = open()
         val first = time
@@ -32,8 +47,8 @@ class FailureHistoryTest {
         val restarted = open()
         assertTrue(restarted.items.isEmpty())
         assertEquals(listOf(
-            DownloadFailureRecord(1, "작품 A", DownloadFailure.STORAGE, listOf(4), time, true, 8, 9),
-            DownloadFailureRecord(1, "작품 A", DownloadFailure.NETWORK, listOf(1, 4), first, false, 7, 9),
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.STORAGE, listOf(4), time, true, 8, 9, emptyMap()),
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.NETWORK, listOf(1, 4), first, false, 7, 9, emptyMap()),
         ), restarted.failureHistory.entries)
     }
 

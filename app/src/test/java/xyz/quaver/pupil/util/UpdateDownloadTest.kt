@@ -21,6 +21,16 @@ class UpdateDownloadTest {
     }
 
     @Test
+    fun manualChecksCanReplaceOnlyTheCurrentUnfinishedRequest() {
+        for (status in listOf(DownloadManager.STATUS_PAUSED, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING)) {
+            assertEquals(UpdateDownloadAction.MANAGE, updateDownloadAction(12, 12, status, null, false, manual = true))
+            assertEquals(UpdateDownloadAction.IGNORE, updateDownloadAction(12, 13, status, null, false, manual = true))
+        }
+        assertEquals(UpdateDownloadAction.INSTALL,
+            updateDownloadAction(12, 12, DownloadManager.STATUS_SUCCESSFUL, null, true, manual = true))
+    }
+
+    @Test
     fun onlyACompletedReadableApkCanBeInstalled() {
         assertEquals(UpdateDownloadAction.INSTALL, action(DownloadManager.STATUS_SUCCESSFUL, apk = true))
         assertEquals(UpdateDownloadAction.RETRY, action(DownloadManager.STATUS_SUCCESSFUL))

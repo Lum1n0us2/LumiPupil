@@ -86,6 +86,12 @@ internal fun Map<Int, String>.withUnpublishedArchives(
     return this + candidates.filterValues { it.downloadNameKey() !in occupied }
 }
 
+// Two identical provider queries can both omit an existing document.
+// An index rebuild may add works or rediscover a moved one, but never unregister one.
+internal fun requireRecoveredTitles(original: Map<Int, String>, merged: Map<Int, String>) {
+    if (!merged.keys.containsAll(original.keys)) throw IOException("Incomplete scan of download folder")
+}
+
 internal val imageName = Regex("""[0-9]+\.[a-zA-Z0-9]+""")
 
 class DownloadManager private constructor(context: Context) : ContextWrapper(context) {
@@ -293,8 +299,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         val names = root.confirmedNames()
         if (scannedNames != null && names != scannedNames) throw IOException("Download folder changed during recovery")
         val merged = mergeRecoveredFolders(original, recovered, pending.keys).withUnpublishedArchives(pending, names)
-        if (merged.isEmpty() && (original.isNotEmpty() || loadedRoot != root.uri))
-            throw IOException("No recoverable downloads")
+        requireRecoveredTitles(original, merged)
+        if (loadedRoot == root.uri && root.readIndex() != original)
+            throw IOException("Download index changed during recovery")
+        if (merged.isEmpty() && loadedRoot != root.uri) throw IOException("No recoverable downloads")
         if (loadedRoot != root.uri) {
             // Manual recovery can replace malformed JSON after a successful
             // scan, but a read failure alone never authorizes replacement.
@@ -507,6 +515,38 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         val active = current.values.mapTo(hashSetOf()) { it.downloadNameKey() }
         return root.ledger().read().filterNot { it.name.downloadNameKey() in active }
     }
+
+    // Require a readable index on the selected volume. An unmounted card can
+    // leave an empty but enumerable directory at the same path.
+    @Synchronized
+    internal fun missingTrashEntries(records: List<TrashedDownload>): Set<TrashedDownload> = runCatching {
+        if (records.isEmpty()) return emptySet()
+        val root = downloadFolder
+        val current = root.currentIndex()
+        val names = root.confirmedNames()
+        if (".download" !in names || current.any { (id, name) -> !isPending(id) && name !in names })
+            return emptySet()
+        val occupied = names.mapTo(hashSetOf()) { it.downloadNameKey() }
+        records.filterTo(mutableSetOf()) { entry ->
+            entry.isValidFor(root.uri.toString()) && entry.name.downloadNameKey() !in occupied &&
+                root.directChild(entry.name)?.exists() == false
+        }
+    }.getOrDefault(emptySet())
+
+    internal fun forgetMissingTrash(entry: TrashedDownload): Boolean = runCatching {
+        DownloadService.tryWhileIdle(entry.id) {
+            synchronized(this) {
+                val root = downloadFolder
+                if (!entry.isValidFor(root.uri.toString())) return@tryWhileIdle false
+                val ledger = root.ledger()
+                val records = ledger.read()
+                if (entry !in records || entry !in missingTrashEntries(listOf(entry))) return@tryWhileIdle false
+                ledger.save(records - entry)
+                trashRevision++
+                true
+            }
+        }
+    }.getOrDefault(false)
 
     private fun FileX.trashStamp(metadata: Metadata): String {
         val size = if (isFile) "${length()}:${lastModified()}" else ""

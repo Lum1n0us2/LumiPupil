@@ -266,8 +266,9 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             if (archived?.id == galleryID) return archived
         }
 
+        val retryMissing = cached == null && (forDownload || currentCoroutineContext()[Revalidate.Key] != null)
         val galleryBlock =
-            if (isGalleryBlockExpired() || (forDownload && cached == null)) {
+            if (retryMissing || isGalleryBlockExpired()) {
                 fetchGalleryBlock(
                     if (cached == null) Duration.INFINITE else STALE_GALLERY_BLOCK_REFRESH_TIMEOUT,
                     required = forDownload && cached == null,

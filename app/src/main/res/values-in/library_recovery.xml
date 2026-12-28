@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_missing">Berkas tidak ditemukan di lokasi semula.</string>
+    <string name="trash_forget">Hapus dari daftar</string>
+    <string name="trash_forget_confirm">Hapus “%1$s” dari daftar sampah? Berkas di lokasi lain tetap tersimpan.</string>
+    <string name="library_partial">Sebagian info karya gagal dimuat.</string>
+    <string name="library_unavailable">Info karya tidak tersedia</string>
+</resources>

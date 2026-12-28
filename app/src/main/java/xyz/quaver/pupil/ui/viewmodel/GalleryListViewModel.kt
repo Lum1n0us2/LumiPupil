@@ -75,6 +75,11 @@ abstract class GalleryListViewModel(
 
     val galleries = mutableStateListOf<GalleryBlock>()
 
+    internal var hasMissingCards by mutableStateOf(false)
+        private set
+
+    protected open fun unavailableCard(id: Int): GalleryBlock? = null
+
     internal var readingFilter by mutableStateOf(ReadingFilter.ALL)
         private set
 
@@ -306,20 +311,22 @@ abstract class GalleryListViewModel(
             // one has arrived, so the pull indicator is the only thing moving.
             val replacing = refreshing
 
-            if (!replacing) galleries.clear()
+            if (!replacing) {
+                galleries.clear()
+                hasMissingCards = false
+            }
             loading = true
             exception = null
             noResultReason = null
 
-            launch(Dispatchers.IO) {
+            // Include the cards as well as the query in a manual refresh.
+            launch(if (replacing) Dispatchers.IO + Revalidate() else Dispatchers.IO) {
                 runCatching {
                     yield()
 
                     Crashlytics.log("$listName: loading page $requested, ${heapUsage()}")
 
-                    val source =
-                        if (replacing) withContext(Revalidate()) { galleryIDs() } else galleryIDs()
-                    val ids = source.filterReading(filter, readProgress.progress)
+                    val ids = galleryIDs().filterReading(filter, readProgress.progress)
 
                     Crashlytics.log("$listName: ${ids.size} galleries, ${heapUsage()}")
 
@@ -339,6 +346,7 @@ abstract class GalleryListViewModel(
                     val to = from + min(size, ids.size - from)
 
                     val fetched = mutableListOf<GalleryBlock>()
+                    var missing = false
 
                     // Fetch the page's blocks concurrently, but append in order so
                     // the list doesn't shuffle as responses land.
@@ -355,14 +363,19 @@ abstract class GalleryListViewModel(
                             }
                             .forEach { (galleryID, deferred) ->
                                 yield()
-                                val block = deferred.await() ?: shown[galleryID] ?: return@forEach
+                                val result = deferred.await()
+                                if (result == null) missing = true
+                                val block = result ?: shown[galleryID] ?: unavailableCard(galleryID) ?: return@forEach
                                 if (replacing) fetched.add(block)
                                 else withContext(Dispatchers.Main) { galleries.add(block) }
                             }
 
-                    if (replacing) withContext(Dispatchers.Main) {
-                        galleries.clear()
-                        galleries.addAll(fetched)
+                    withContext(Dispatchers.Main) {
+                        if (replacing) {
+                            galleries.clear()
+                            galleries.addAll(fetched)
+                        }
+                        hasMissingCards = missing && galleries.isNotEmpty()
                     }
                 }.onFailure {
                     if (it is CancellationException) throw it

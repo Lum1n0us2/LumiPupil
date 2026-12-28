@@ -18,7 +18,14 @@ internal data class DownloadFailureRecord(
     val verifying: Boolean,
     val completed: Int,
     val total: Int,
-)
+    // Null on older records. An empty map means every attempted page had the same cause.
+    val otherPageReasons: Map<Int, DownloadFailure>? = null,
+) {
+    fun pagesByReason(): Map<DownloadFailure, List<Int>> {
+        if (failedPages.isEmpty() || otherPageReasons == null) return mapOf(reason to failedPages)
+        return failedPages.groupBy { otherPageReasons[it] ?: reason }.toSortedMap()
+    }
+}
 
 /** Scoped to the queue's original folder, independent of its resumable tasks. */
 internal class DownloadFailureHistory(
@@ -46,6 +53,7 @@ internal class DownloadFailureHistory(
         val entry = DownloadFailureRecord(
             galleryId, title, state.reason, state.failedPages.toList(), now(), verifying,
             state.completed, state.total,
+            state.otherPageReasons.takeIf { state.failedPages.isNotEmpty() }?.toMap(),
         )
         records.value = listOf(entry) + entries.take(FAILURE_HISTORY_LIMIT - 1)
         try {

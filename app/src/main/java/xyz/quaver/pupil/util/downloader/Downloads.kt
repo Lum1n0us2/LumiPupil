@@ -96,6 +96,7 @@ sealed interface DownloadState {
         val completed: Int,
         val total: Int,
         val failedPages: List<Int> = emptyList(),
+        val otherPageReasons: Map<Int, DownloadFailure> = emptyMap(),
     ) : DownloadState
 }
 
@@ -340,6 +341,12 @@ private class GalleryDownload(
         completed == total && verifyDestination -> DownloadState.Downloading(total, total)
         completed == total -> DownloadState.Complete(total)
         completed + failed < total -> DownloadState.Downloading(completed, total)
-        else -> DownloadState.Failed(failures.filterNotNull().min(), completed, total, failedPages.sorted())
+        else -> {
+            val reason = failures.filterNotNull().min()
+            val pages = failedPages.sorted()
+            val others = pages.filter { failures[it - 1] != reason }
+                .associateWith { requireNotNull(failures[it - 1]) }
+            DownloadState.Failed(reason, completed, total, pages, others)
+        }
     }
 }

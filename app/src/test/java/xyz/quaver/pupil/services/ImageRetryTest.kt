@@ -1,6 +1,7 @@
 package xyz.quaver.pupil.services
 
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -27,6 +28,28 @@ class ImageRetryTest {
         }.exceptionOrNull()
         assertEquals(503, (failure as? HitomiHttpException)?.status)
         assertEquals(5, calls)
+    }
+
+    @Test fun repeatedSocketStallsLeaveTheRestOfTheQueueRunnable() = runTest {
+        val retry = ImageRetry()
+        var attempts = 0
+        repeat(2) { page ->
+            val error = runCatching { retry.fetch {
+                attempts++
+                throw IOException("response body", SocketTimeoutException())
+            } }.exceptionOrNull()
+            assertTrue(error?.cause is SocketTimeoutException)
+            assertEquals(2 * (page + 1), attempts)
+            assertEquals(page == 1, retry.unavailable)
+        }
+        var first = true
+        assertArrayEquals(page, ImageRetry().fetch {
+            if (first) {
+                first = false
+                throw SocketTimeoutException()
+            }
+            page
+        })
     }
 
     @Test fun transient503CanRecoverOnTheLastAttempt() = runTest {

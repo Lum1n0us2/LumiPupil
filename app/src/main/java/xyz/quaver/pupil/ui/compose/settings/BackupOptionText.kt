@@ -44,6 +44,7 @@ internal fun optionLabel(key: String): Int = when (key) {
     "nightMode" -> R.string.settings_dark_mode_title
     "listStyle" -> R.string.preview_list
     "defaultQuery" -> R.string.settings_default_query
+    "webtoonSeconds" -> R.string.preview_webtoon_speed
     else -> error("Unknown portable option")
 }
 
@@ -57,6 +58,7 @@ internal fun optionText(data: FullBackup, key: String): String {
         ListStyle.GRID -> R.string.main_menu_grid
         ListStyle.THIN -> R.string.main_menu_thin
         ListStyle.DETAILED -> R.string.main_menu_detailed
+        is Int -> return pluralStringResource(R.plurals.webtoon_scroll_seconds, value, value)
         is JsonPrimitive -> {
             val raw = value.content
             when (key) {

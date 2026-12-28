@@ -22,7 +22,12 @@ class DownloadsTest {
         Downloads.fail(id, 2, DownloadFailure.OUT_OF_SPACE)
         assertEquals(DownloadState.Downloading(1, 6), Downloads.state(id))
         Downloads.fail(id, 4, DownloadFailure.OUT_OF_SPACE, attempted = false)
-        assertEquals(DownloadState.Failed(DownloadFailure.OUT_OF_SPACE, 1, 6, listOf(1, 3, 6)), Downloads.state(id))
+        val result = Downloads.state(id) as DownloadState.Failed
+        assertEquals(DownloadFailure.OUT_OF_SPACE, result.reason)
+        assertEquals(1, result.completed)
+        assertEquals(6, result.total)
+        assertEquals(listOf(1, 3, 6), result.failedPages)
+        assertEquals(mapOf(1 to DownloadFailure.NETWORK, 6 to DownloadFailure.NETWORK), result.otherPageReasons)
         assertEquals(ImageProgress.Failed(DownloadFailure.OUT_OF_SPACE), Downloads.imageProgress(id, 4))
     }
 

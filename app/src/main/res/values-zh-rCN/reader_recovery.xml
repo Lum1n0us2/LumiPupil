@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_missing_pages">无法打开第 %1$s 页。</string>
+    <string name="reader_camera_settings_hint">请在应用设置中允许使用相机，返回后将开始眨眼检测。</string>
+    <string name="reader_camera_settings">打开应用设置</string>
+</resources>

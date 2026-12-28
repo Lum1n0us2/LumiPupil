@@ -154,10 +154,14 @@ fun GalleryBlockCard(
 
     var menuExpanded by remember(galleryBlock.id) { mutableStateOf(false) }
 
-    // Not part of GalleryBlock, so master shows "-" until the info request lands.
-    val pageCount by produceState<Int?>(null, galleryBlock.id) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+    // An unavailable favorite must not start a second lookup just to fill the page count.
+    val pageCount by produceState<Int?>(null, galleryBlock.id, galleryBlock.imageCount, galleryBlock.type) {
+        value = when {
+            galleryBlock.imageCount > 0 -> galleryBlock.imageCount
+            galleryBlock.type.isEmpty() -> null
+            else -> withContext(Dispatchers.IO) {
+                runCatching { hitomiClient.getGalleryInfo(galleryBlock.id).files.size }.getOrNull()
+            }
         }
     }
 
@@ -246,7 +250,8 @@ fun GalleryBlockCard(
                         )
                     }
 
-                    val type = stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
+                    val type = if (galleryBlock.type.isEmpty()) stringResource(R.string.library_unavailable)
+                        else stringResource(R.string.galleryblock_type, galleryBlock.type).wordCapitalize()
                     Text(
                         if (progress?.finished == true) type + " · " + stringResource(R.string.read_finished) else type,
                         style = MaterialTheme.typography.bodyMedium,

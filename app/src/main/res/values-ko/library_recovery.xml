@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_missing">원래 위치에서 파일을 찾을 수 없습니다.</string>
+    <string name="trash_forget">목록에서 제거</string>
+    <string name="trash_forget_confirm">‘%1$s’을(를) 휴지통 목록에서만 제거할까요? 다른 위치의 파일은 그대로 둡니다.</string>
+    <string name="library_partial">일부 작품 정보를 불러오지 못했습니다.</string>
+    <string name="library_unavailable">작품 정보 없음</string>
+</resources>

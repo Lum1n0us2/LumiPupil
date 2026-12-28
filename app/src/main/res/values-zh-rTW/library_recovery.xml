@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_missing">在原位置找不到檔案。</string>
+    <string name="trash_forget">從清單移除</string>
+    <string name="trash_forget_confirm">要從垃圾桶清單移除「%1$s」嗎？其他位置的檔案將保留。</string>
+    <string name="library_partial">部分作品資訊載入失敗。</string>
+    <string name="library_unavailable">暫無作品資訊</string>
+</resources>

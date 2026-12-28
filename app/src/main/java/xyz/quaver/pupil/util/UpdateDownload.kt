@@ -2,7 +2,7 @@ package xyz.quaver.pupil.util
 
 import android.app.DownloadManager
 
-internal enum class UpdateDownloadAction { IGNORE, WAIT, INSTALL, NO_SPACE, RETRY }
+internal enum class UpdateDownloadAction { IGNORE, WAIT, MANAGE, INSTALL, NO_SPACE, RETRY }
 
 internal fun updateDownloadAction(
     requestId: Long,
@@ -10,10 +10,12 @@ internal fun updateDownloadAction(
     status: Int?,
     reason: Int?,
     hasApk: Boolean,
+    manual: Boolean = false,
 ): UpdateDownloadAction = when {
     requestId == -1L || requestId != currentId -> UpdateDownloadAction.IGNORE
     status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING ||
-        status == DownloadManager.STATUS_PAUSED -> UpdateDownloadAction.WAIT
+        status == DownloadManager.STATUS_PAUSED ->
+        if (manual) UpdateDownloadAction.MANAGE else UpdateDownloadAction.WAIT
     status == DownloadManager.STATUS_SUCCESSFUL && hasApk -> UpdateDownloadAction.INSTALL
     status == DownloadManager.STATUS_FAILED && reason == DownloadManager.ERROR_INSUFFICIENT_SPACE ->
         UpdateDownloadAction.NO_SPACE

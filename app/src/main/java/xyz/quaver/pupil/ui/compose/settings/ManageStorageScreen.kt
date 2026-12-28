@@ -195,13 +195,6 @@ internal suspend fun recoverDownloads(context: Context): Unit = withContext(Disp
         if (id !in recovered || original[id] == entry.name) recovered[id] = entry.name
     }
 
-    // A failed or incomplete scan must not erase registered downloads. Missing
-    // files are normal for paused ZIPs, which are published only after packing.
     val names = entries.mapTo(hashSetOf()) { it.name }
-    if (original.any { (id, name) ->
-            id !in recovered && !manager.isPending(id) && (name in names || recovered.isEmpty())
-        })
-        throw IOException("Incomplete scan of download folder")
-
     if (!manager.replaceRecoveredFolders(root, original, recovered, names)) throw RecoveryBusy()
 }
