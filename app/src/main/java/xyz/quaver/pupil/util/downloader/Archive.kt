@@ -121,10 +121,12 @@ internal fun FileX.restoreArchive(
     into: FileX,
     galleryID: Int,
     expected: Metadata?,
+    canIsolate: () -> Boolean = { false },
     checkActive: () -> Unit = {},
 ): Boolean = archiveCheck {
     isFile && into is RawFileX && withZip(checkActive) {
-        it.verifyGallery(galleryID, expected, verifyContents = true, into = into, checkActive = checkActive)
+        it.verifyGallery(galleryID, expected, verifyContents = true, into = into,
+            checkActive = checkActive, canIsolate = canIsolate)
     }
 }
 

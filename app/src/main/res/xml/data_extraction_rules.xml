@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="download_failures.xml" />
+        <include domain="file" path="datastore/night_mode" />
+        <include domain="file" path="datastore/list_style" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="download_failures.xml" />
+        <include domain="file" path="datastore/night_mode" />
+        <include domain="file" path="datastore/list_style" />
     </device-transfer>
 </data-extraction-rules>

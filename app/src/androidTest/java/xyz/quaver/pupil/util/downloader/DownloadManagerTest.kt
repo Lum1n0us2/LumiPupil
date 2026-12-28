@@ -169,6 +169,88 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun recoveryRestoresConfirmedWorksWithoutDiscardingUnregisteredQueueItems(): Unit = runBlocking {
+        val folder = File(workingFolder, "offline").also { check(it.mkdir()) }
+        val metadata = Metadata(galleryBlock = block, imageList = mutableListOf("0.webp"))
+        File(folder, ".metadata").writeText(Json.encodeToString(metadata))
+        val page = File(folder, "0.webp").also { it.writeText("saved") }
+        val index = File(workingFolder, ".download").also { it.writeText("{") }
+        val manager = DownloadManager.getInstance(context)
+        val queue = manager.queue
+        val unknown = GALLERY_ID - 1
+        val failed = GALLERY_ID - 2
+        queue.start(unknown)
+        queue.pause(unknown, DownloadState.Preparing)
+        queue.start(failed)
+        queue.finish(failed, DownloadState.Failed(DownloadFailure.STORAGE, 0, 0))
+        val before = queue.items
+        try {
+            assertFalse(manager.refreshDownloadFolder())
+            recoverDownloads(context)
+            assertTrue(manager.refreshDownloadFolder())
+            val restored = mapOf(GALLERY_ID to folder.name)
+            assertEquals(restored, manager.downloadFolderMap)
+            assertEquals(Json.encodeToString(restored), index.readText())
+            assertEquals(before, queue.items)
+            assertEquals("saved", page.readText())
+        } finally {
+            queue.remove(unknown)
+            queue.remove(failed)
+        }
+    }
+
+    @Test
+    fun missingZipReservationSurvivesCorruptIndexAndFolderReload(): Unit = runBlocking {
+        val manager = DownloadManager.getInstance(context)
+        val selected = settings.value.downloadFolder
+        val queue = manager.queue
+        val name = "paused.zip"
+        manager.replaceDownloadFolders(mapOf(GALLERY_ID to name))
+        queue.start(GALLERY_ID)
+        try {
+            assertTrue(manager.addDownloadFolder(GALLERY_ID))
+            queue.pause(GALLERY_ID, DownloadState.Downloading(1, 3))
+            val staged = File(context.cacheDir, "imageCache/$GALLERY_ID/0.webp")
+            check(staged.parentFile!!.isDirectory || staged.parentFile!!.mkdirs())
+            staged.writeText("pending")
+            File(workingFolder, ".download").writeText("{")
+            val other = File(workingFolder, "another").apply { check(mkdir()) }
+            settings.update { it.copy(downloadFolder = other.toUri().toString()) }
+            assertTrue(manager.downloadFolderMap.isEmpty())
+            settings.update { it.copy(downloadFolder = selected) }
+            assertFalse(manager.refreshDownloadFolder())
+            assertTrue(manager.downloadFolderMap.isEmpty())
+
+            recoverDownloads(context)
+            assertTrue(manager.refreshDownloadFolder())
+            assertEquals(name, manager.downloadFolderMap[GALLERY_ID])
+            assertEquals(TransferStatus.PAUSED, queue.items.getValue(GALLERY_ID).status)
+            assertEquals(1, queue.items.getValue(GALLERY_ID).completed)
+            assertFalse(File(workingFolder, name).exists())
+            assertEquals("pending", staged.readText())
+        } finally {
+            queue.remove(GALLERY_ID)
+        }
+    }
+
+    @Test
+    fun recoveryDoesNotReplaceDamagedIndexWithAnEmptyOrIncompleteScan(): Unit = runBlocking {
+        val index = File(workingFolder, ".download").also { it.writeText("{") }
+        val manager = DownloadManager.getInstance(context)
+        assertFalse(manager.refreshDownloadFolder())
+        assertTrue(runCatching { recoverDownloads(context) }.exceptionOrNull() is java.io.IOException)
+        assertEquals("{", index.readText())
+        val oldNames = workingFolder.list()!!.toSet()
+        check(File(workingFolder, "late").mkdir())
+        val result = runCatching {
+            manager.replaceRecoveredFolders(manager.downloadFolder, manager.downloadFolderMap,
+                mapOf(GALLERY_ID to "earlier"), oldNames)
+        }
+        assertTrue(result.exceptionOrNull() is java.io.IOException)
+        assertEquals("{", index.readText())
+    }
+
+    @Test
     fun legacyBlankIndexNeverResolvesToTheDownloadRoot() {
         File(workingFolder, ".download").writeText(Json.encodeToString(mapOf(GALLERY_ID to "", 2 to "other")))
         val other = File(workingFolder, "other").apply { mkdir() }

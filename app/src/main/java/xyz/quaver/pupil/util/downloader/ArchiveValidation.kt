@@ -112,6 +112,7 @@ internal fun ZipFile.verifyGallery(
     verifyContents: Boolean,
     into: File? = null,
     checkActive: () -> Unit = {},
+    canIsolate: () -> Boolean = { false },
 ): Boolean {
     val files = flatEntries()
     val manifest = files[MANIFEST] ?: return false
@@ -122,7 +123,7 @@ internal fun ZipFile.verifyGallery(
     val metadata = bytes.toByteArray()
     if (!manifestMatches(metadata, files, galleryID, expected)) return false
     if (into != null) {
-        extractChecked(into, files, buffer, checkActive, metadata)
+        extractChecked(into, files, buffer, checkActive, metadata, canIsolate)
     } else if (verifyContents) {
         for ((name, entry) in files) {
             if (name != MANIFEST) getInputStream(entry).use { it.copyChecked(entry, null, buffer, checkActive) }
@@ -163,6 +164,7 @@ private fun ZipFile.extractChecked(
     buffer: ByteArray,
     checkActive: () -> Unit,
     verifiedMetadata: ByteArray? = null,
+    canIsolate: () -> Boolean = { false },
 ) {
     val root = into.canonicalFile
     require(root.isDirectory)
@@ -174,9 +176,8 @@ private fun ZipFile.extractChecked(
             require(target.canonicalFile == target && (!target.exists() || target.isFile))
             if (name == MANIFEST && verifiedMetadata != null) {
                 if (target.length() == entry.size && target.readBytes().contentEquals(verifiedMetadata)) continue
-            } else if (target.length() >= entry.size) {
-                // An unfinished save may still own a good local page under this name.
-                target.inputStream().use { it.copyChecked(entry, null, buffer, checkActive) }
+            } else if (target.length() == entry.size &&
+                inspectPage(entry.size, entry.crc, checkActive) { target.inputStream() } != null) {
                 getInputStream(entry).use { it.copyChecked(entry, null, buffer, checkActive) }
                 continue
             }
@@ -192,14 +193,35 @@ private fun ZipFile.extractChecked(
         // Only publish the metadata after all pages have passed validation and landed.
         val metadata = File(root, MANIFEST)
         val last = staged[metadata]
-        for ((target, part) in staged) {
-            if (target == metadata) continue
-            if (!target.isPrefixOf(part, checkActive)) throw IOException("Different local page")
+        val conflicts = staged.filter { (target, part) ->
+            (target != metadata || verifiedMetadata == null) && !target.isPrefixOf(part, checkActive)
         }
-        for ((target, part) in staged) {
-            if (target != metadata) part.publishTo(target)
+        // Only the reader of a verified, saved ZIP can isolate conflicting
+        // loose pages. Keep their bytes and restore their names on failure.
+        val preserved = mutableMapOf<File, File>()
+        try {
+            checkActive()
+            if (conflicts.isNotEmpty() && !canIsolate()) throw IOException("Different local page")
+            for (target in conflicts.keys) {
+                val copy = File.createTempFile(".conflict-", "-${target.name}", root)
+                try {
+                    target.publishTo(copy)
+                } catch (failure: IOException) {
+                    copy.delete()
+                    throw failure
+                }
+                preserved[target] = copy
+            }
+            for ((target, part) in staged) {
+                if (target != metadata) part.publishTo(target)
+            }
+            last?.publishTo(metadata)
+        } catch (failure: Exception) {
+            for ((target, copy) in preserved) {
+                runCatching { copy.publishTo(target) }.onFailure { failure.addSuppressed(it) }
+            }
+            throw failure
         }
-        last?.publishTo(metadata)
     } finally {
         staged.values.forEach { it.delete() }
     }

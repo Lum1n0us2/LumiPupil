@@ -21,6 +21,7 @@ package xyz.quaver.pupil.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.view.View
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import androidx.activity.enableEdgeToEdge
@@ -32,8 +33,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.andrognito.patternlockview.PatternLockView
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.databinding.LockActivityBinding
 import xyz.quaver.pupil.settings
@@ -47,6 +52,7 @@ class LockActivity : AppCompatActivity() {
 
     private lateinit var lockManager: LockManager
     private var mode: String? = null
+    private var saving = false
 
     private lateinit var binding: LockActivityBinding
 
@@ -55,9 +61,7 @@ class LockActivity : AppCompatActivity() {
         onPatternDrawn = {
             when(mode) {
                 null -> {
-                    val result = lockManager.check(it)
-
-                    if (result == true) {
+                    if (lockManager.check(it)) {
                         AppLock.unlock()
                         setResult(Activity.RESULT_OK)
                         finish()
@@ -71,8 +75,7 @@ class LockActivity : AppCompatActivity() {
                         Snackbar.make(view!!, R.string.settings_lock_confirm, Snackbar.LENGTH_LONG).show()
                     } else {
                         if (lastPass == it) {
-                            LockManager(context!!).add(Lock.generate(Lock.Type.PATTERN, it))
-                            finish()
+                            saveLock(Lock.generate(Lock.Type.PATTERN, it))
                         } else {
                             binding.patternLockView.setViewMode(PatternLockView.PatternViewMode.WRONG)
                             lastPass = ""
@@ -90,9 +93,7 @@ class LockActivity : AppCompatActivity() {
         onPINEntered = {
             when(mode) {
                 null -> {
-                    val result = lockManager.check(it)
-
-                    if (result == true) {
+                    if (lockManager.check(it)) {
                         AppLock.unlock()
                         setResult(Activity.RESULT_OK)
                         finish()
@@ -123,8 +124,7 @@ class LockActivity : AppCompatActivity() {
                         Snackbar.make(view!!, R.string.settings_lock_confirm, Snackbar.LENGTH_LONG).show()
                     } else {
                         if (lastPass == it) {
-                            LockManager(context!!).add(Lock.generate(Lock.Type.PIN, it))
-                            finish()
+                            saveLock(Lock.generate(Lock.Type.PIN, it))
                         } else {
                             binding.indicatorDots.startAnimation(AnimationUtils.loadAnimation(context, R.anim.shake).apply {
                                 setAnimationListener(object: Animation.AnimationListener {
@@ -150,6 +150,27 @@ class LockActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun saveLock(lock: Lock) {
+        if (saving) return
+        saving = true
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { lockManager.add(lock) }
+            saving = false
+            if (saved) finish()
+            else if (!isFinishing) showLockError(R.string.lock_save_failed) { saveLock(lock) }
+        }
+    }
+
+    private fun showLockError(message: Int, retry: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_app_lock)
+            .setMessage(message)
+            .setPositiveButton(R.string.reader_fab_retry) { _, _ -> retry() }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
     }
 
     private fun showBiometricPrompt() {
@@ -212,16 +233,11 @@ class LockActivity : AppCompatActivity() {
 
         applyWindowInsets()
 
-        lockManager = try {
-            LockManager(this)
-        } catch (e: Exception) {
-            AlertDialog.Builder(this).apply {
-                setTitle(R.string.warning)
-                setMessage(R.string.lock_corrupted)
-                setPositiveButton(android.R.string.ok) { _, _ ->
-                    finish()
-                }
-            }.show()
+        lockManager = LockManager(this)
+        val locks = lockManager.locks
+        if (locks == null) {
+            binding.root.visibility = View.INVISIBLE
+            showLockError(R.string.lock_read_failed) { recreate() }
             return
         }
 
@@ -273,7 +289,7 @@ class LockActivity : AppCompatActivity() {
                 }
                 binding.passwordBtn.isEnabled = false
 
-                when (lockManager.locks!!.first().type) {
+                when (locks.first().type) {
                     Lock.Type.PIN -> {
 
                         supportFragmentManager.beginTransaction().add(

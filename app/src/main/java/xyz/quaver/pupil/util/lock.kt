@@ -19,16 +19,11 @@
 package xyz.quaver.pupil.util
 
 import android.content.Context
-import android.content.ContextWrapper
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import java.io.File
 import java.security.MessageDigest
 import xyz.quaver.pupil.settings
 
@@ -118,59 +113,26 @@ object AppLock {
     }
 }
 
-class LockManager(base: Context): ContextWrapper(base) {
+internal class LockManager(context: Context) {
+    private val store = runCatching { ContextCompat.getDataDir(context)?.let(::LockStore) }.getOrNull()
+    var locks = store?.load()
+        private set
 
-    var locks: ArrayList<Lock>? = null
+    fun add(lock: Lock): Boolean = change { it.filterNot { old -> old.type == lock.type } + lock }
 
-    init {
-        load()
+    fun remove(type: Lock.Type): Boolean = change { it.filterNot { old -> old.type == type } }
+
+    private fun change(transform: (List<Lock>) -> List<Lock>): Boolean {
+        val current = locks ?: return false
+        val updated = transform(current)
+        if (store?.save(current, updated) != true) return false
+        locks = updated
+        return true
     }
 
-    private fun load() {
-        val lock = File(ContextCompat.getDataDir(this), "lock.json")
+    fun check(password: String): Boolean = locks?.any { it.match(password) } == true
 
-        if (!lock.exists()) {
-            lock.createNewFile()
-            lock.writeText("[]")
-        }
+    fun isEmpty(): Boolean = locks?.isEmpty() == true
 
-        locks = Json.decodeFromString(lock.readText())
-    }
-
-    private fun save() {
-        val lock = File(ContextCompat.getDataDir(this), "lock.json")
-
-        if (!lock.exists())
-            lock.createNewFile()
-
-        lock.writeText(Json.encodeToString(locks?.toList() ?: listOf()))
-    }
-
-    fun add(lock: Lock) {
-        remove(lock.type)
-        locks?.add(lock)
-        save()
-    }
-
-    fun remove(type: Lock.Type) {
-        locks?.removeAll { it.type == type }
-        save()
-    }
-
-    fun check(password: String): Boolean? {
-        return locks?.any {
-            it.match(password)
-        }
-    }
-
-    fun isEmpty(): Boolean {
-        return locks.isNullOrEmpty()
-    }
-
-    fun isNotEmpty(): Boolean = !isEmpty()
-
-    fun contains(type: Lock.Type): Boolean {
-        return locks?.any { it.type == type } ?: false
-    }
-
+    fun contains(type: Lock.Type): Boolean = locks?.any { it.type == type } == true
 }

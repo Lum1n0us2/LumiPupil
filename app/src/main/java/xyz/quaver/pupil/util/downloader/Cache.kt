@@ -124,6 +124,24 @@ data class Metadata(
     )
 }
 
+// A list refresh while a gallery is in the trash can leave only a title or
+// a lookup timestamp in the cache. It has no pages to resume or protect.
+private fun Metadata.listingOnly(id: Int): Boolean =
+    galleryInfo == null && imageList == null && pageChecksums.isEmpty() &&
+        (galleryBlock == null || galleryBlock?.id == id)
+
+internal fun Metadata?.withSavedPages(id: Int, saved: () -> Metadata?): Metadata? {
+    if (this != null && !listingOnly(id)) return this
+    val record = saved()?.takeIf { it.belongsTo(id) } ?: return this
+    val card = this?.galleryBlock ?: return record
+    val fetched = galleryBlockFetchedAt
+    if (record.galleryBlock == null || (fetched != null && fetched > (record.galleryBlockFetchedAt ?: 0))) {
+        record.galleryBlock = card
+        record.galleryBlockFetchedAt = fetched
+    }
+    return record
+}
+
 class Cache private constructor(context: Context, val galleryID: Int) : ContextWrapper(context) {
     companion object {
         val instances = ConcurrentHashMap<Int, Cache>()
@@ -138,7 +156,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             val manager = DownloadManager.getInstance(context)
             if (!manager.isSaved(galleryID)) return false
             val staged = File(context.cacheDir, "imageCache/$galleryID/.metadata")
-            val archive = manager.getDownloadArchive(galleryID) ?: return staged.isFile
+            val archive = manager.getDownloadArchive(galleryID)
+            if (archive == null) {
+                if (!staged.isFile) return false
+                if (staged.parentFile?.list()?.any { it != staged.name } != false) return true
+                return decodeMetadata(staged.readText())?.listingOnly(galleryID) != true
+            }
             val expected = if (staged.isFile) decodeMetadata(staged.readText()) ?: return true
                 else instances[galleryID]?.metadata
             return !archive.isSavedArchive(galleryID, expected, verifyContents)
@@ -157,12 +180,12 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     }
 
     private fun readMetadata(): Metadata = runCatching {
-        cacheFolder.getChild(".metadata").readGalleryMetadata()
-            ?: downloadFolder?.let { folder ->
-                val record = folder.getChild(".metadata").readGalleryMetadata()
+        cacheFolder.getChild(".metadata").readGalleryMetadata().withSavedPages(galleryID) {
+            downloadFolder?.let { folder ->
+                folder.getChild(".metadata").readGalleryMetadata()
                     ?: folder.getChild(METADATA_BACKUP).readGalleryMetadata()
-                record?.takeIf { it.belongsTo(galleryID) }
             }
+        }
     }.onFailure { Crashlytics.recordException(it) }.getOrNull() ?: Metadata()
 
     private fun checkDestination() {
@@ -221,7 +244,11 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             // Refreshing a title must not claim a damaged or unrelated folder.
             val name = manager.downloadFolderMap[galleryID]
             if (name != null && !isArchiveName(name) && !manager.ownsReservation(galleryID, name)) return
-            writeMetadata(folder)
+            val destination = folder
+            // A lookup started in the trash can finish after the restore
+            // has retired this cache instance. Never write its stale record.
+            if (instances[galleryID] !== this) return
+            writeMetadata(destination)
         }.onFailure { Crashlytics.recordException(it) }
     }
 
@@ -364,10 +391,22 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
     suspend fun restoreFromArchive(): Boolean = withContext(Dispatchers.IO) {
         checkDestination()
         val archive = downloadArchive ?: return@withContext false
+        val manager = DownloadManager.getInstance(this@Cache)
+        val local = cacheFolder
         // Legacy extraction can leave a non-empty but truncated last page.
         // Validate the local pages even if every name is already present.
-        if (!archive.restoreArchive(cacheFolder, galleryID, metadata) { ensureActive() })
-            return@withContext false
+        val restored = archive.restoreArchive(local, galleryID, metadata, canIsolate = {
+            checkDestination()
+            val pending = manager.queue.items[galleryID]
+            if (downloadArchive?.uri != archive.uri || local.getChild(".zip-repair").exists() ||
+                (pending != null && !(pending.verifying && pending.status == TransferStatus.ACTIVE))) {
+                false
+            } else {
+                invalidateSpreads()
+                true
+            }
+        }) { ensureActive() }
+        if (!restored) return@withContext false
         metadata = readMetadata()
         cached()
     }
@@ -453,7 +492,8 @@ class Cache private constructor(context: Context, val galleryID: Int) : ContextW
             it.getChild(".metadata").readGalleryMetadata() ?: it.getChild(METADATA_BACKUP).readGalleryMetadata()
         }
         if (stored != null && !stored.belongsTo(galleryID)) throw InvalidDownload()
-        if (stagedRecord != null && !stagedRecord.belongsTo(galleryID)) throw InvalidDownload()
+        if (stagedRecord != null && !stagedRecord.listingOnly(galleryID) && !stagedRecord.belongsTo(galleryID))
+            throw InvalidDownload()
         val original = stored?.galleryInfo?.files
         val cached = stagedRecord?.galleryInfo?.files
         if (original != null && cached != null &&

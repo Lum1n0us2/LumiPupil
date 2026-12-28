@@ -211,10 +211,10 @@ fun DownloadLocationDialog(onDismiss: () -> Unit) {
             return
         }
         // Selecting the same tree can renew a revoked grant.
-        if (settings.value.downloadFolder != uri.toString())
-            settings.update { it.copy(downloadFolder = uri.toString()) }
-        Cache.instances.clear()
-        Downloads.forgetAll()
+        settings.save({ it.copy(downloadFolder = uri.toString()) }) {
+            Cache.instances.clear()
+            Downloads.forgetAll()
+        }
     }
 
     val pickFolder = rememberLauncherForActivityResult(OpenDocumentTreeShowingAdvanced()) { uri ->
@@ -382,8 +382,7 @@ fun ProxyDialog(onDismiss: () -> Unit) {
                     return@TextButton
                 }
 
-                settings.update { it.copy(proxy = proxy) }
-                setProxy(proxy)
+                settings.save({ it.copy(proxy = proxy) }) { setProxy(it.proxy) }
 
                 onDismiss()
             }) { Text(stringResource(android.R.string.ok)) }

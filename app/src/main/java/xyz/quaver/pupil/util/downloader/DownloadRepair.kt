@@ -335,14 +335,16 @@ private suspend fun Cache.verifyPages(
             invalidated = true
         }
     }
-    if (broken.isNotEmpty() || invalidated) {
-        // Avoid reusing a previously merged spread after one side changed.
-        File(cacheDir, "imageCache/$galleryID").listFiles()?.filter {
-            it.name.startsWith("spread-") && it.name.endsWith(".webp") && it.isFile
-        }?.forEach { it.delete() }
-    }
+    if (broken.isNotEmpty() || invalidated) invalidateSpreads()
     metadata = record
     broken.size
+}
+
+// Avoid reusing a previously merged spread after one side changed.
+internal fun Cache.invalidateSpreads() {
+    File(cacheDir, "imageCache/$galleryID").listFiles()?.filter {
+        it.name.startsWith("spread-") && it.name.endsWith(".webp") && it.isFile
+    }?.forEach { it.delete() }
 }
 
 private fun Cache.writeRepairedZip(

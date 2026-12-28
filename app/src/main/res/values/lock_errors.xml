@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_read_failed">Cannot read the app lock settings. Check device storage and try again.</string>
+    <string name="lock_save_failed">Could not save the app lock settings. Check available storage and try again.</string>
+</resources>

@@ -26,11 +26,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.ui.LockActivity
@@ -43,12 +47,24 @@ fun LockSettingsScreen(onBack: () -> Unit) {
 
     var revision by remember { mutableIntStateOf(0) }
     val lockManager = remember(revision) { LockManager(context) }
+    val scope = rememberCoroutineScope()
 
     var removing by rememberSaveable { mutableStateOf<Lock.Type?>(null) }
 
     LifecycleResumeEffect(Unit) {
         revision++
         onPauseOrDispose { }
+    }
+
+    if (lockManager.locks == null) {
+        SettingsScaffold(title = stringResource(R.string.settings_app_lock), onBack = onBack) {
+            Preference(
+                title = stringResource(R.string.lock_read_failed),
+                summary = stringResource(R.string.reader_fab_retry),
+                onClick = { revision++ },
+            )
+        }
+        return
     }
 
     LaunchedEffect(lockManager) {
@@ -85,7 +101,7 @@ fun LockSettingsScreen(onBack: () -> Unit) {
                 15 to stringResource(R.string.settings_lock_timeout_15),
                 30 to stringResource(R.string.settings_lock_timeout_30),
             ),
-            enabled = lockManager.isNotEmpty(),
+            enabled = !lockManager.isEmpty(),
             onValueChange = { minutes -> settings.update { it.copy(lockTimeoutMinutes = minutes) } },
         )
 
@@ -106,8 +122,11 @@ fun LockSettingsScreen(onBack: () -> Unit) {
         ConfirmDialog(
             message = stringResource(R.string.settings_lock_remove_message),
             onConfirm = {
-                lockManager.remove(type)
-                revision++
+                scope.launch {
+                    if (!withContext(Dispatchers.IO) { lockManager.remove(type) })
+                        Toast.makeText(context, R.string.lock_save_failed, Toast.LENGTH_LONG).show()
+                    revision++
+                }
             },
             onDismiss = { removing = null },
         )

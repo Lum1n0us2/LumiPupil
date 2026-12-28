@@ -74,13 +74,18 @@ internal class StoreWrites<T : Any>(
         }
     }
 
-    private suspend fun handleStorageFailure(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (error: Exception) {
-            if (error !is IOException && error !is SecurityException) throw error
-            onFailure(error)
-        }
+    suspend fun commit(transform: (T) -> T, onSaved: (T) -> Unit) = writes.withLock {
+        confirmed = handleStorageFailure { store.updateData(transform) } ?: return@withLock
+        reconcile()
+        onSaved(confirmed)
+    }
+
+    private suspend fun <R> handleStorageFailure(block: suspend () -> R): R? = try {
+        block()
+    } catch (error: Exception) {
+        if (error !is IOException && error !is SecurityException) throw error
+        onFailure(error)
+        null
     }
 
     // Backups must observe completed writes and propagate errors to the

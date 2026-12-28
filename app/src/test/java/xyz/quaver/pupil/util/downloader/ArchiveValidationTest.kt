@@ -53,9 +53,10 @@ class ArchiveValidationTest {
         expected: Metadata? = null,
         full: Boolean = true,
         into: File? = null,
+        canIsolate: () -> Boolean = { false },
         checkActive: () -> Unit = {},
     ) = archiveCheck {
-        ZipFile(this).use { it.verifyGallery(51, expected, full, into, checkActive) }
+        ZipFile(this).use { it.verifyGallery(51, expected, full, into, checkActive, canIsolate) }
     }
 
     private fun File.damage(text: String) {
@@ -129,6 +130,50 @@ class ArchiveValidationTest {
         assertFalse(zip().verify(into = folder))
         assertEquals("important", existing.readText())
         assertEquals(listOf("01.avif"), folder.list()!!.toList())
+    }
+
+    @Test fun savedZipCanIsolateUntrackedPagesAfterValidatingEveryEntry() {
+        val folder = temp.newFolder()
+        val original = File(folder, "00.webp").apply { writeText("page-fake") }
+        val short = File(folder, "01.avif").apply { writeText("zzz") }
+        val archive = zip()
+        assertTrue(archive.verify(into = folder, canIsolate = { true }))
+        assertArrayEquals(pages.getValue(original.name), original.readBytes())
+        assertArrayEquals(pages.getValue(short.name), short.readBytes())
+        val kept = folder.listFiles()!!.filter { it.name.startsWith(".conflict-") }
+        assertEquals(setOf("page-fake", "zzz"), kept.map { it.readText() }.toSet())
+        assertTrue(archive.verify(into = folder, canIsolate = { error("no new conflicts") }))
+        assertFalse(folder.list()!!.any { it.endsWith(".part") })
+    }
+
+    @Test fun corruptedArchiveCannotDisplaceLooseFilesEvenWhenIsolationIsAllowed() {
+        val folder = temp.newFolder()
+        val original = File(folder, "00.webp").apply { writeText("page-fake") }
+        val archive = zip().apply { damage("page-one") }
+        var authorized = false
+        assertFalse(archive.verify(into = folder, canIsolate = { authorized = true; true }))
+        assertFalse(authorized)
+        assertEquals(listOf(original.name), folder.list()!!.toList())
+        assertEquals("page-fake", original.readText())
+    }
+
+    @Test fun genericUnpackCannotReplaceAnUnrelatedManifest() {
+        val folder = temp.newFolder()
+        val marker = File(folder, ".metadata").apply { writeText("important") }
+        assertTrue(runCatching { ZipFile(zip()).use { it.unpackFlatFiles(folder) {} } }.isFailure)
+        assertEquals("important", marker.readText())
+        assertEquals(listOf(marker.name), folder.list()!!.toList())
+    }
+
+    @Test fun failedManifestPublicationPutsConflictsBackUnderTheirOriginalNames() {
+        val folder = temp.newFolder()
+        val original = File(folder, "00.webp").apply { writeText("page-fake") }
+        assertFalse(zip().verify(into = folder, canIsolate = {
+            // The destination became unavailable after the ZIP passed validation.
+            File(folder, ".metadata").mkdir()
+        }))
+        assertEquals("page-fake", original.readText())
+        assertFalse(folder.list()!!.any { it.endsWith(".part") || it.startsWith(".conflict-") })
     }
 
     @Test fun completesAPageTruncatedByOlderVersionsOnlyWhenThePrefixMatches() {

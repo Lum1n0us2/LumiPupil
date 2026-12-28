@@ -24,7 +24,7 @@ private val backupAccess = Mutex()
 internal suspend fun currentBackup() = backupAccess.withLock {
     FullBackup.create(
         favorites.snapshot(), favoriteTags.snapshot(), histories.snapshot(), readProgress.snapshot(),
-        readLater.snapshot(), settings.value, nightMode.mode, listStyle.style, defaultFilters(),
+        readLater.snapshot(), settings.snapshot(), nightMode.mode, listStyle.style, defaultFilters(),
         FavoriteFolders.snapshot(), readerOverrides.snapshot(),
     )
 }
@@ -127,7 +127,7 @@ private suspend fun applyBackup(backup: BackupPreview, selected: BackupSelection
         val options = selected[BackupPart.SETTINGS].filter(data.optionKeys()).toSet()
         val incoming = data.settings.filterKeys { it in options }
         if (incoming.isNotEmpty()) {
-            val local = settings.value
+            val local = settings.snapshot()
             val safe = local.withBackupSettings(JsonObject(local.portableSettings() + incoming))
             val next = if ("downloadFolderName" in options) safe
                 else safe.copy(downloadFolderName = local.downloadFolderName)

@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataMigration
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -34,11 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -48,7 +43,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Proxy
@@ -124,14 +118,13 @@ data class Settings(
 class SettingsStore(private val fileName: String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private lateinit var store: DataStore<Settings>
-    private val writes = Mutex()
+    private lateinit var writes: StoreWrites<Settings>
 
     var value: Settings by mutableStateOf(Settings())
         private set
 
     fun init(context: Context) {
-        store = DataStoreFactory.create(
+        val store = DataStoreFactory.create(
             serializer = SettingsSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler {
                 Crashlytics.recordException(it)
@@ -142,30 +135,24 @@ class SettingsStore(private val fileName: String) {
             produceFile = { context.dataStoreFile(fileName) },
         )
 
-        value = runBlocking { store.data.first() }
+        writes = StoreWrites(store, scope, value, context.applicationContext::reportStorageFailure) { value = it }
+        writes.load()
         readerOverrides.init(context.applicationContext)
     }
 
-    // The selected folder also selects its download queue. An older disk write
-    // must never switch a running transfer back to a previously selected folder.
-    @Synchronized
-    fun update(transform: (Settings) -> Settings) {
-        val selected = transform(value)
-        value = selected
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            writes.withLock {
-                try {
-                    store.updateData { selected }
-                } catch (failure: IOException) {
-                    Crashlytics.recordException(failure)
-                }
-            }
+    fun update(transform: (Settings) -> Settings) = writes.update(transform)
+
+    // Folder changes, cache cleanup and network settings must only take effect
+    // after the new selection has reached disk, even if the dialog has closed.
+    internal fun save(transform: (Settings) -> Settings, onSaved: (Settings) -> Unit) {
+        scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.UNDISPATCHED) {
+            writes.commit(transform, onSaved)
         }
     }
 
-    internal suspend fun restore(value: Settings) {
-        writes.withLock { this.value = store.updateData { value } }
-    }
+    internal suspend fun snapshot() = writes.snapshot()
+
+    internal suspend fun restore(value: Settings) = writes.restore(value)
 }
 
 // Defaults are written too, so a field missing from a stored file means the
@@ -179,11 +166,12 @@ internal object SettingsSerializer : Serializer<Settings> {
     override val defaultValue = Settings()
 
     override suspend fun readFrom(input: InputStream): Settings =
-        runCatching {
+        try {
             val stored = json.parseToJsonElement(input.readBytes().decodeToString()).jsonObject
-
             json.decodeFromJsonElement(Settings.serializer(), withReaderOptions(stored))
-        }.getOrElse { throw CorruptionException("Unreadable settings", it) }
+        } catch (invalid: IllegalArgumentException) {
+            throw CorruptionException("Unreadable settings", invalid)
+        }
 
     override suspend fun writeTo(t: Settings, output: OutputStream) =
         output.write(json.encodeToString(Settings.serializer(), t).encodeToByteArray())

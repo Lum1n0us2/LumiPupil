@@ -205,7 +205,10 @@
     <string name="settings_restore_download_order">Pulihkan urutan unduhan</string>
     <string name="settings_restore_download_order_summary">Urutkan unduhan menurut waktu terakhir folder unduhan diubah</string>
     <string name="settings_clear_history">Hapus riwayat</string>
-    <string name="settings_clear_history_alert_message">Ini akan menghapus seluruh isi riwayat, lanjutkan?</string>
+    <string name="settings_clear_history_alert_message">Hapus %1$d entri riwayat? Progres membaca dan tanda selesai tetap tersimpan.</string>
+    <string name="settings_clear_progress">Atur ulang progres membaca dan tanda selesai</string>
+    <string name="settings_clear_progress_summary">Tersimpan untuk %1$d karya</string>
+    <string name="settings_clear_progress_confirm">Hapus progres membaca dan tanda selesai untuk %1$d karya? Riwayat tetap tersimpan.</string>
     <string name="settings_clear_history_summary">%1$d entri riwayat disimpan</string>
 
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->

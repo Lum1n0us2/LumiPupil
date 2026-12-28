@@ -70,6 +70,22 @@ internal fun mergeRecoveredFolders(
     return found + reserved
 }
 
+// A private queue record can restore a missing reservation, never claim a file
+// already on disk. Tasks without a known destination stay in the queue alone.
+internal fun Map<Int, String>.withUnpublishedArchives(
+    pending: Map<Int, PendingDownload>,
+    namesOnDisk: Set<String>,
+): Map<Int, String> {
+    val candidates = pending.mapNotNull { (id, task) ->
+        val name = task.reservedArchive ?: return@mapNotNull null
+        if (id in this || task.verifying || !isArchiveName(name)) null else id to name
+    }.toMap().safeDownloadEntries()
+    if (candidates.isEmpty()) return this
+    val occupied = namesOnDisk.mapTo(hashSetOf()) { it.downloadNameKey() }
+    values.mapTo(occupied) { it.downloadNameKey() }
+    return this + candidates.filterValues { it.downloadNameKey() !in occupied }
+}
+
 internal val imageName = Regex("""[0-9]+\.[a-zA-Z0-9]+""")
 
 class DownloadManager private constructor(context: Context) : ContextWrapper(context) {
@@ -265,19 +281,25 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     fun replaceDownloadFolders(folders: Map<Int, String>) = update { folders.safeDownloadEntries() }
 
     @Synchronized
-    internal fun replaceRecoveredFolders(root: FileX, original: Map<Int, String>, recovered: Map<Int, String>): Boolean {
+    internal fun replaceRecoveredFolders(
+        root: FileX, original: Map<Int, String>, recovered: Map<Int, String>,
+        scannedNames: Set<String>? = null,
+    ): Boolean {
         if (DownloadService.hasJobs() || root.uri != downloadFolder.uri ||
             original !== downloadFolderMapState(root).value) return false
 
         val pending = queue.items
         if (pending.values.any { it.status == TransferStatus.ACTIVE }) return false
-        val merged = mergeRecoveredFolders(original, recovered, pending.keys)
-        if (merged.isEmpty() && original.isNotEmpty()) return false
+        val names = root.confirmedNames()
+        if (scannedNames != null && names != scannedNames) throw IOException("Download folder changed during recovery")
+        val merged = mergeRecoveredFolders(original, recovered, pending.keys).withUnpublishedArchives(pending, names)
+        if (merged.isEmpty() && (original.isNotEmpty() || loadedRoot != root.uri))
+            throw IOException("No recoverable downloads")
         if (loadedRoot != root.uri) {
             // Manual recovery can replace malformed JSON after a successful
             // scan, but a read failure alone never authorizes replacement.
-            if (merged.isEmpty() || pending.keys.any { it !in merged }) return false
-            val text = root.directChild(".download")?.takeIf { it.isFile }?.readText() ?: return false
+            val text = root.directChild(".download")?.takeIf { it.isFile }?.readText()
+                ?: throw IOException("Cannot read download index")
             if (runCatching { Json.decodeFromString<Map<Int, String>>(text) }.isSuccess) return false
         }
         writeIndex(root, merged)
@@ -350,7 +372,10 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
         folders[galleryID]?.let { name ->
             val target = root.directChild(name) ?: return false
             archive = isArchiveName(name)
-            if (!target.exists()) return archive || target.mkdir()
+            if (!target.exists()) {
+                if (archive) queue.rememberArchive(galleryID, name)
+                return archive || target.mkdir()
+            }
             if (!archive && target.isDirectory && target.list()?.isEmpty() == true) return true
             if (target.ownedMetadata(galleryID, archive) != null) return true
 
@@ -399,6 +424,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
     }
 
     private fun registerNew(root: FileX, galleryID: Int, stem: String, archive: Boolean): Boolean {
+        val reservations = if (archive) queue else null
         val folders = downloadFolderMapState(root).value
         val extension = if (archive) ARCHIVE_EXTENSION else ""
         val taken = folders.values.mapTo(hashSetOf()) { it.downloadNameKey() }
@@ -417,6 +443,7 @@ class DownloadManager private constructor(context: Context) : ContextWrapper(con
             // An archive is created only after all its pages are cached.
             if (!archive && !target.mkdir()) return false
             update(root) { it + (galleryID to name) }
+            reservations?.rememberArchive(galleryID, name)
             return true
         }
     }

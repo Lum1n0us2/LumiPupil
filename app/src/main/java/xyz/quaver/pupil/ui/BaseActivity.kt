@@ -20,6 +20,7 @@ package xyz.quaver.pupil.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.CallSuper
@@ -31,9 +32,10 @@ import xyz.quaver.pupil.util.LockManager
 open class BaseActivity : AppCompatActivity() {
 
     private val lockLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK)
+        if (it.resultCode == Activity.RESULT_OK) {
             AppLock.unlock()
-        else
+            findViewById<View>(android.R.id.content)?.visibility = View.VISIBLE
+        } else
             finish()
     }
 
@@ -48,8 +50,10 @@ open class BaseActivity : AppCompatActivity() {
         else
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
-        if (!AppLock.isUnlocked && LockManager(this).isNotEmpty())
+        if (!isFinishing && !AppLock.isUnlocked && !LockManager(this).isEmpty()) {
+            findViewById<View>(android.R.id.content)?.visibility = View.INVISIBLE
             lockLauncher.launch(Intent(this, LockActivity::class.java))
+        }
     }
 
 }

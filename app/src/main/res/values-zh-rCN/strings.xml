@@ -223,7 +223,10 @@
     <string name="settings_restore_download_order">恢复下载顺序</string>
     <string name="settings_restore_download_order_summary">按每个下载文件夹的最后修改时间排序下载项</string>
     <string name="settings_clear_history">清除历史记录</string>
-    <string name="settings_clear_history_alert_message">要清除历史记录吗？</string>
+    <string name="settings_clear_history_alert_message">删除 %1$d 条浏览记录？阅读进度和已读完标记将保留。</string>
+    <string name="settings_clear_progress">重置阅读进度和已读完标记</string>
+    <string name="settings_clear_progress_summary">已保存 %1$d 部作品</string>
+    <string name="settings_clear_progress_confirm">清除 %1$d 部作品的阅读进度和已读完标记？浏览记录将保留。</string>
     <string name="settings_clear_history_summary">已保存 %1$d 条历史记录</string>
 
     <!-- SETTINGS/STORAGE / MISCELLANEOUS -->

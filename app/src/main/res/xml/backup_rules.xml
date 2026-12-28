@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="sharedpref" path="download_failures.xml" />
+    <include domain="file" path="datastore/night_mode" />
+    <include domain="file" path="datastore/list_style" />
 </full-backup-content>

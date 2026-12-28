@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_read_failed">アプリのロック設定を読み込めませんでした。端末のストレージを確認してから再試行してください。</string>
+    <string name="lock_save_failed">アプリのロック設定を保存できませんでした。空き容量を確認してから再試行してください。</string>
+</resources>

@@ -57,6 +57,8 @@ import xyz.quaver.pupil.util.downloader.imageCacheUsage
 import xyz.quaver.pupil.util.downloader.isArchiveName
 import xyz.quaver.pupil.util.downloader.readGalleryMetadata
 
+private enum class ClearTarget { HISTORY, PROGRESS }
+
 private enum class StorageTask { RECOVER_DOWNLOADS, RESTORE_DOWNLOAD_ORDER }
 
 @Composable
@@ -83,7 +85,8 @@ fun ManageStorageScreen(onBack: () -> Unit) {
     }
 
     var running by remember { mutableStateOf<StorageTask?>(null) }
-    var clearHistory by rememberSaveable { mutableStateOf(false) }
+    var clearTarget by rememberSaveable { mutableStateOf<ClearTarget?>(null) }
+    val progressCount = readProgress.progress.size
 
     val run = { task: StorageTask, work: suspend () -> Unit ->
         running = task
@@ -136,18 +139,30 @@ fun ManageStorageScreen(onBack: () -> Unit) {
         Preference(
             title = stringResource(R.string.settings_clear_history),
             summary = stringResource(R.string.settings_clear_history_summary, histories.size),
-            onClick = { clearHistory = true },
+            enabled = histories.size > 0,
+            onClick = { clearTarget = ClearTarget.HISTORY },
+        )
+        Preference(
+            title = stringResource(R.string.settings_clear_progress),
+            summary = stringResource(R.string.settings_clear_progress_summary, progressCount),
+            enabled = progressCount > 0,
+            onClick = { clearTarget = ClearTarget.PROGRESS },
         )
     }
 
-    if (clearHistory) ConfirmDialog(
-        message = stringResource(R.string.settings_clear_history_alert_message),
-        onConfirm = {
-            histories.clear()
-            readProgress.clear()
-        },
-        onDismiss = { clearHistory = false },
-    )
+    when (clearTarget) {
+        ClearTarget.HISTORY -> ConfirmDialog(
+            message = stringResource(R.string.settings_clear_history_alert_message, histories.size),
+            onConfirm = { histories.clear() },
+            onDismiss = { clearTarget = null },
+        )
+        ClearTarget.PROGRESS -> ConfirmDialog(
+            message = stringResource(R.string.settings_clear_progress_confirm, progressCount),
+            onConfirm = { readProgress.clear() },
+            onDismiss = { clearTarget = null },
+        )
+        null -> Unit
+    }
 }
 
 private fun progressWhile(running: Boolean): (@Composable () -> Unit)? =
@@ -188,5 +203,5 @@ internal suspend fun recoverDownloads(context: Context): Unit = withContext(Disp
         })
         throw IOException("Incomplete scan of download folder")
 
-    if (!manager.replaceRecoveredFolders(root, original, recovered)) throw RecoveryBusy()
+    if (!manager.replaceRecoveredFolders(root, original, recovered, names)) throw RecoveryBusy()
 }

@@ -102,12 +102,33 @@ class StoreWritesTest {
         assertEquals(shown, writes.snapshot())
     }
 
+    @Test fun failedSettingsDoNotSwitchQueuesOrReappearOnTheNextSave() = runTest {
+        val disk = Disk(Settings(downloadFolder = "first"))
+        var shown = disk.value
+        var errors = 0
+        val applied = mutableListOf<String>()
+        val writes = StoreWrites(disk, this, shown, { errors++ }) { shown = it }
+        disk.full = true
+        writes.commit({ it.copy(downloadFolder = "second") }) { applied.add(it.downloadFolder) }
+        writes.update { it.copy(securityMode = true) }
+        assertEquals(2, errors)
+        assertEquals(disk.value, shown)
+        assertTrue(applied.isEmpty())
+        disk.full = false
+        writes.update { it.copy(perPage = 50) }
+        assertEquals(Settings(downloadFolder = "first", perPage = 50), writes.snapshot())
+        writes.commit({ it.copy(downloadFolder = "second") }) { applied.add(it.downloadFolder) }
+        assertEquals(listOf("second"), applied)
+        assertEquals("second", shown.downloadFolder)
+        assertEquals(shown, disk.value)
+    }
+
     @Test fun temporaryReadErrorsMustNotTriggerReplacementOfGoodFiles() = runTest {
         val input = object : InputStream() {
             override fun read(): Int = throw IOException("I/O error")
         }
         for (serializer in listOf(JsonListSerializer(ListSerializer(Int.serializer())),
-            ReadProgressSerializer, GalleryListStateSerializer)) {
+            ReadProgressSerializer, GalleryListStateSerializer, SettingsSerializer)) {
             val error = runCatching { serializer.readFrom(input) }.exceptionOrNull()
             assertTrue(error is IOException)
             assertFalse(error is CorruptionException)

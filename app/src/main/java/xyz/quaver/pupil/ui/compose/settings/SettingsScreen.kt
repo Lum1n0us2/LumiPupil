@@ -231,8 +231,9 @@ private fun SettingsScreen(
                 it to if (it == 0) stringResource(R.string.unlimited) else "${it}G"
             },
             onValueChange = { limit ->
-                settings.update { it.copy(cacheLimitGigabytes = limit) }
-                cleanCache(context.applicationContext)
+                settings.save({ it.copy(cacheLimitGigabytes = limit) }) {
+                    cleanCache(context.applicationContext)
+                }
             },
         )
         NoMediaPreference(current.downloadFolder)
@@ -261,8 +262,9 @@ private fun SettingsScreen(
                 it to if (it == 0) stringResource(R.string.unlimited) else it.toString()
             },
             onValueChange = { max ->
-                settings.update { it.copy(maxConcurrentDownload = max) }
-                setMaxConcurrentRequests(max)
+                settings.save({ it.copy(maxConcurrentDownload = max) }) {
+                    setMaxConcurrentRequests(it.maxConcurrentDownload)
+                }
             },
         )
 
@@ -345,8 +347,7 @@ private fun TagTranslationPreference(tagTranslation: String) {
         value = tagTranslation.ifEmpty { Locale.getDefault().language },
         entries = languages,
         onValueChange = { language ->
-            settings.update { it.copy(tagTranslation = language) }
-            updateTranslations()
+            settings.save({ it.copy(tagTranslation = language) }) { updateTranslations() }
         },
     )
 }
@@ -371,9 +372,9 @@ private fun UserIdPreference() {
 }
 
 private fun lockSummary(context: Context): String {
-    val locks = LockManager(context).locks
+    val locks = LockManager(context).locks ?: return context.getString(R.string.lock_read_failed)
 
-    if (locks.isNullOrEmpty()) return context.getString(R.string.settings_lock_none)
+    if (locks.isEmpty()) return context.getString(R.string.settings_lock_none)
 
     return locks.joinToString(", ") {
         context.getString(

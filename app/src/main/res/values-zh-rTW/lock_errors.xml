@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_read_failed">無法讀取應用程式鎖定設定。請檢查裝置儲存空間後再試一次。</string>
+    <string name="lock_save_failed">無法儲存應用程式鎖定設定。請檢查剩餘儲存空間後再試一次。</string>
+</resources>

@@ -25,6 +25,9 @@ internal data class PendingDownload(
     val reason: DownloadFailure? = null,
     val verifying: Boolean = false,
     @Transient val running: Boolean = false,
+    // A ZIP has no directory entry until packing. Keep its name with this
+    // destination's task in case the external download index becomes unreadable.
+    val reservedArchive: String? = null,
 ) {
     val waiting get() = status == TransferStatus.ACTIVE && !running
 
@@ -44,8 +47,8 @@ internal data class PendingDownload(
             return null
         val pages = state as? DownloadState.Downloading
         val packed = (state as? DownloadState.Packing)?.total
-        return PendingDownload(TransferStatus.PAUSED, pages?.completed ?: packed ?: completed,
-            pages?.total ?: packed ?: total, verifying = verifying)
+        return copy(status = TransferStatus.PAUSED, running = false,
+            completed = pages?.completed ?: packed ?: completed, total = pages?.total ?: packed ?: total)
     }
 }
 
@@ -135,6 +138,12 @@ internal class DownloadQueue(
             update(id, task.copy(status = TransferStatus.PAUSED, running = false, reason = null))
     }
 
+    @Synchronized
+    fun rememberArchive(id: Int, name: String) {
+        val task = items[id] ?: return
+        if (!task.verifying) update(id, task.copy(reservedArchive = name))
+    }
+
     fun ids(status: TransferStatus) = items.filterValues { it.status == status }.keys
 
     private fun update(id: Int, task: PendingDownload?) {
@@ -149,7 +158,7 @@ internal class DownloadQueue(
             lastChecks = emptyMap()
         val old = items[id]?.takeIf { it.verifying == verifying }
         val task = PendingDownload(TransferStatus.ACTIVE, old?.completed ?: 0, old?.total ?: 0,
-            verifying = verifying, running = reader)
+            verifying = verifying, running = reader, reservedArchive = old?.reservedArchive)
         if (first) publish(mapOf(id to task) + (items - id)) else update(id, task)
     }
 
@@ -187,8 +196,9 @@ internal class DownloadQueue(
         val task = items[id]?.takeIf { it.status == TransferStatus.ACTIVE } ?: return
         when (state) {
             is DownloadState.Failed -> {
-                update(id, PendingDownload(
-                    TransferStatus.FAILED, state.completed, state.total, state.reason, task.verifying
+                update(id, task.copy(
+                    status = TransferStatus.FAILED, running = false,
+                    completed = state.completed, total = state.total, reason = state.reason,
                 ))
                 failureHistory.record(id, state, task.verifying)
             }

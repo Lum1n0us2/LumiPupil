@@ -203,7 +203,10 @@
     <string name="settings_restore_download_order">ダウンロード順を復元</string>
     <string name="settings_restore_download_order_summary">各ダウンロードフォルダの最終更新日時の順に並べ替えます</string>
     <string name="settings_clear_history">履歴を削除</string>
-    <string name="settings_clear_history_alert_message">履歴を削除しますか？</string>
+    <string name="settings_clear_history_alert_message">閲覧履歴を%1$d件削除しますか？読書位置と読了マークは残ります。</string>
+    <string name="settings_clear_progress">読書位置と読了マークをリセット</string>
+    <string name="settings_clear_progress_summary">%1$d作品に保存済み</string>
+    <string name="settings_clear_progress_confirm">%1$d作品の読書位置と読了マークを消去しますか？閲覧履歴は残ります。</string>
     <string name="settings_clear_history_summary">履歴数: %1$d</string>
 
     <string name="settings_download_folder_name">フォルダ名パターン</string>

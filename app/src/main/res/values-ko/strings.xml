@@ -29,7 +29,10 @@
     <string name="main_no_result">결과 없음\n해결법</string>
     <string name="settings_miscellaneous_title">기타</string>
     <string name="settings_clear_history">기록 삭제</string>
-    <string name="settings_clear_history_alert_message">기록을 삭제하시겠습니까?</string>
+    <string name="settings_clear_history_alert_message">방문 기록 %1$d개를 삭제할까요? 읽기 진도와 완독 표시는 유지됩니다.</string>
+    <string name="settings_clear_progress">읽기 진도 및 완독 표시 초기화</string>
+    <string name="settings_clear_progress_summary">작품 %1$d개에 저장됨</string>
+    <string name="settings_clear_progress_confirm">작품 %1$d개의 읽기 진도와 완독 표시를 모두 지울까요? 방문 기록은 유지됩니다.</string>
     <string name="settings_clear_history_summary">기록 %1$d개 저장됨</string>
     <string name="main_drawer_history">기록</string>
     <string name="notification_title">다운로드 알림</string>
