@@ -1,6 +1,7 @@
 package xyz.quaver.pupil.ui.compose.reader
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -8,7 +9,37 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
+import xyz.quaver.pupil.util.downloader.DownloadState
+
+private const val LOADING_SCREEN_GRACE_MS = 5_000L
+
+// A failure elsewhere in the gallery must not interrupt playback of readable pages.
+internal fun playbackCanKeepScreenOn(interrupted: Boolean, ready: Boolean, download: DownloadState?): Boolean =
+    !interrupted && (ready || (download !is DownloadState.Failed && download != DownloadState.NotFound &&
+        download != DownloadState.Paused))
+
+@Composable
+internal fun ReaderPlaybackScreen(interrupted: Boolean, ready: Boolean, download: DownloadState?) {
+    if (!playbackCanKeepScreenOn(interrupted, ready, download)) return
+    if (!ready) {
+        // Progress updates and redraws must not extend a single continuous wait.
+        var expired by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            delay(LOADING_SCREEN_GRACE_MS)
+            expired = true
+        }
+        if (expired) return
+    }
+
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = previous }
+    }
+}
 
 // The list can show several spreads at once. A preloaded neighbor is not evidence
 // that the current spread has decoded and reached the screen.

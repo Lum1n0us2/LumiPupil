@@ -19,24 +19,32 @@
 package xyz.quaver.pupil.ui.compose
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,6 +77,8 @@ import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.hitomi.displayTitle
 import xyz.quaver.pupil.services.DownloadService
+import xyz.quaver.pupil.services.TrashCleanupWorker
+import xyz.quaver.pupil.ui.viewmodel.DownloadAuditViewModel
 import xyz.quaver.pupil.ui.viewmodel.DownloadsViewModel
 import xyz.quaver.pupil.util.downloader.Cache
 import xyz.quaver.pupil.util.downloader.DownloadManager
@@ -101,7 +111,6 @@ fun DownloadsScreen(
         leadingContent = {
             Column {
                 DownloadFolderWarning()
-                DownloadLibraryTools()
                 DownloadControls()
             }
         },
@@ -136,6 +145,65 @@ private fun DownloadFolderWarning() {
     }
 }
 
+private enum class LibrarySheet { AUDIT, HISTORY, TRASH }
+
+@Composable
+internal fun DownloadLibraryTools(compact: Boolean = false, model: DownloadAuditViewModel = viewModel()) {
+    val manager = DownloadManager.getInstance(LocalContext.current.applicationContext)
+    val queue = manager.queue
+    val scan = model.session?.takeIf { it.destination === queue }
+    var menu by remember(queue) { mutableStateOf(false) }
+    var sheet by rememberSaveable(queue) { mutableStateOf<LibrarySheet?>(null) }
+    LaunchedEffect(queue) {
+        if (model.session?.destination?.let { it !== queue } == true) model.reset()
+        withContext(Dispatchers.IO) { runCatching { TrashCleanupWorker.clean(manager) } }
+    }
+
+    val auditTitle = stringResource(when {
+        scan == null -> R.string.audit_all
+        scan.result == null -> R.string.audit_running
+        else -> R.string.audit_results
+    })
+    Box {
+        TextButton(
+            onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp),
+        ) {
+            Text(stringResource(if (compact) R.string.download_tools else R.string.download_manage))
+            Icon(Icons.Default.ExpandMore, null)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(auditTitle) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.FactCheck, null) },
+                onClick = {
+                    menu = false
+                    if (scan == null) model.start()
+                    sheet = LibrarySheet.AUDIT
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.failure_history)) },
+                leadingIcon = { Icon(Icons.Default.History, null) },
+                onClick = { menu = false; sheet = LibrarySheet.HISTORY },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.trash_title)) },
+                leadingIcon = { Icon(Icons.Default.DeleteOutline, null) },
+                onClick = { menu = false; sheet = LibrarySheet.TRASH },
+            )
+        }
+    }
+
+    // A menu closes before the selected sheet does. Keep the sheet outside its composition.
+    when (sheet) {
+        LibrarySheet.AUDIT -> if (scan != null) DownloadAuditSheet(model, scan) { sheet = null }
+        LibrarySheet.HISTORY -> DownloadFailureSheet(queue) { sheet = null }
+        LibrarySheet.TRASH -> TrashSheet(manager) { sheet = null }
+        null -> Unit
+    }
+}
+
 /** Independent of the search, current page and even whether a folder could be created. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -160,28 +228,36 @@ internal fun DownloadControls() {
             }
         }
     }
-    if (tasks.isEmpty()) return
-    LaunchedEffect(queue) { DownloadService.recoverCompletedArchives(context.applicationContext) }
-
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val failed = queue.ids(TransferStatus.FAILED).size
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+    var expanded by rememberSaveable(queue) { mutableStateOf(false) }
+    val failed = tasks.values.count { it.status == TransferStatus.FAILED }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.End,
     ) {
-        TextButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.Download, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.download_manage) + " (" + tasks.size + ")")
-        }
-        if (failed > 0) {
-            TextButton(onClick = { DownloadService.retryFailed(context) }) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.download_retry_failed) + " (" + failed + ")")
+        if (tasks.isNotEmpty()) {
+            val pad = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            TextButton(
+                onClick = { expanded = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = pad,
+            ) {
+                Text(stringResource(R.string.queue_count, tasks.size))
+            }
+            if (failed > 0) {
+                TextButton(
+                    onClick = rememberDownloadPermission {
+                        if (manager.queue === queue) DownloadService.retryFailed(context)
+                    },
+                    modifier = Modifier.weight(1.4f).heightIn(min = 48.dp),
+                    contentPadding = pad,
+                ) {
+                    Text(stringResource(R.string.queue_retry_count, failed), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
+        DownloadLibraryTools(compact = tasks.isNotEmpty())
     }
+    if (tasks.isEmpty()) return
+    LaunchedEffect(queue) { DownloadService.recoverCompletedArchives(context.applicationContext) }
 
     if (expanded) {
         ModalBottomSheet(

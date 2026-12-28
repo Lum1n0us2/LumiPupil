@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_use_fingerprint">Unlock with biometrics</string>
+    <string name="lock_use_pattern">Use pattern</string>
+    <string name="lock_use_pin">Use PIN</string>
+    <string name="lock_use_password">Use password</string>
+</resources>

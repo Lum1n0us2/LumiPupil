@@ -32,6 +32,8 @@ import xyz.quaver.pupil.util.downloader.DownloadManager
 class DownloadsViewModel(application: Application) :
     LocalGalleryListViewModel(application, "Downloads", downloadsState) {
 
+    init { start() }
+
     private val downloadManager get() = DownloadManager.getInstance(getApplication())
 
     override fun localIDs() = downloadManager.downloadFolderMap.keys.toList().asReversed()

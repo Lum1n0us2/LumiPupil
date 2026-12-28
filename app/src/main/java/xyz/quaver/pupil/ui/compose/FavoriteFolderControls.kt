@@ -196,6 +196,13 @@ private fun FolderNameDialog(previous: String?, onDismiss: () -> Unit, onSaved: 
     )
 }
 
+// A third tap restores the original mixed membership without undoing edits to other folders.
+internal fun ToggleableState.nextFolderState(original: ToggleableState): ToggleableState = when (this) {
+    ToggleableState.Indeterminate -> ToggleableState.On
+    ToggleableState.On -> ToggleableState.Off
+    ToggleableState.Off -> if (original == ToggleableState.Indeterminate) original else ToggleableState.On
+}
+
 /** Leave partially selected folders alone until the user changes that specific row. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -240,8 +247,9 @@ internal fun FavoriteFolderDialog(ids: Set<Int>, onDismiss: () -> Unit, onDone: 
                 val current = changes[name]?.let { ToggleableState(it) } ?: original
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(current, role = Role.Checkbox) {
-                        val add = current != ToggleableState.On
-                        changes = if (ToggleableState(add) == original) changes - name else changes + (name to add)
+                        val next = current.nextFolderState(original)
+                        changes = if (next == original) changes - name
+                            else changes + (name to (next == ToggleableState.On))
                     }.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

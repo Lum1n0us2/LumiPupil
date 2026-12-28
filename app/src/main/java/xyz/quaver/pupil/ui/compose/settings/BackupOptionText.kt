@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import xyz.quaver.pupil.R
 import xyz.quaver.pupil.util.FullBackup
 import xyz.quaver.pupil.util.ListStyle
@@ -63,7 +64,8 @@ internal fun optionText(data: FullBackup, key: String): String {
             val raw = value.content
             when (key) {
                 "downloadFolderName", "tagTranslation" -> return raw.ifEmpty { "—" }
-                "cacheLimitGigabytes" -> return "$raw GB"
+                "cacheLimitGigabytes" -> return cacheLimitText(value.int)
+                "maxConcurrentDownload" -> return downloadLimitText(value.int)
             }
             when (raw) {
                 "true" -> R.string.settings_dark_mode_on

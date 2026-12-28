@@ -1,0 +1,7 @@
+<resources>
+    <string name="queue_count">キュー %1$d件</string>
+    <string name="queue_retry_count">失敗した%1$d件を再試行</string>
+    <string name="failure_resolved">解決済み</string>
+    <string name="failure_previous">過去の記録</string>
+    <string name="download_tools">管理</string>
+</resources>

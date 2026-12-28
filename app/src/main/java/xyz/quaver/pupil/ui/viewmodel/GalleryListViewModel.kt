@@ -256,7 +256,10 @@ abstract class GalleryListViewModel(
      * [load] clamps a page the list has since shrunk past.
      */
     protected fun restore(saved: GalleryListState) {
-        val state = saved.atPageSize(itemsPerPage)
+        // Legacy snapshots did not record whether a reading filter was active.
+        val filter = ReadingFilter.entries.firstOrNull { it.name == saved.readingFilter }
+        readingFilter = filter ?: ReadingFilter.ALL
+        val state = (if (filter == null) saved.atStart() else saved).atPageSize(itemsPerPage)
         query = state.query
         currentPage = state.page.coerceAtLeast(1)
         firstVisibleItemIndex = state.firstVisibleItemIndex
@@ -267,6 +270,7 @@ abstract class GalleryListViewModel(
     /** The state every list keeps, for a subclass to add its own to. */
     protected fun stateSnapshot() = GalleryListState(
         query = query,
+        readingFilter = readingFilter.name,
         page = currentPage,
         pageSize = itemsPerPage,
         firstVisibleItemIndex = firstVisibleItemIndex,
@@ -278,12 +282,16 @@ abstract class GalleryListViewModel(
      * Watching the state beats writing from each setter: the page also moves
      * when a load clamps it, which no caller goes through.
      */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     protected fun persistTo(store: GalleryListStateStore, snapshot: () -> GalleryListState) {
         viewModelScope.launch {
             snapshotFlow(snapshot)
-                .drop(1)
-                .debounce(STATE_WRITE_DEBOUNCE_MS)
-                .collect(store::set)
+                .debounce { next ->
+                    val old = store.state
+                    if (old.readingFilter != next.readingFilter || old.favoriteFolder != next.favoriteFolder ||
+                        old.page != next.page) 0L else STATE_WRITE_DEBOUNCE_MS
+                }
+                .collect { if (it != store.state) store.set(it) }
         }
     }
 

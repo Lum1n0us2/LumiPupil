@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_use_fingerprint">生体認証でロックを解除</string>
+    <string name="lock_use_pattern">パターンを使用</string>
+    <string name="lock_use_pin">PIN を使用</string>
+    <string name="lock_use_password">パスワードを使用</string>
+</resources>

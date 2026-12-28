@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_use_fingerprint">使用生物识别解锁</string>
+    <string name="lock_use_pattern">使用图案</string>
+    <string name="lock_use_pin">使用 PIN 码</string>
+    <string name="lock_use_password">使用密码</string>
+</resources>

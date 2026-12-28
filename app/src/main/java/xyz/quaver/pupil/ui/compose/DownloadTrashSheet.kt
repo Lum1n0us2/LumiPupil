@@ -1,21 +1,15 @@
 package xyz.quaver.pupil.ui.compose
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,7 +28,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,37 +42,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
-import xyz.quaver.pupil.services.TrashCleanupWorker
-import xyz.quaver.pupil.settings
 import xyz.quaver.pupil.util.downloader.DownloadManager
 import xyz.quaver.pupil.util.downloader.TrashedDownload
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun DownloadLibraryTools() {
-    val context = LocalContext.current.applicationContext
-    val manager = DownloadManager.getInstance(context)
-    val folder = settings.value.downloadFolder
-    var open by rememberSaveable(folder) { mutableStateOf(false) }
-    LaunchedEffect(folder) {
-        withContext(Dispatchers.IO) {
-            runCatching { TrashCleanupWorker.clean(manager) }
-        }
-    }
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        DownloadAuditButton()
-        DownloadFailureHistoryButton(manager.queue)
-        TextButton(onClick = { open = true }) {
-            Icon(Icons.Default.DeleteOutline, null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.trash_title))
-        }
-    }
-    if (open) TrashSheet(manager) { open = false }
-}
 
 private data class TrashContents(
     val entries: List<TrashedDownload>,
@@ -88,7 +52,7 @@ private data class TrashContents(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
+internal fun TrashSheet(manager: DownloadManager, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var contents by remember { mutableStateOf<TrashContents?>(null) }
     var forget by remember { mutableStateOf<TrashedDownload?>(null) }

@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.lum1n0us2.lumipupil"
         minSdk = 21
         targetSdk = 37
-        versionCode = 19
-        versionName = "1.5.2"
+        versionCode = 20
+        versionName = "1.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -169,7 +169,7 @@ dependencies {
     implementation(libs.documentfilex)
 
     testImplementation(libs.junit)
-    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.rules)

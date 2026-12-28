@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_use_fingerprint">생체 인식으로 잠금 해제</string>
+    <string name="lock_use_pattern">패턴 사용</string>
+    <string name="lock_use_pin">PIN 사용</string>
+    <string name="lock_use_password">비밀번호 사용</string>
+</resources>

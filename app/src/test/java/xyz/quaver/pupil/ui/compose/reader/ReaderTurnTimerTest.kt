@@ -4,9 +4,29 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.quaver.pupil.util.downloader.DownloadFailure
+import xyz.quaver.pupil.util.downloader.DownloadState
 
 class ReaderTurnTimerTest {
     private val spreads = listOf(listOf(0), listOf(1, 2), listOf(3, 4))
+
+    @Test
+    fun controlsAndBackgroundOverrideEvenAReadyTimer() {
+        val saved = DownloadState.Complete(5)
+        assertFalse(playbackCanKeepScreenOn(interrupted = true, ready = true, download = saved))
+        assertFalse(playbackCanKeepScreenOn(interrupted = true, ready = false, download = null))
+        assertTrue(playbackCanKeepScreenOn(interrupted = false, ready = true, download = saved))
+    }
+
+    @Test
+    fun onlyRecoverableWaitsGetLoadingTimeAndOtherFailuresDoNotBlockReadablePages() {
+        val failure = DownloadState.Failed(DownloadFailure.NETWORK, 2, 5)
+        for (state in listOf(failure, DownloadState.Paused, DownloadState.NotFound)) {
+            assertFalse(playbackCanKeepScreenOn(interrupted = false, ready = false, download = state))
+        }
+        assertTrue(playbackCanKeepScreenOn(false, true, failure))
+        assertTrue(playbackCanKeepScreenOn(false, false, DownloadState.Downloading(2, 5)))
+    }
 
     @Test
     fun holdingTheThumbBlocksTurnsBeforeAndAfterAValueChange() {

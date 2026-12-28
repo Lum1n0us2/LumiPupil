@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +29,8 @@ internal data class PendingDownload(
     // A ZIP has no directory entry until packing. Keep its name with this
     // destination's task in case the external download index becomes unreadable.
     val reservedArchive: String? = null,
+    val failureId: String? = null,
+    val replacesVerification: Boolean = false,
 ) {
     val waiting get() = status == TransferStatus.ACTIVE && !running
 
@@ -156,9 +159,14 @@ internal class DownloadQueue(
         if (items[id]?.status == TransferStatus.ACTIVE) return
         if (verifying && items.values.none { it.verifying && it.status == TransferStatus.ACTIVE })
             lastChecks = emptyMap()
-        val old = items[id]?.takeIf { it.verifying == verifying }
+        val previous = items[id]
+        val old = previous?.takeIf { it.verifying == verifying }
+        // Retrying an unreadable manifest starts a fresh save instead of checking it again.
+        val replacesVerification = !verifying && (previous?.replacesVerification == true ||
+            (previous?.verifying == true && previous.reason == DownloadFailure.INTEGRITY))
         val task = PendingDownload(TransferStatus.ACTIVE, old?.completed ?: 0, old?.total ?: 0,
-            verifying = verifying, running = reader, reservedArchive = old?.reservedArchive)
+            verifying = verifying, running = reader, reservedArchive = old?.reservedArchive,
+            replacesVerification = replacesVerification)
         if (first) publish(mapOf(id to task) + (items - id)) else update(id, task)
     }
 
@@ -191,22 +199,35 @@ internal class DownloadQueue(
         return paused
     }
 
+    fun retryableFailure(id: Int): DownloadFailureRecord? {
+        val task = items[id]?.takeIf { it.status == TransferStatus.FAILED } ?: return null
+        val latest = failureHistory.entries.firstOrNull { it.galleryId == id } ?: return null
+        return latest.takeIf {
+            !it.resolved && it.verifying == task.verifying && it.attemptId == task.failureId &&
+                it.reason == task.reason && it.completed == task.completed && it.total == task.total
+        }
+    }
+
     @Synchronized
     fun finish(id: Int, state: DownloadState?) {
         val task = items[id]?.takeIf { it.status == TransferStatus.ACTIVE } ?: return
         when (state) {
             is DownloadState.Failed -> {
+                val failureId = UUID.randomUUID().toString()
                 update(id, task.copy(
                     status = TransferStatus.FAILED, running = false,
-                    completed = state.completed, total = state.total, reason = state.reason,
+                    completed = state.completed, total = state.total, reason = state.reason, failureId = failureId,
                 ))
-                failureHistory.record(id, state, task.verifying)
+                failureHistory.record(id, state, task.verifying, failureId)
             }
             DownloadState.NotFound -> {
                 update(id, null)
                 failureHistory.record(id, DownloadState.Failed(DownloadFailure.SOURCE_MISSING, 0, 0), task.verifying)
             }
-            is DownloadState.Complete -> update(id, null)
+            is DownloadState.Complete -> {
+                update(id, null)
+                failureHistory.resolve(id, task.verifying, task.replacesVerification)
+            }
             else -> pause(id, state)
         }
     }

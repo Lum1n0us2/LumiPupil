@@ -1,0 +1,7 @@
+<resources>
+    <string name="queue_count">佇列 %1$d 項</string>
+    <string name="queue_retry_count">重試失敗的 %1$d 項</string>
+    <string name="failure_resolved">已解決</string>
+    <string name="failure_previous">歷史紀錄</string>
+    <string name="download_tools">管理</string>
+</resources>

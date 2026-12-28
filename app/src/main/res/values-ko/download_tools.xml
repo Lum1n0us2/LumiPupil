@@ -1,0 +1,7 @@
+<resources>
+    <string name="queue_count">대기열 %1$d건</string>
+    <string name="queue_retry_count">실패 %1$d건 재시도</string>
+    <string name="failure_resolved">해결됨</string>
+    <string name="failure_previous">이전 기록</string>
+    <string name="download_tools">관리</string>
+</resources>

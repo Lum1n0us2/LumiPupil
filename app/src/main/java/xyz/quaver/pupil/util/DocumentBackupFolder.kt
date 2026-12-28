@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,21 +40,45 @@ internal fun ContentResolver.selectBackupFolder(uri: Uri): String {
 
 private fun ByteArray.digestText() = joinToString("") { "%02x".format(Locale.ROOT, it) }
 
-internal fun InputStream.matchesBackup(file: BackupFile): Boolean {
+private fun ByteArray.backupDigest() = MessageDigest.getInstance("SHA-256").digest(this).digestText()
+
+internal fun InputStream.matchesBackup(file: BackupFile): Boolean = matchesBackup(file.size, file.digest)
+
+private fun InputStream.matchesBackup(size: Int, digest: String): Boolean {
     val hash = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-    var remaining = file.size
+    var remaining = size
     while (remaining > 0) {
         val count = read(buffer, 0, minOf(remaining, buffer.size))
         if (count <= 0) return false
         hash.update(buffer, 0, count)
         remaining -= count
     }
-    return read() == -1 && hash.digest().digestText() == file.digest
+    return read() == -1 && hash.digest().digestText() == digest
 }
 
 internal fun backupRecord(id: String, name: String, bytes: ByteArray, time: Long) =
-    BackupFile(id, name, bytes.size, MessageDigest.getInstance("SHA-256").digest(bytes).digestText(), time)
+    BackupFile(id, name, bytes.size, bytes.backupDigest(), time)
+
+internal enum class BackupVerification { VERIFIED, UNVERIFIED, MISMATCH }
+
+internal fun writeManualBackup(
+    bytes: ByteArray,
+    output: OutputStream?,
+    reopen: () -> InputStream?,
+): BackupVerification {
+    // A provider may commit the file on close. Write and close failures must
+    // propagate even when it also refuses read access to the destination.
+    checkNotNull(output).use { it.write(bytes) }
+    val matches = try {
+        checkNotNull(reopen()).use { it.matchesBackup(bytes.size, bytes.backupDigest()) }
+    } catch (_: SecurityException) {
+        return BackupVerification.UNVERIFIED
+    } catch (_: UnsupportedOperationException) {
+        return BackupVerification.UNVERIFIED
+    }
+    return if (matches) BackupVerification.VERIFIED else BackupVerification.MISMATCH
+}
 
 internal class DocumentBackupFolder(
     private val resolver: ContentResolver,

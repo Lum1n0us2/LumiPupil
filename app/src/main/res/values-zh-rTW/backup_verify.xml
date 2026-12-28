@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_verified">備份已儲存並驗證。</string>
+    <string name="backup_unverified">備份已儲存，但無法重新開啟檔案進行驗證。</string>
+    <string name="backup_mismatch">備份內容與原始資料不符，請重新儲存。</string>
+</resources>

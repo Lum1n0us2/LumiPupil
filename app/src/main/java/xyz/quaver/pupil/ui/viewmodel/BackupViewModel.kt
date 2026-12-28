@@ -24,10 +24,12 @@ import xyz.quaver.pupil.util.BackupIssue
 import xyz.quaver.pupil.util.BackupPart
 import xyz.quaver.pupil.util.BackupReview
 import xyz.quaver.pupil.util.BackupSelection
+import xyz.quaver.pupil.util.BackupVerification
 import xyz.quaver.pupil.util.currentBackup
 import xyz.quaver.pupil.util.readBackup
 import xyz.quaver.pupil.util.restoreBackup
 import xyz.quaver.pupil.util.updateTranslations
+import xyz.quaver.pupil.util.writeManualBackup
 
 internal class BackupViewModel(private val app: Application) : AndroidViewModel(app) {
     var pending by mutableStateOf<BackupReview?>(null)
@@ -57,12 +59,18 @@ internal class BackupViewModel(private val app: Application) : AndroidViewModel(
     }
 
     fun export(uri: Uri) = runTask(R.string.backup_save_failed) {
-        withContext(Dispatchers.IO) {
+        val result = withContext(Dispatchers.IO) {
             require(uri.scheme == "content")
             val bytes = currentBackup().encode()
-            checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            val resolver = app.contentResolver
+            writeManualBackup(bytes, resolver.openOutputStream(uri, "wt")) { resolver.openInputStream(uri) }
         }
-        Toast.makeText(app, R.string.settings_backup_file_created, Toast.LENGTH_LONG).show()
+        val message = when (result) {
+            BackupVerification.VERIFIED -> R.string.backup_verified
+            BackupVerification.UNVERIFIED -> R.string.backup_unverified
+            BackupVerification.MISMATCH -> R.string.backup_mismatch
+        }
+        Toast.makeText(app, message, Toast.LENGTH_LONG).show()
     }
 
     fun preview(uri: Uri, favoritesOnly: Boolean) = runTask(R.string.backup_invalid_file) {

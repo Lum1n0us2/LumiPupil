@@ -80,7 +80,8 @@ class DownloadsTest {
         assertEquals(ImageProgress.Complete, Downloads.imageProgress(id, 3))
         queue.finish(id, Downloads.state(id))
         assertEquals(
-            PendingDownload(TransferStatus.FAILED, 2, 4, DownloadFailure.NETWORK, verifying = true),
+            PendingDownload(TransferStatus.FAILED, 2, 4, DownloadFailure.NETWORK, verifying = true,
+                failureId = queue.failureHistory.entries.single().attemptId),
             queue.items[id],
         )
     }

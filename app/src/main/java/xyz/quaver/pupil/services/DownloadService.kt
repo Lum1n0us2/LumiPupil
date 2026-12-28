@@ -403,9 +403,11 @@ class DownloadService : Service() {
         request: TransferRequest,
         priority: Boolean = false,
         first: Boolean = false,
+        retryKey: String? = null,
     ) {
         if (galleryID in removing) return
         val queue = manager.queue
+        if (retryKey != null && queue.retryableFailure(galleryID)?.retryKey != retryKey) return
         val pending = queue.items[galleryID]
         val previous = downloadJobs[galleryID]
         val save = request != TransferRequest.READ
@@ -752,6 +754,7 @@ class DownloadService : Service() {
         const val KEY_SAVE = "SAVE"         // Boolean
         private const val KEY_REMOVE_HISTORY = "REMOVE_HISTORY"
         private const val KEY_DESTINATION = "DESTINATION"
+        private const val KEY_RETRY = "RETRY"
 
         const val COMMAND_DOWNLOAD = "DOWNLOAD"
         private const val COMMAND_VERIFY = "VERIFY"
@@ -888,6 +891,19 @@ class DownloadService : Service() {
 
         fun retryFailed(context: Context) = command(context) {
             putExtra(KEY_COMMAND, COMMAND_RETRY_FAILED)
+            putExtra(KEY_DESTINATION, settings.value.downloadFolder)
+        }
+
+        internal fun retryAttempt(context: Context, queue: DownloadQueue, id: Int, key: String) {
+            val folder = settings.value.downloadFolder
+            if (DownloadManager.getInstance(context.applicationContext).queue !== queue ||
+                queue.retryableFailure(id)?.retryKey != key) return
+            command(context) {
+                putExtra(KEY_COMMAND, COMMAND_RESUME)
+                putExtra(KEY_DESTINATION, folder)
+                putExtra(KEY_ID, id)
+                putExtra(KEY_RETRY, key)
+            }
         }
 
         fun unsave(context: Context, galleryID: Int, removeHistory: Boolean = false) {
@@ -975,7 +991,8 @@ class DownloadService : Service() {
                 }
             }
             foreground && command == COMMAND_RETRY_FAILED -> {
-                for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, TransferRequest.RESUME)
+                if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder)
+                    for (id in manager.queue.ids(TransferStatus.FAILED)) download(id, TransferRequest.RESUME)
             }
             foreground && galleryID > 0 -> when (command) {
                 COMMAND_DOWNLOAD -> download(
@@ -986,7 +1003,12 @@ class DownloadService : Service() {
                 COMMAND_VERIFY -> if (intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder) {
                     download(galleryID, TransferRequest.VERIFY)
                 }
-                COMMAND_RESUME -> if (manager.isPending(galleryID)) download(galleryID, TransferRequest.RESUME)
+                COMMAND_RESUME -> {
+                    val key = intent.getStringExtra(KEY_RETRY)
+                    if (manager.isPending(galleryID) &&
+                        (key == null || intent.getStringExtra(KEY_DESTINATION) == settings.value.downloadFolder))
+                        download(galleryID, TransferRequest.RESUME, retryKey = key)
+                }
             }
         }
         lastStartId = startId

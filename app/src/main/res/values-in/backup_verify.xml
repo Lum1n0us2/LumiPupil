@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_verified">Cadangan disimpan dan diverifikasi.</string>
+    <string name="backup_unverified">Cadangan disimpan tetapi tidak dapat dibuka kembali untuk verifikasi.</string>
+    <string name="backup_mismatch">Isi cadangan berbeda dari aslinya. Simpan salinan baru.</string>
+</resources>

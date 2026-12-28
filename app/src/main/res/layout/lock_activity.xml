@@ -47,6 +47,9 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fingerprint_btn"
+            android:contentDescription="@string/lock_use_fingerprint"
+            android:nextFocusForward="@id/pattern_btn"
+            android:enabled="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:srcCompat="@drawable/fingerprint"
@@ -54,7 +57,7 @@
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
             app:tint="@null"
-            app:fabSize="mini"/>
+            app:fabCustomSize="48dp"/>
 
     </LinearLayout>
 
@@ -70,15 +73,19 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/pattern_btn"
+            android:contentDescription="@string/lock_use_pattern"
+            android:nextFocusForward="@id/pin_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:tint="@null"
             app:srcCompat="@drawable/lock_pattern"
             app:backgroundTint="@color/lock_fab"
-            app:fabSize="mini"/>
+            app:fabCustomSize="48dp"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/pin_btn"
+            android:contentDescription="@string/lock_use_pin"
+            android:nextFocusForward="@id/password_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:tint="@null"
@@ -86,16 +93,18 @@
             app:backgroundTint="@color/lock_fab"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            app:fabSize="mini"/>
+            app:fabCustomSize="48dp"/>
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/password_btn"
+            android:contentDescription="@string/lock_use_password"
+            android:enabled="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:tint="@null"
             app:srcCompat="@drawable/lastpass"
             app:backgroundTint="@color/lock_fab"
-            app:fabSize="mini"/>
+            app:fabCustomSize="48dp"/>
 
     </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>

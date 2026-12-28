@@ -32,6 +32,8 @@ import xyz.quaver.pupil.historyState
 class HistoryViewModel(application: Application) :
     LocalGalleryListViewModel(application, "History", historyState) {
 
+    init { start() }
+
     override fun localIDs() = histories.items.asReversed()
 
     override fun source() = snapshotFlow { histories.items }

@@ -76,14 +76,15 @@ internal class WebtoonScroll(initialSeconds: Int = defaultWebtoonSeconds, privat
 internal fun webtoonStep(viewportPx: Int, seconds: Int, elapsedNanos: Long): Float =
     viewportPx * (elapsedNanos.coerceIn(0L, 50_000_000L) / 1_000_000_000f) / seconds
 
+// Include partially visible pages. A prefetched neighbour may not be
+// composed until its first pixel comes into view.
+internal fun LazyListState.webtoonPagesReady(pageReady: (Int) -> Boolean): Boolean {
+    val items = layoutInfo.visibleItemsInfo
+    return items.isNotEmpty() && (!canScrollForward || items.all { pageReady(it.index) })
+}
+
 internal suspend fun LazyListState.scrollWebtoon(seconds: Int, pageReady: (Int) -> Boolean) {
-    fun ready(): Boolean {
-        if (isScrollInProgress) return false
-        val items = layoutInfo.visibleItemsInfo
-        // Include partially visible pages. A prefetched neighbour may not be
-        // composed until its first pixel comes into view.
-        return items.isNotEmpty() && (!canScrollForward || items.all { pageReady(it.index) })
-    }
+    fun ready() = !isScrollInProgress && webtoonPagesReady(pageReady)
 
     while (true) {
         snapshotFlow { ready() }.first { it }

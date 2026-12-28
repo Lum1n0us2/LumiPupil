@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_verified">バックアップを保存し、内容を確認しました。</string>
+    <string name="backup_unverified">バックアップを保存しましたが、開き直せないため内容を確認できません。</string>
+    <string name="backup_mismatch">保存したバックアップの内容が元のデータと異なります。もう一度保存してください。</string>
+</resources>

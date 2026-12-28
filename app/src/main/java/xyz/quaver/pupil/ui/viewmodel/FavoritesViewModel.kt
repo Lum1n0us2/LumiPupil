@@ -19,13 +19,16 @@
 package xyz.quaver.pupil.ui.viewmodel
 
 import android.app.Application
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import xyz.quaver.pupil.favorites
-import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.favoritesState
+import xyz.quaver.pupil.hitomi.GalleryBlock
 import xyz.quaver.pupil.util.FavoriteFolders
 import xyz.quaver.pupil.util.inFavoriteFolder
 
@@ -46,17 +49,27 @@ import xyz.quaver.pupil.util.inFavoriteFolder
 class FavoritesViewModel(application: Application) :
     LocalGalleryListViewModel(application, "Favorites", favoritesState) {
 
-    // The superclass can start the first IO load during construction.
     @Volatile private var shown: FavoriteRows? = null
-    private val selected: MutableState<String?>? = mutableStateOf(null)
-    internal val folder: String?
-        get() = selected?.value?.takeIf { name ->
-            name.isEmpty() || FavoriteFolders.items.any { it.name == name }
+    internal var folder by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        val saved = favoritesState.state.withAvailableFolder(FavoriteFolders.items)
+        folder = saved.favoriteFolder
+        start(saved) { stateSnapshot().copy(favoriteFolder = folder) }
+
+        // A failed rename or a deletion in another window can remove the active folder.
+        viewModelScope.launch {
+            snapshotFlow {
+                val name = folder
+                !name.isNullOrEmpty() && FavoriteFolders.items.none { it.name == name }
+            }.collect { missing -> if (missing) showFolder(null) }
         }
+    }
 
     internal fun showFolder(name: String?) {
-        if (selected?.value == name) return
-        selected?.value = name
+        if (folder == name) return
+        folder = name
         shown = null
         searchBarOffset = 0
         goToFirstPage()

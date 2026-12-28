@@ -67,6 +67,17 @@ private const val FAVORITES = "favorites"
 private const val LOCK = "lock"
 
 @Composable
+internal fun cacheLimitText(gigabytes: Int) =
+    if (gigabytes == 0) stringResource(R.string.unlimited) else "$gigabytes GB"
+
+@Composable
+internal fun downloadLimitText(count: Int) =
+    if (count == 0) stringResource(R.string.unlimited) else count.toString()
+
+// Imported settings can fall between the presets.
+private fun limitChoices(current: Int) = sortedSetOf(0, 1, 2, 4, 8, 16, 32, current)
+
+@Composable
 fun SettingsApp(
     highlight: String?,
     onClose: () -> Unit,
@@ -227,9 +238,7 @@ private fun SettingsScreen(
         ListPreference(
             title = stringResource(R.string.settings_cache_limit),
             value = current.cacheLimitGigabytes,
-            entries = listOf(0, 1, 2, 4, 8, 16, 32).map {
-                it to if (it == 0) stringResource(R.string.unlimited) else "${it}G"
-            },
+            entries = limitChoices(current.cacheLimitGigabytes).map { it to cacheLimitText(it) },
             onValueChange = { limit ->
                 settings.save({ it.copy(cacheLimitGigabytes = limit) }) {
                     cleanCache(context.applicationContext)
@@ -258,9 +267,7 @@ private fun SettingsScreen(
         ListPreference(
             title = stringResource(R.string.settings_max_concurrent_download),
             value = current.maxConcurrentDownload,
-            entries = listOf(0, 1, 2, 4, 8, 16, 32).map {
-                it to if (it == 0) stringResource(R.string.unlimited) else it.toString()
-            },
+            entries = limitChoices(current.maxConcurrentDownload).map { it to downloadLimitText(it) },
             onValueChange = { max ->
                 settings.save({ it.copy(maxConcurrentDownload = max) }) {
                     setMaxConcurrentRequests(it.maxConcurrentDownload)

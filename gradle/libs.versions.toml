@@ -49,6 +49,7 @@ telephoto = "0.19.0"
 workRuntimeKtx = "2.10.0"
 
 [libraries]
+robolectric = { module = "org.robolectric:robolectric", version = "4.16.1" }
 activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }

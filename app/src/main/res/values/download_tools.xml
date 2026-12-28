@@ -1,0 +1,7 @@
+<resources>
+    <string name="queue_count">Queue %1$d</string>
+    <string name="queue_retry_count">Retry failed (%1$d)</string>
+    <string name="failure_resolved">Resolved</string>
+    <string name="failure_previous">Past attempt</string>
+    <string name="download_tools">Manage</string>
+</resources>

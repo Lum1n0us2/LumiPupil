@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.quaver.pupil.R
+import xyz.quaver.pupil.services.DownloadService
 import xyz.quaver.pupil.util.downloader.DownloadFailureRecord
 import xyz.quaver.pupil.util.downloader.DownloadQueue
 import xyz.quaver.pupil.util.downloader.FAILURE_HISTORY_LIMIT
@@ -56,20 +55,19 @@ import xyz.quaver.pupil.util.downloader.message
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DownloadFailureHistoryButton(queue: DownloadQueue) {
-    var open by rememberSaveable(queue) { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) {
-        Icon(Icons.Default.History, null)
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.failure_history))
+internal fun DownloadFailureSheet(queue: DownloadQueue, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    var requestedId by rememberSaveable(queue) { mutableIntStateOf(0) }
+    var requestedKey by rememberSaveable(queue) { mutableStateOf<String?>(null) }
+    val retry = rememberDownloadPermission {
+        requestedKey?.let { DownloadService.retryAttempt(context, queue, requestedId, it) }
+        requestedKey = null
     }
-    if (!open) return
-
     val history = queue.failureHistory
     val entries = history.entries
     var confirmClear by rememberSaveable(queue) { mutableStateOf(false) }
     ModalBottomSheet(
-        onDismissRequest = { open = false },
+        onDismissRequest = dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Row(
@@ -84,7 +82,7 @@ internal fun DownloadFailureHistoryButton(queue: DownloadQueue) {
             if (entries.isNotEmpty()) IconButton(onClick = { confirmClear = true }) {
                 Icon(Icons.Default.DeleteSweep, stringResource(R.string.failure_history_clear))
             }
-            IconButton(onClick = { open = false }) {
+            IconButton(onClick = dismiss) {
                 Icon(Icons.Default.Close, stringResource(R.string.close))
             }
         }
@@ -109,7 +107,12 @@ internal fun DownloadFailureHistoryButton(queue: DownloadQueue) {
             }
             items(entries) { record ->
                 HorizontalDivider()
-                FailureHistoryRow(record, dateTime.format(Date(record.attemptedAt)))
+                val canRetry = queue.retryableFailure(record.galleryId) === record
+                FailureHistoryRow(record, dateTime.format(Date(record.attemptedAt)), canRetry) {
+                    requestedId = record.galleryId
+                    requestedKey = record.retryKey
+                    retry()
+                }
             }
         }
     }
@@ -146,7 +149,12 @@ private fun ConfirmClearHistory(queue: DownloadQueue, dismiss: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FailureHistoryRow(record: DownloadFailureRecord, timestamp: String) {
+private fun FailureHistoryRow(
+    record: DownloadFailureRecord,
+    timestamp: String,
+    canRetry: Boolean,
+    retry: () -> Unit,
+) {
     val operation = stringResource(if (record.verifying) R.string.download_verify else R.string.gallery_download)
     val title = record.title?.takeIf { it.isNotBlank() }
     val id = "#${record.galleryId}"
@@ -180,7 +188,7 @@ private fun FailureHistoryRow(record: DownloadFailureRecord, timestamp: String) 
                 else message,
                 modifier = Modifier.padding(top = 6.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
+                color = if (canRetry) MaterialTheme.colorScheme.error else muted,
             )
             val ranges = remember(pages) { failedPageRanges(pages) }
             var expanded by rememberSaveable(record.galleryId, record.attemptedAt, reason) { mutableStateOf(false) }
@@ -196,6 +204,16 @@ private fun FailureHistoryRow(record: DownloadFailureRecord, timestamp: String) 
             if (ranges.size > PREVIEW_RANGES) TextButton(onClick = { expanded = !expanded }) {
                 Text(stringResource(if (expanded) R.string.failure_history_collapse else R.string.failure_history_expand))
             }
+        }
+        if (canRetry) {
+            TextButton(onClick = retry) { Text(stringResource(R.string.reader_fab_retry)) }
+        } else {
+            Text(
+                stringResource(if (record.resolved) R.string.failure_resolved else R.string.failure_previous),
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (record.resolved) MaterialTheme.colorScheme.primary else muted,
+            )
         }
     }
 }

@@ -5,6 +5,7 @@ import org.junit.Test
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.SortMode
 import xyz.quaver.pupil.util.GalleryListState
+import xyz.quaver.pupil.util.ReadingFilter
 
 class GalleryPagingTest {
     @Test fun shrinkingKeepsTheFirstVisibleWorkAndAllFilters() {
@@ -16,6 +17,8 @@ class GalleryPagingTest {
             firstVisibleItemIndex = 7,
             firstVisibleItemScrollOffset = 18,
             searchBarOffset = -36,
+            readingFilter = ReadingFilter.FINISHED.name,
+            favoriteFolder = "Archive",
         )
         val smaller = position.atPageSize(10)
         assertEquals(position.copy(page = 4, pageSize = 10, firstVisibleItemIndex = 2), smaller)

@@ -45,7 +45,18 @@ data class GalleryListState(
     val firstVisibleItemScrollOffset: Int = 0,
     val searchBarOffset: Int = 0,
     val pageSize: Int? = null,
+    val readingFilter: String? = null,
+    val favoriteFolder: String? = null,
 ) {
+    internal fun atStart() = copy(
+        page = 1, firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 0, searchBarOffset = 0,
+    )
+
+    internal fun withAvailableFolder(folders: List<FavoriteFolder>): GalleryListState {
+        if (favoriteFolder.isNullOrEmpty() || folders.any { it.name == favoriteFolder }) return this
+        return atStart().copy(favoriteFolder = null)
+    }
+
     /** Keep the same work in view when the page boundaries move. */
     internal fun atPageSize(size: Int): GalleryListState {
         require(size > 0)

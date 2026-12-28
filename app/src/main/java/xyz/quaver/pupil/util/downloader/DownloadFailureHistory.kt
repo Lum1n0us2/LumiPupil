@@ -20,7 +20,12 @@ internal data class DownloadFailureRecord(
     val total: Int,
     // Null on older records. An empty map means every attempted page had the same cause.
     val otherPageReasons: Map<Int, DownloadFailure>? = null,
+    val attemptId: String? = null,
+    val resolved: Boolean = false,
 ) {
+    // Older queues did not store attempt IDs. Only their latest matching row is eligible.
+    val retryKey get() = attemptId ?: "legacy-$attemptedAt-$verifying"
+
     fun pagesByReason(): Map<DownloadFailure, List<Int>> {
         if (failedPages.isEmpty() || otherPageReasons == null) return mapOf(reason to failedPages)
         return failedPages.groupBy { otherPageReasons[it] ?: reason }.toSortedMap()
@@ -47,15 +52,26 @@ internal class DownloadFailureHistory(
     val entries: List<DownloadFailureRecord> get() = records.value
 
     @Synchronized
-    fun record(galleryId: Int, state: DownloadState.Failed, verifying: Boolean) {
+    fun record(galleryId: Int, state: DownloadState.Failed, verifying: Boolean, attemptId: String? = null) {
         if (galleryId <= 0) return
         val title = titleOf(galleryId)?.trim()?.takeIf { it.isNotEmpty() }?.take(256)
         val entry = DownloadFailureRecord(
             galleryId, title, state.reason, state.failedPages.toList(), now(), verifying,
             state.completed, state.total,
-            state.otherPageReasons.takeIf { state.failedPages.isNotEmpty() }?.toMap(),
+            state.otherPageReasons.takeIf { state.failedPages.isNotEmpty() }?.toMap(), attemptId,
         )
-        records.value = listOf(entry) + entries.take(FAILURE_HISTORY_LIMIT - 1)
+        save(listOf(entry) + entries.take(FAILURE_HISTORY_LIMIT - 1))
+    }
+
+    @Synchronized
+    fun resolve(galleryId: Int, verifying: Boolean, replacedVerification: Boolean) {
+        fun matches(row: DownloadFailureRecord) = row.galleryId == galleryId && !row.resolved &&
+            (row.verifying == verifying || (replacedVerification && row.reason == DownloadFailure.INTEGRITY))
+        if (entries.any(::matches)) save(entries.map { if (matches(it)) it.copy(resolved = true) else it })
+    }
+
+    private fun save(updated: List<DownloadFailureRecord>) {
+        records.value = updated
         try {
             persist(Json.encodeToString(entries))
         } catch (_: Exception) {

@@ -47,8 +47,10 @@ class FailureHistoryTest {
         val restarted = open()
         assertTrue(restarted.items.isEmpty())
         assertEquals(listOf(
-            DownloadFailureRecord(1, "작품 A", DownloadFailure.STORAGE, listOf(4), time, true, 8, 9, emptyMap()),
-            DownloadFailureRecord(1, "작품 A", DownloadFailure.NETWORK, listOf(1, 4), first, false, 7, 9, emptyMap()),
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.STORAGE, listOf(4), time, true, 8, 9, emptyMap(),
+                attemptId = queue.failureHistory.entries[0].attemptId),
+            DownloadFailureRecord(1, "작품 A", DownloadFailure.NETWORK, listOf(1, 4), first, false, 7, 9, emptyMap(),
+                attemptId = queue.failureHistory.entries[1].attemptId, resolved = true),
         ), restarted.failureHistory.entries)
     }
 
@@ -66,7 +68,8 @@ class FailureHistoryTest {
         queue.finish(14, failure)
         queue.finish(14, failure)
         assertEquals(listOf(
-            DownloadFailureRecord(14, null, DownloadFailure.OUT_OF_SPACE, emptyList(), time, false, 2, 2)
+            DownloadFailureRecord(14, null, DownloadFailure.OUT_OF_SPACE, emptyList(), time, false, 2, 2,
+                attemptId = queue.items.getValue(14).failureId)
         ), open().failureHistory.entries)
     }
 
@@ -101,6 +104,69 @@ class FailureHistoryTest {
         assertTrue(open().failureHistory.entries.isEmpty())
         assertEquals(setOf(1), open().ids(TransferStatus.FAILED))
         assertEquals(setOf(2), open().ids(TransferStatus.PAUSED))
+    }
+
+    @Test fun retryBelongsToTheLatestExactFailureEvenAtTheSameTime() {
+        val queue = open()
+        val state = DownloadState.Failed(DownloadFailure.NETWORK, 2, 3, listOf(3))
+        queue.start(4)
+        queue.finish(4, state)
+        val first = requireNotNull(queue.retryableFailure(4))
+        queue.start(4)
+        assertNull(queue.retryableFailure(4))
+        queue.finish(4, state)
+        val second = requireNotNull(queue.retryableFailure(4))
+        assertNotEquals(first.retryKey, second.retryKey)
+        assertEquals(second, open().retryableFailure(4))
+        assertSame(queue.failureHistory.entries.first(), second)
+        queue.start(4)
+        queue.pause(4, DownloadState.Preparing)
+        assertNull(queue.retryableFailure(4))
+        queue.start(4)
+        queue.finish(4, DownloadState.Complete(3))
+        assertTrue(open().failureHistory.entries.all { it.resolved })
+        assertNull(open().retryableFailure(4))
+    }
+
+    @Test fun unrelatedOrStaleLogsCannotRetryEvenAfterRestart() {
+        val queue = open()
+        val failure = DownloadState.Failed(DownloadFailure.NETWORK, 1, 4)
+        queue.start(6)
+        queue.finish(6, failure)
+        val old = savedHistory
+        queue.start(6)
+        queue.finish(6, failure)
+        savedHistory = old
+        assertNull(open().retryableFailure(6))
+        val previous = DownloadQueue(savedQueue, DownloadFailureHistory()) {}
+        assertNull(previous.retryableFailure(6))
+        queue.failureHistory.clear()
+        assertNull(queue.retryableFailure(6))
+        assertEquals(TransferStatus.FAILED, queue.items[6]?.status)
+    }
+
+    @Test fun oldFailureCanOnlyResumeTheSameOperationAndProgress() {
+        savedQueue = """{"7":{"status":"FAILED","reason":"STORAGE","completed":2,"total":6}}"""
+        savedHistory = """[{"galleryId":7,"title":null,"reason":"STORAGE","failedPages":[4],
+            "attemptedAt":1,"verifying":false,"completed":2,"total":6}]"""
+        assertNotNull(open().retryableFailure(7))
+        savedHistory = savedHistory!!.replace("false", "true")
+        assertNull(open().retryableFailure(7))
+        savedHistory = savedHistory!!.replace("true", "false").replace("6", "9")
+        assertNull(open().retryableFailure(7))
+    }
+
+    @Test fun integrityFallbackOnlyResolvesAfterTheReplacementSaveFinishes() {
+        var queue = open()
+        queue.start(12, verifying = true)
+        queue.finish(12, DownloadState.Failed(DownloadFailure.INTEGRITY, 0, 9))
+        queue.start(12)
+        queue.pause(12, DownloadState.Preparing)
+        queue = open()
+        assertFalse(queue.failureHistory.entries.single().resolved)
+        queue.start(12)
+        queue.finish(12, DownloadState.Complete(9))
+        assertTrue(open().failureHistory.entries.single().resolved)
     }
 
     @Test fun newestHundredAttemptsAreKeptEvenWithIdenticalTimestamps() {

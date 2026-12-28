@@ -26,7 +26,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
 import xyz.quaver.pupil.hitomi.NoResultReason
 import xyz.quaver.pupil.hitomi.SearchQuery
 import xyz.quaver.pupil.hitomi.emptyTerm
@@ -34,6 +33,7 @@ import xyz.quaver.pupil.hitomi.evaluateWithin
 import xyz.quaver.pupil.hitomi.hitomiClient
 import xyz.quaver.pupil.hitomi.shape
 import xyz.quaver.pupil.util.Crashlytics
+import xyz.quaver.pupil.util.GalleryListState
 import xyz.quaver.pupil.util.GalleryListStateStore
 
 /**
@@ -68,20 +68,15 @@ abstract class LocalGalleryListViewModel(
     /** Emits whenever [localIDs] would answer differently. */
     protected abstract fun source(): Flow<*>
 
-    init {
-        restore(store.state)
-        persistTo(store) { stateSnapshot() }
-
+    // Subclasses initialize their filters before the first load and source observation.
+    protected fun start(
+        saved: GalleryListState = store.state,
+        snapshot: () -> GalleryListState = { stateSnapshot() },
+    ) {
+        restore(saved)
+        persistTo(store, snapshot)
         load()
-
-        viewModelScope.launch {
-            // A subclass is still being constructed here, so its own fields are
-            // unassigned, and viewModelScope runs a launch on the spot when it
-            // is already on the main thread. [source] waits for a dispatch.
-            yield()
-
-            source().drop(1).collect { load() }
-        }
+        viewModelScope.launch { source().drop(1).collect { load() } }
     }
 
     override fun invalidateQueryCache() {

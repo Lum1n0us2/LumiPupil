@@ -83,7 +83,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -699,28 +699,36 @@ fun ReaderScreen(model: ReaderViewModel) {
         }
     }
 
-    if (scroll?.canRun(resumed, overlayOpen, turnTarget != null, pageSlider) == true) {
+    val scrollReady = if (scroll?.canRun(resumed, overlayOpen, turnTarget != null, pageSlider) == true) {
+        val pageReady: (Int) -> Boolean = { index ->
+            spreads.getOrNull(index)?.let { readySpreads[it] } == true
+        }
         LaunchedEffect(listState, spreads, scroll, scroll.seconds, pageSlider.revision) {
-            listState.scrollWebtoon(scroll.seconds) { index ->
-                spreads.getOrNull(index)?.let { readySpreads[it] } == true
-            }
+            listState.scrollWebtoon(scroll.seconds, pageReady)
             scroll.playing = false
         }
-    }
+        // Observe readiness changes, not the scroll offset on every frame.
+        remember(listState, spreads, readySpreads) {
+            derivedStateOf { listState.webtoonPagesReady(pageReady) }
+        }.value
+    } else false
 
+    val atEnd = interval != null && (current == spreads.lastIndex || (paper == null && !listState.canScrollForward))
+    val timerReady = interval != null && autoReady &&
+        (atEnd || spreadDownloaded(spreads.getOrNull(current + 1), downloadedPages))
     if (interval != null || scroll?.playing == true) {
-        DisposableEffect(view) {
-            view.keepScreenOn = true
-            onDispose { view.keepScreenOn = false }
-        }
+        ReaderPlaybackScreen(
+            interrupted = !resumed || overlayOpen || pageSlider.active || scroll?.touching == true,
+            ready = timerReady || scrollReady,
+            download = downloadState,
+        )
     }
 
     if (interval != null) {
-        val atEnd = current == spreads.lastIndex || (paper == null && !listState.canScrollForward)
         ReaderTurnTimer(
             seconds = interval,
             current = current,
-            ready = autoReady && (atEnd || spreadDownloaded(spreads.getOrNull(current + 1), downloadedPages)),
+            ready = timerReady,
             atEnd = atEnd,
             slider = pageSlider,
         ) {

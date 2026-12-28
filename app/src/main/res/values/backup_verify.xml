@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_verified">Backup saved and verified.</string>
+    <string name="backup_unverified">Backup written. Could not reopen it to verify the contents.</string>
+    <string name="backup_mismatch">The saved backup differs from the original. Save a new copy.</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="queue_count">Antrean %1$d</string>
+    <string name="queue_retry_count">Coba lagi (%1$d gagal)</string>
+    <string name="failure_resolved">Teratasi</string>
+    <string name="failure_previous">Riwayat sebelumnya</string>
+    <string name="download_tools">Kelola</string>
+</resources>

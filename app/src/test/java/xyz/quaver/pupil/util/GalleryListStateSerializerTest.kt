@@ -28,9 +28,34 @@ class GalleryListStateSerializerTest {
             firstVisibleItemScrollOffset = 240,
             searchBarOffset = -137,
             pageSize = 25,
+            readingFilter = ReadingFilter.READING.name,
+            favoriteFolder = "웹툰",
         )
 
         assertEquals(state, read(write(state)))
+    }
+
+    @Test
+    fun `an unfiled selection is distinct from all favorites even with no folders`() = runTest {
+        for (folder in listOf("", null)) {
+            val state = GalleryListState(page = 3, readingFilter = ReadingFilter.ALL.name, favoriteFolder = folder)
+            assertEquals(state, read(write(state)).withAvailableFolder(emptyList()))
+        }
+    }
+
+    @Test
+    fun `a removed folder clears only its selection and position`() = runTest {
+        val state = GalleryListState(
+            query = SearchQuery.Tag("artist", "someone"), readingFilter = ReadingFilter.UNREAD.name,
+            favoriteFolder = "웹툰", page = 4, pageSize = 25, firstVisibleItemIndex = 7,
+            firstVisibleItemScrollOffset = 41, searchBarOffset = -86,
+        )
+        val saved = read(write(state))
+        assertEquals(state, saved.withAvailableFolder(listOf(FavoriteFolder("웹툰"))))
+        assertEquals(
+            GalleryListState(query = state.query, readingFilter = state.readingFilter, pageSize = 25),
+            saved.withAvailableFolder(listOf(FavoriteFolder("other"))),
+        )
     }
 
     @Test
